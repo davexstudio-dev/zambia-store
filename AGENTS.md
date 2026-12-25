@@ -15,3 +15,21 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Agent skills
+
+### Issue tracker
+
+Les tickets vivent dans les GitHub Issues de davexstudio-dev/zambia-store (créées via `gh api` dans les sessions cloud). Voir `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Vocabulaire par défaut : bug, enhancement, needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. Voir `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexte unique : un `GLOSSARY.md` à la racine et les ADR dans `docs/adr/`. Voir `docs/agents/domain.md`.
+
+### External peers
+
+Mode `host-only` : aucun pair externe, tout reste dans la session. Voir `docs/agents/cross-model.json`.
