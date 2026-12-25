@@ -26,9 +26,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit
       - run: npm run lint
-      - run: npx next typegen && npx tsc --noEmit
+      - run: npm run typecheck
+      - run: npm run check:contrast
 
   build:
     name: Build
@@ -40,13 +41,69 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .next/
+            !.next/cache/**
+            !.next/dev/**
+          retention-days: 1
+
+  e2e:
+    name: Parcours E2E (Chromium)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-build
+          path: .next/
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  security:
+    name: Sécurité (audit et CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm audit --audit-level=high
+      - uses: github/codeql-action/init@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
 
   # Verrou unique exigé par la règle de main
   ci-ok:
     name: CI OK
-    needs: [quality, build]
+    needs: [quality, build, e2e, security]
     if: always()
     runs-on: ubuntu-latest
     steps:

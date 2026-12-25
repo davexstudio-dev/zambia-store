@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
+/* Thème clair uniquement (voir DESIGN.md). Le jaune-vert --primary est réservé aux
+   surfaces pleines avec --primary-foreground : sur fond blanc il ne fait que 1,17:1.
+   Pour un lien, une bordure ou un texte sur blanc, utiliser --accent-ink. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #090909;
+  --card: #ffffff;
+  --card-foreground: #090909;
+  --primary: #dafb56;
+  --primary-foreground: #090909;
+  --accent-ink: #090909;
+  --muted: #f4f4f1;
+  --muted-foreground: #595959;
+  --border: #e4e4e0;
+  --input: #6b6b6b;
+  --ring: #090909;
+  --radius: 0.1875rem;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent-ink: var(--accent-ink);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
 }

@@ -1,0 +1,97 @@
+# DESIGN.md : ZAMBIA STORE
+
+> Profil de marque et de design du projet. Lu par l'agent avant toute modification d'interface (skill `brand-design-system`).
+> Chaque décision porte un statut : **[validé]** (dit par le propriétaire, avec la date) ou **[proposé]** (choix de l'agent, à valider).
+> Questions ouvertes en fin de fichier. Le vocabulaire fait foi dans `GLOSSARY.md`.
+
+## 1. Produit et public
+
+- **Produit** : boutique en ligne de tee-shirts personnalisables (couleur, taille, matière, style, quantité), paiement hors du site avec preuve, suivi, SAV. [validé, spec #1]
+- **Utilisateurs** : clientes et clients en Côte d'Ivoire, sur téléphone, souvent pressés et en déplacement ; un administrateur unique.
+- **Appareils et réseau** : téléphones d'entrée de gamme, 360 px de large, connexion mobile limitée ; l'onglet du navigateur peut être déchargé quand la cliente passe sur Wave ou Orange Money. [proposé]
+- **Langues et écritures** : français (défaut) et anglais ; la police couvre `latin` et `latin-ext`.
+
+## 2. Enjeu de confiance
+
+- **Le site ne doit jamais laisser croire** qu'un paiement est débité en ligne (la validation est manuelle), ni qu'une fonction simulée est réelle, ni qu'un numéro de paiement de démonstration est vrai. L'énoncé TECHUNIV sanctionne ce mélange. [validé]
+- **Risques d'imitation** : la charte s'inspire de `maison-du-foot.com` (extraction à 64 % de confiance) ; ne reprendre ni logo ni visuel.
+
+## 3. Marque
+
+- **Direction** : éditoriale et contrastée, thème clair [proposé] : surfaces blanches, texte `#090909`, bandeaux noirs, boutons pleins jaune-vert `#DAFB56`, angles presque droits (0 à 3 px).
+- **Personnalité** : franche, jeune, directe ; à éviter : luxe froid, bavarde, criarde.
+- **Nom, logo, mascotte** : nom ZAMBIA STORE ; logo à définir.
+- **Autres directions écartées** : thème sombre automatique (`prefers-color-scheme`), retiré : il n'était pas vérifié.
+
+## 4. Modes de design (skill `impeccable`)
+
+| Famille d'écrans | Mode | Remarque |
+|---|---|---|
+| Accueil, catalogue | Persuade | Prix FCFA dès la carte |
+| Fiche produit, configurateur | Experience / Operate | 2D d'abord, 3D à la demande ; barre sticky d'achat |
+| Panier, commande, preuve, suivi | Operate | Aucune bulle flottante en bas : la zone basse mobile appartient à la barre d'achat |
+| Blog, instructions de paiement, fil SAV | Read | 16 px minimum, `max-w-prose` |
+| Administration | Operate | Liste responsive, état toujours dit en mot et en icône |
+
+## 5. Contraintes dures (mesurées)
+
+| Exigence | Seuil | Contrôle |
+|---|---|---|
+| Cible tactile | 44 px | `measure-touch-targets.js` (skill) |
+| Contraste du texte courant | 7:1 | `npm run check:contrast` |
+| Contraste du texte | 4,5:1 | idem |
+| Composants et focus | 3:1 | idem |
+| Texte courant mobile | 16 px, interligne 1,6 | revue |
+| Thème sombre | non (thème clair unique) | `globals.css` sans `.dark` |
+| Hors ligne | non | n/a |
+| Lighthouse mobile (accueil, fiche produit) | performance et accessibilité ≥ 90 | Lighthouse |
+| Three.js | 0 octet dans le bundle initial de la fiche | `next build` + analyse |
+
+## 6. Jetons et typographie
+
+- **Jetons** : `src/app/globals.css` (`:root`), exposés par `@theme inline`.
+- **Règle de la couleur primaire** [validé par la revue du 25/12/2026, à confirmer par David] : `--primary` (`#DAFB56`) est **réservé aux surfaces pleines**, avec `--primary-foreground` (`#090909`) : 16,99:1. Sur fond blanc, `#DAFB56` ne fait que **1,17:1** : jamais en `text-primary`, `border-primary`, lien, case cochée ou étape active. Pour ces usages : `--accent-ink` (`#090909`, 19,91:1 sur blanc) ; une option sélectionnée combine `border-2 border-accent-ink` et une pastille ou un fond `--primary`. Le variant `link` du bouton shadcn utilise `text-accent-ink underline`.
+- **Palette** : `--background` blanc, `--foreground` `#090909`, `--muted-foreground` `#595959` (7,00:1), `--input` `#6b6b6b` (5,33:1), `--ring` `#090909`, `--border` `#e4e4e0` (séparateur décoratif).
+- **Statuts de commande** : reçue, validée, en suivi, annulée ; chacun avec une icône et un mot (jetons `status-*` et `status-*-bg` quand les atomes seront écrits).
+- **Badges de transparence** (atome `TransparencyBadge`) : `DÉMO` (fonction réelle, données fictives : icône étiquette, contour pointillé) et `SIMULÉ` (fonction non connectée : icône laboratoire, plus une phrase d'explication au-dessus de la section). Les deux ne se mélangent jamais.
+- **Police** : Montserrat visée par la charte [proposé], auto-hébergée via `next/font/google` (`latin`, `latin-ext`) ; Geist reste en place d'ici là (`--font-sans`). Montserrat sert aux titres, prix, badges et boutons ; le texte long reste à 16 px minimum.
+- **Chiffres** : `tabular-nums` sur le prix FCFA, le sélecteur de quantité, les sous-totaux du panier et les numéros Mobile Money et RIB, pour que rien ne saute à la mise à jour.
+- **À relever avant d'écrire la fiche produit** : structure exacte de la fiche mobile de référence (PSG collector sur `maison-du-foot.com`) : hauteur de galerie, position du prix, sélecteurs de taille rectangulaires, barre sticky basse.
+
+## 7. Composants
+
+- **Génériques** : `src/components/atoms` (shadcn, à installer ; famille Base UI comme techuniv).
+- **Métier** : atomes (`PriceFcfa`, pastille de couleur, badge de statut, `TransparencyBadge`), molécules, organismes (configurateur, panier, frise de suivi), gabarits (public, administration).
+- **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un `Sheet` bas pour répartir plusieurs couleurs et tailles.
+- **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
+- **Page de démonstration** : `/design-system`, `noindex`.
+
+## 8. Registres shadcn autorisés
+
+| Espace de noms | Statut | Raison |
+|---|---|---|
+| `@shadcn` | autorisé | composants de base |
+| blocs trouvés via shoogle.dev | à valider par David | licence à vérifier avant installation |
+
+Règle : relire chaque élément avant installation ; demander l'accord avant d'ajouter un registre.
+
+## 9. Vocabulaire et voix
+
+- **Glossaire** : `GLOSSARY.md` fait foi. Jamais « référence de suivi » : on dit **numéro de commande** (public) et **code de suivi** (secret).
+- **Personne** : vouvoiement [proposé]. **Plafond de phrase** : 15 mots.
+- **Textes à reprendre tels quels** : « Aucun paiement n'est débité en ligne ; la validation est manuelle. »
+
+## 10. Commandes de vérification
+
+```
+npm run check:contrast
+npm run lint
+npm run typecheck
+npm run dev
+```
+
+## 11. Questions ouvertes
+
+- Confirmer Montserrat et le vouvoiement ; fournir un logo.
+- Valider la règle `--primary` / `--accent-ink` avec David.
+- Analyser la fiche mobile de référence avant le ticket « Catalogue ».

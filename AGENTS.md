@@ -33,3 +33,7 @@ Contexte unique : un `GLOSSARY.md` à la racine et les ADR dans `docs/adr/`. Voi
 ### External peers
 
 Mode `host-only` : aucun pair externe, tout reste dans la session. Voir `docs/agents/cross-model.json`.
+
+## Lint
+
+Après toute modification, lancer `npm run lint` et corriger toutes les erreurs. `@shadcn/lint` est enregistré dans `eslint.config.mjs` sans règle activée : les règles se choisissent avec David.

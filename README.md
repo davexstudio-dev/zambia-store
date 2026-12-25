@@ -19,6 +19,10 @@ npm run dev
 
 Le site tourne sur http://localhost:3000, l'administration sur `/admin`.
 
+## Tests et sécurité
+
+Installer Chromium une fois avec `npx playwright install chromium`, puis lancer `npm run build` et `npm run test:e2e` : Playwright démarre le build sur le port 3102 et teste le parcours existant sur ordinateur et mobile. La boutique et son administration restent des squelettes ; les parcours de commande ne sont pas encore disponibles. En CI, le navigateur est installé avec ses dépendances système ; `npm audit --audit-level=high` vérifie les dépendances et CodeQL analyse le code JavaScript et TypeScript.
+
 ## Fonctions
 
 | Fonction | État |
