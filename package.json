@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test:e2e": "playwright test",
     "check:contrast": "node --experimental-strip-types scripts/check-contrast.ts --tokens src/app/globals.css --config scripts/contrast.config.json"
   },
   "dependencies": {
@@ -16,6 +17,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@shadcn/lint": "^0.2.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
