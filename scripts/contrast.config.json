@@ -1,0 +1,13 @@
+{
+  "levels": { "body": 7, "text": 4.5, "ui": 3 },
+  "pairs": [
+    ["foreground", "background", "body", "texte courant sur fond blanc"],
+    ["card-foreground", "card", "body", "texte d'une carte"],
+    ["primary-foreground", "primary", "text", "texte sur fond plein #DAFB56 (bouton principal)"],
+    ["accent-ink", "background", "text", "lien, texte ou bordure sélectionnée sur fond blanc"],
+    ["muted-foreground", "background", "text", "texte discret sur fond blanc"],
+    ["muted-foreground", "muted", "text", "texte discret sur fond discret"],
+    ["ring", "background", "ui", "anneau de focus"],
+    ["input", "background", "ui", "bordure de champ"]
+  ]
+}
