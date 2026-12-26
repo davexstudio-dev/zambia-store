@@ -2,6 +2,7 @@
 
 import { Logout02Icon, Settings01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useRouter } from "next/navigation"
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar"
 import {
   DropdownMenu,
@@ -13,8 +14,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/atoms/dropdown-menu"
 
-/** Administrateur unique (DESIGN.md section 1) ; l'authentification arrive à l'étape suivante. */
+/** Administrateur unique (Supabase Auth, ADMIN_EMAIL). */
 export function NavUser() {
+  const router = useRouter()
+
+  async function handleLogout() {
+    await fetch("/rpc/auth/logout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ json: undefined }),
+    }).catch(() => undefined)
+    router.push("/admin/login")
+    router.refresh()
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -39,14 +52,14 @@ export function NavUser() {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem>
-            <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />
+            <HugeiconsIcon aria-hidden="true" icon={Settings01Icon} strokeWidth={2} />
             Paramètres
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem variant="destructive">
-            <HugeiconsIcon icon={Logout02Icon} strokeWidth={2} />
+          <DropdownMenuItem onClick={handleLogout} variant="destructive">
+            <HugeiconsIcon aria-hidden="true" icon={Logout02Icon} strokeWidth={2} />
             Se déconnecter
           </DropdownMenuItem>
         </DropdownMenuGroup>

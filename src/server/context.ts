@@ -1,6 +1,13 @@
 import type { ResponseHeadersPluginContext } from "@orpc/server/plugins"
 
 import { createDatabaseHealthProbe, type HealthProbe } from "@/modules/health/server"
+import {
+  createMemoryAuthPort,
+  getMemoryAuthPort,
+  type MemoryAuthPort,
+  resetMemoryAuthPort,
+} from "./auth/memory"
+import type { AuthPort } from "./auth/types"
 import { type Clock, systemClock } from "./clock"
 import { readServerConfig, type ServerConfig } from "./config"
 import {
@@ -28,11 +35,13 @@ export type Context = ResponseHeadersPluginContext & {
   rateLimiters: RateLimiters
   storage: StoragePort
   mail: MailPort
+  auth: AuthPort
   healthProbe: HealthProbe
 }
 
 export type MemoryContext = Context & {
   mail: MemoryMailPort
+  auth: MemoryAuthPort
 }
 
 /**
@@ -63,6 +72,7 @@ export type CreateMemoryContextOptions = {
   config?: Partial<ServerConfig>
   storage?: StoragePort
   mail?: MemoryMailPort
+  auth?: MemoryAuthPort
   rateLimiters?: RateLimiters
   healthProbe?: HealthProbe
   shared?: boolean
@@ -72,6 +82,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
   const now = options.now ?? systemClock
   const storage = options.storage ?? (options.shared ? getMemoryStorage() : createMemoryStorage())
   const mail = options.mail ?? (options.shared ? getMemoryMailPort() : createMemoryMailPort())
+  const auth = options.auth ?? (options.shared ? getMemoryAuthPort() : createMemoryAuthPort())
   const rateLimiters = options.rateLimiters ?? createRateLimiters({ now })
   const reqHeaders = options.reqHeaders ?? new Headers()
 
@@ -91,12 +102,14 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
     rateLimiters,
     storage,
     mail,
+    auth,
     healthProbe: options.healthProbe ?? createDatabaseHealthProbe(null),
   }
 }
 
 export type ServerContextDeps = {
   rateLimiters: RateLimiters
+  auth: AuthPort
   storage?: StoragePort
   mail?: MailPort
   now?: Clock
@@ -113,6 +126,7 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
     rateLimiters: deps.rateLimiters,
     storage: deps.storage ?? getMemoryStorage(),
     mail: deps.mail ?? getMemoryMailPort(),
+    auth: deps.auth,
     healthProbe: deps.healthProbe ?? createDatabaseHealthProbe(null),
   }
 }
@@ -120,4 +134,5 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
 export function resetMemory(): void {
   resetMemoryStorage()
   resetMemoryMailPort()
+  resetMemoryAuthPort()
 }
