@@ -1,21 +1,44 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* Thème clair uniquement (voir DESIGN.md). Le jaune-vert --primary est réservé aux
-   surfaces pleines avec --primary-foreground : sur fond blanc il ne fait que 1,17:1.
-   Pour un lien, une bordure ou un texte sur blanc, utiliser --accent-ink. */
+/* Thème clair uniquement (voir DESIGN.md) : pas de .dark.
+   Le jaune-vert --primary est réservé aux surfaces pleines avec --primary-foreground :
+   sur fond blanc il ne fait que 1,17:1. Pour un lien, une bordure ou un texte sur blanc,
+   utiliser --accent-ink. Les valeurs hexadécimales viennent de DESIGN.md section 6. */
 :root {
   --background: #ffffff;
   --foreground: #090909;
   --card: #ffffff;
   --card-foreground: #090909;
+  --popover: #ffffff;
+  --popover-foreground: #090909;
   --primary: #dafb56;
   --primary-foreground: #090909;
+  --secondary: #f4f4f1;
+  --secondary-foreground: #090909;
   --accent-ink: #090909;
+  --accent: #f4f4f1;
+  --accent-foreground: #090909;
   --muted: #f4f4f1;
   --muted-foreground: #595959;
+  --destructive: #b3261e;
   --border: #e4e4e0;
   --input: #6b6b6b;
   --ring: #090909;
+  --chart-1: #090909;
+  --chart-2: #595959;
+  --chart-3: #6b6b6b;
+  --chart-4: #b3b3ad;
+  --chart-5: #dafb56;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #090909;
+  --sidebar-primary: #dafb56;
+  --sidebar-primary-foreground: #090909;
+  --sidebar-accent: #f4f4f1;
+  --sidebar-accent-foreground: #090909;
+  --sidebar-border: #e4e4e0;
+  --sidebar-ring: #090909;
   --radius: 0.1875rem;
 }
 
@@ -24,23 +47,54 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-accent-ink: var(--accent-ink);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-geist-sans);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+  --font-heading: var(--font-montserrat), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --radius-sm: var(--radius);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  html {
+    @apply font-sans;
+  }
 }

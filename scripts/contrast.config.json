@@ -1,5 +1,9 @@
 {
-  "levels": { "body": 7, "text": 4.5, "ui": 3 },
+  "levels": {
+    "body": 7,
+    "text": 4.5,
+    "ui": 3
+  },
   "pairs": [
     ["foreground", "background", "body", "texte courant sur fond blanc"],
     ["card-foreground", "card", "body", "texte d'une carte"],
@@ -8,6 +12,11 @@
     ["muted-foreground", "background", "text", "texte discret sur fond blanc"],
     ["muted-foreground", "muted", "text", "texte discret sur fond discret"],
     ["ring", "background", "ui", "anneau de focus"],
-    ["input", "background", "ui", "bordure de champ"]
+    ["input", "background", "ui", "bordure de champ"],
+    ["popover-foreground", "popover", "text", "texte de menu"],
+    ["secondary-foreground", "secondary", "text", "bouton secondaire"],
+    ["accent-foreground", "accent", "text", "élément survolé"],
+    ["destructive", "background", "text", "texte d'erreur sur fond blanc"],
+    ["destructive", "muted", "text", "texte d'erreur sur fond discret"]
   ]
 }
