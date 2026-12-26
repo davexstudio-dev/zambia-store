@@ -1,4 +1,5 @@
 export { type AuditLogRow, auditLogs } from "./audit-log-schema"
+export { type ProductRow, products } from "./catalog-schema"
 export {
   type ColorLabelHistoryRow,
   type ColorLabelRow,

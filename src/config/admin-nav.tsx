@@ -55,7 +55,7 @@ export const navGroups: SidebarNavGroup[] = [
       },
       {
         title: "Produits",
-        path: "#",
+        path: "/admin/produits",
         icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
       },
       {

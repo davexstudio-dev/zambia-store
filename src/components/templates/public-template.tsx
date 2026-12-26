@@ -63,6 +63,13 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
                   </Link>
                   <Link
                     className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                    href={`/${locale}/catalogue`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {locale === "en" ? "Catalog" : "Catalogue"}
+                  </Link>
+                  <Link
+                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
                     href={`/${locale}/suivi`}
                     onClick={() => setMenuOpen(false)}
                   >
@@ -95,6 +102,12 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
           </div>
 
           <nav className="hidden items-center gap-4 text-sm font-medium md:flex">
+            <Link
+              className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
+              href={`/${locale}/catalogue`}
+            >
+              {locale === "en" ? "Catalog" : "Catalogue"}
+            </Link>
             <Link
               className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
               href={`/${locale}/suivi`}

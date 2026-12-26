@@ -1,9 +1,17 @@
+import { getDb } from "@/db"
+import { seedDemoCatalog } from "@/modules/catalog/server"
+
 /**
  * Script de graines explicite et idempotent (pnpm db:seed).
- * Les données métier de catalogue et d'appellations seront ajoutées par les tickets #5 et #6.
  */
 async function main() {
-  console.log("Aucune graine métier configurée pour le socle du ticket #3 (idempotent).")
+  const db = getDb()
+  if (!db) {
+    console.log("DATABASE_URL absent : seed ignoré.")
+    return
+  }
+  const inserted = await seedDemoCatalog(db)
+  console.log(`Seed catalogue terminé (${inserted} produit(s) de démo ajouté(s)).`)
 }
 
 main().catch((error) => {

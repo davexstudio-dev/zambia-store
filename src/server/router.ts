@@ -1,6 +1,13 @@
 import { implement } from "@orpc/server"
 
 import {
+  createProduct,
+  getPublicProductBySlug,
+  listAdminProducts,
+  listPublicProducts,
+  setProductPublished,
+} from "@/modules/catalog/server"
+import {
   createColor,
   listAdminColors,
   listPublicColors,
@@ -174,4 +181,48 @@ const sav = {
     }),
 }
 
-export const router = os.router({ health, auth, colors, sav })
+const catalog = {
+  listPublic: os.catalog.listPublic
+    .use(rateLimited("default"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return listPublicProducts(context.db, input)
+    }),
+
+  getBySlug: os.catalog.getBySlug
+    .use(rateLimited("default"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const product = await getPublicProductBySlug(context.db, input.slug, input.locale)
+      if (!product) throw errors.NOT_FOUND()
+      return product
+    }),
+
+  adminList: os.catalog.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listAdminProducts(context.db)
+  }),
+
+  adminCreate: os.catalog.adminCreate
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return createProduct(context.db, input, context.admin.email, context.now())
+    }),
+
+  adminSetPublished: os.catalog.adminSetPublished
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const updated = await setProductPublished(
+        context.db,
+        input,
+        context.admin.email,
+        context.now(),
+      )
+      if (!updated) throw errors.NOT_FOUND()
+      return updated
+    }),
+}
+
+export const router = os.router({ health, auth, colors, sav, catalog })
