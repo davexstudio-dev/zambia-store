@@ -7,6 +7,6 @@ export const surveyResponses = pgTable("survey_responses", {
   budgetBand: text("budget_band"),
   discoveryChannel: text("discovery_channel"),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export type SurveyResponseRow = typeof surveyResponses.$inferSelect

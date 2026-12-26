@@ -17,6 +17,6 @@ export const products = pgTable("products", {
   allowedCombinationsJson: text("allowed_combinations_json").notNull(),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
   updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export type ProductRow = typeof products.$inferSelect

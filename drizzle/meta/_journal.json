@@ -64,6 +64,20 @@
       "when": 1798322903073,
       "tag": "0008_messy_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798326121402,
+      "tag": "0009_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798326136193,
+      "tag": "0010_security_grants_storage",
+      "breakpoints": true
     }
   ]
 }

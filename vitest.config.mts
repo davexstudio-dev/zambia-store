@@ -27,6 +27,9 @@ export default defineConfig({
           include: ["tests/integration/**/*.test.{ts,tsx}"],
           environment: "node",
           testTimeout: 60_000,
+          // Each PGlite instance is a full WASM Postgres: too many at once exhaust memory.
+          maxWorkers: 4,
+          sequence: { groupOrder: 1 },
         },
       },
     ],

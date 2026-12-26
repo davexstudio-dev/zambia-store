@@ -46,7 +46,7 @@ describe("API oRPC preuves, transitions et régénération de code (PGlite)", ()
     const order = await call(
       router.orders.create,
       {
-        idempotencyKey: "proof-order-1",
+        idempotencyKey: "proof-order-key-0001",
         customerName: "Awa Koné",
         customerPhone: "+2250700000000",
         deliveryAddress: "Cocody, Abidjan",
@@ -54,7 +54,6 @@ describe("API oRPC preuves, transitions et régénération de code (PGlite)", ()
         lines: [
           {
             productId: product.id,
-            colorLabel: "Noir",
             materialId: "coton_180",
             styleId: "classique",
             size: "M",
@@ -136,6 +135,28 @@ describe("API oRPC preuves, transitions et régénération de code (PGlite)", ()
         { context: publicCtx },
       )
       expect(afterReject.status).toBe("recue")
+
+      // Seconde preuve, acceptée : requise avant la validation.
+      const upload2 = await call(
+        router.orders.requestProofUpload,
+        { orderNumber: order.orderNumber, trackingCode: order.trackingCode },
+        { context: publicCtx },
+      )
+      proofStorage.putObject(upload2.objectKey, Buffer.from("%PDF-1.7 bis"))
+      const proof2 = await call(
+        router.orders.confirmProofUpload,
+        {
+          orderNumber: order.orderNumber,
+          trackingCode: order.trackingCode,
+          objectKey: upload2.objectKey,
+        },
+        { context: publicCtx },
+      )
+      await call(
+        router.orders.adminReviewProof,
+        { proofId: proof2.id, decision: "acceptee" },
+        { context: adminCtx },
+      )
 
       // Transition vers validee puis en_suivi avec transporteur.
       await call(

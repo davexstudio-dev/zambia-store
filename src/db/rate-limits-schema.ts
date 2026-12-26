@@ -8,6 +8,6 @@ export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull().default(0),
   resetAtMs: bigint("reset_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export type RateLimitRow = typeof rateLimits.$inferSelect

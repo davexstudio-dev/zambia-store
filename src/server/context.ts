@@ -1,7 +1,5 @@
 import type { ResponseHeadersPluginContext } from "@orpc/server/plugins"
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
-
-import type * as schema from "@/db/schema"
+import type { Db } from "@/db/types"
 import { createDatabaseHealthProbe, type HealthProbe } from "@/modules/health/server"
 import {
   createMemoryAuthPort,
@@ -30,10 +28,7 @@ import {
 import type { ProofStoragePort } from "./storage/proof-port"
 import type { StoragePort } from "./storage/types"
 
-export type AppDatabase = Pick<
-  PgDatabase<PgQueryResultHKT, typeof schema>,
-  "insert" | "select" | "update"
->
+export type AppDatabase = Db
 
 export type Context = ResponseHeadersPluginContext & {
   /**
@@ -53,6 +48,8 @@ export type Context = ResponseHeadersPluginContext & {
   auth: AuthPort
   db: AppDatabase | null
   healthProbe: HealthProbe
+  /** Runs due jobs once the response is sent (`after()` in the route handler). */
+  scheduleJobs?: () => void
 }
 
 export type MemoryContext = Context & {
@@ -121,6 +118,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
       resendApiKey: options.config?.resendApiKey,
       emailFrom: options.config?.emailFrom,
       emailMode: options.config?.emailMode ?? "sandbox",
+      siteUrl: options.config?.siteUrl ?? "http://localhost:3000",
     },
     rateLimiters,
     storage,
@@ -142,6 +140,7 @@ export type ServerContextDeps = {
   now?: Clock
   config?: ServerConfig
   healthProbe?: HealthProbe
+  scheduleJobs?: () => void
 }
 
 export function createServerContext(headers: Headers, deps: ServerContextDeps): Context {
@@ -157,6 +156,7 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
     auth: deps.auth,
     db: deps.db ?? null,
     healthProbe: deps.healthProbe ?? createDatabaseHealthProbe(null),
+    scheduleJobs: deps.scheduleJobs,
   }
 }
 

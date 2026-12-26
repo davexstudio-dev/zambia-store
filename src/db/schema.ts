@@ -15,12 +15,19 @@ export {
   type OrderRow,
   type OrderStatusHistoryRow,
   orderLines,
+  orderNumberSeq,
   orderStatusHistory,
   orders,
   type PaymentProofRow,
   paymentProofs,
 } from "./orders-schema"
 export { type RateLimitRow, rateLimits } from "./rate-limits-schema"
-export { type SavMessageRow, type SavRequestRow, savMessages, savRequests } from "./sav-schema"
+export {
+  type SavMessageRow,
+  type SavRequestRow,
+  savMessages,
+  savNumberSeq,
+  savRequests,
+} from "./sav-schema"
 export { type SettingRow, settings } from "./settings-schema"
 export { type SurveyResponseRow, surveyResponses } from "./survey-schema"

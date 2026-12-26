@@ -7,6 +7,8 @@ export type ServerConfig = {
   resendApiKey: string | undefined
   emailFrom: string | undefined
   emailMode: EmailMode
+  /** Public origin, used for links in e-mails. */
+  siteUrl: string
 }
 
 export function readServerConfig(
@@ -20,5 +22,10 @@ export function readServerConfig(
     resendApiKey: env.RESEND_API_KEY,
     emailFrom: env.EMAIL_FROM,
     emailMode,
+    siteUrl: (
+      env.SITE_URL ||
+      (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
+      "http://localhost:3000"
+    ).replace(/\/+$/, ""),
   }
 }

@@ -39,7 +39,8 @@ export function createSupabaseAuthPort(): AuthPort {
       const client = await getClient()
       if (!client) return null
       const { data, error } = await client.auth.getUser()
-      if (error || !data.user?.email) return null
+      // An unconfirmed address proves nothing about who owns it.
+      if (error || !data.user?.email || !data.user.email_confirmed_at) return null
       return { id: data.user.id, email: data.user.email }
     },
     async signIn(email, password) {

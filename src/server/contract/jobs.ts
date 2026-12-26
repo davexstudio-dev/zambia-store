@@ -1,10 +1,11 @@
 import { z } from "zod"
 
+import { JOB_TYPES } from "@/modules/jobs/domain"
 import { base } from "./base"
 
 const jobItemSchema = z.object({
   id: z.string(),
-  type: z.enum(["expire_order", "anonymize_order", "social_post_simulated"]),
+  type: z.enum(JOB_TYPES),
   idempotencyKey: z.string(),
   status: z.enum(["en_attente", "en_cours", "reussie", "echouee", "abandonnee"]),
   attempts: z.number().int().nonnegative(),

@@ -20,6 +20,7 @@ import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/ser
 import {
   confirmProofUpload,
   createOrder,
+  createProofDownloadUrl,
   listOrdersAdmin,
   lookupOrderByCode,
   regenerateOrderTrackingCodeAdmin,
@@ -40,6 +41,7 @@ import { getSurveySummaryAdmin, submitSurveyResponse } from "@/modules/survey/se
 import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
+import { jobDepsFrom } from "./job-deps"
 import type { RateLimitPolicy } from "./rate-limit"
 
 export const os = implement(contract).$context<Context>()
@@ -64,6 +66,13 @@ export const requireAdmin = os.middleware(async ({ context, next, errors }) => {
     throw errors.UNAUTHORIZED()
   }
   return next({ context: { admin: user } })
+})
+
+/** Mutations that queue work trigger a worker run after the response. */
+const runsJobs = os.middleware(async ({ context, next }) => {
+  const result = await next()
+  context.scheduleJobs?.()
+  return result
 })
 
 const health = {
@@ -146,6 +155,7 @@ const colors = {
 const sav = {
   create: os.sav.create
     .use(rateLimited("submission"))
+    .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
       return createSavRequest(context.db, input, context.now())
@@ -158,24 +168,30 @@ const sav = {
     return thread
   }),
 
-  reply: os.sav.reply.use(rateLimited("submission")).handler(async ({ input, context, errors }) => {
-    if (!context.db) throw errors.INTERNAL()
-    const thread = await replyToSavAsClient(context.db, input, context.now())
-    if (!thread) throw errors.UNAUTHORIZED()
-    return thread
-  }),
+  reply: os.sav.reply
+    .use(rateLimited("submission"))
+    .use(runsJobs)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const thread = await replyToSavAsClient(context.db, input, context.now())
+      if (!thread) throw errors.UNAUTHORIZED()
+      return thread
+    }),
 
   adminList: os.sav.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
     return listSavRequestsAdmin(context.db)
   }),
 
-  adminReply: os.sav.adminReply.use(requireAdmin).handler(async ({ input, context, errors }) => {
-    if (!context.db) throw errors.INTERNAL()
-    const thread = await replyToSavAsAdmin(context.db, input, context.admin.email, context.now())
-    if (!thread) throw errors.NOT_FOUND()
-    return thread
-  }),
+  adminReply: os.sav.adminReply
+    .use(requireAdmin)
+    .use(runsJobs)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const thread = await replyToSavAsAdmin(context.db, input, context.admin.email, context.now())
+      if (!thread) throw errors.NOT_FOUND()
+      return thread
+    }),
 
   adminTransition: os.sav.adminTransition
     .use(requireAdmin)
@@ -242,6 +258,7 @@ const catalog = {
 const orders = {
   create: os.orders.create
     .use(rateLimited("submission"))
+    .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
       const result = await createOrder(context.db, input, context.now())
@@ -279,12 +296,16 @@ const orders = {
         input.orderNumber,
         input.trackingCode,
       )
-      if (!result) throw errors.UNAUTHORIZED()
-      return result
+      if (!result.ok) {
+        if (result.reason === "unauthorized") throw errors.UNAUTHORIZED()
+        throw errors.CONFLICT()
+      }
+      return result.upload
     }),
 
   confirmProofUpload: os.orders.confirmProofUpload
     .use(rateLimited("submission"))
+    .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
       const result = await confirmProofUpload(
@@ -308,15 +329,29 @@ const orders = {
 
   adminReviewProof: os.orders.adminReviewProof
     .use(requireAdmin)
+    .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
-      const reviewed = await reviewProofAdmin(context.db, input, context.admin.email, context.now())
-      if (!reviewed) throw errors.NOT_FOUND()
-      return reviewed
+      const result = await reviewProofAdmin(context.db, input, context.admin.email, context.now())
+      if (!result.ok) {
+        if (result.reason === "not_found") throw errors.NOT_FOUND()
+        throw errors.CONFLICT()
+      }
+      return result.proof
+    }),
+
+  adminProofUrl: os.orders.adminProofUrl
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const url = await createProofDownloadUrl(context.db, context.proofStorage, input.proofId)
+      if (!url) throw errors.NOT_FOUND()
+      return { url }
     }),
 
   adminTransition: os.orders.adminTransition
     .use(requireAdmin)
+    .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
       const result = await transitionOrderStatusAdmin(
@@ -355,7 +390,7 @@ const jobs = {
 
   adminRunNow: os.jobs.adminRunNow.use(requireAdmin).handler(async ({ context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
-    return runDueJobs(context.db, { nowMs: context.now() })
+    return runDueJobs(context.db, { nowMs: context.now(), deps: jobDepsFrom(context) })
   }),
 
   adminRetry: os.jobs.adminRetry.use(requireAdmin).handler(async ({ input, context, errors }) => {

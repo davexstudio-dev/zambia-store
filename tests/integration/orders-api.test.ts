@@ -41,7 +41,7 @@ describe("API oRPC commandes (PGlite)", () => {
     const { client, db, product, publicCtx } = await setup()
     try {
       const payload = {
-        idempotencyKey: "idem-key-0001",
+        idempotencyKey: "idempotency-key-0001",
         customerName: "Awa Koné",
         customerPhone: "+2250700000000",
         deliveryAddress: "Cocody Angré, Abidjan",
@@ -50,7 +50,6 @@ describe("API oRPC commandes (PGlite)", () => {
         lines: [
           {
             productId: product.id,
-            colorLabel: "Noir profond",
             materialId: "coton_180",
             styleId: "classique",
             size: "L",
@@ -105,7 +104,7 @@ describe("API oRPC commandes (PGlite)", () => {
         await call(
           router.orders.create,
           {
-            idempotencyKey: `idem-limit-${i}`,
+            idempotencyKey: `idempotency-limit-${i}`,
             customerName: "Client Test",
             customerPhone: "+2250700000000",
             deliveryAddress: "Plateau, Abidjan",
@@ -113,7 +112,6 @@ describe("API oRPC commandes (PGlite)", () => {
             lines: [
               {
                 productId: product.id,
-                colorLabel: "Noir",
                 materialId: "coton_180",
                 styleId: "classique",
                 size: "M",
@@ -129,7 +127,7 @@ describe("API oRPC commandes (PGlite)", () => {
         call(
           router.orders.create,
           {
-            idempotencyKey: "idem-limit-5",
+            idempotencyKey: "idempotency-limit-5",
             customerName: "Client Test",
             customerPhone: "+2250700000000",
             deliveryAddress: "Plateau, Abidjan",
@@ -137,7 +135,6 @@ describe("API oRPC commandes (PGlite)", () => {
             lines: [
               {
                 productId: product.id,
-                colorLabel: "Noir",
                 materialId: "coton_180",
                 styleId: "classique",
                 size: "M",

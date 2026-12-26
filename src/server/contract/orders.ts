@@ -2,6 +2,9 @@ import { z } from "zod"
 
 import { base } from "./base"
 
+export const MAX_ORDER_LINES = 20
+export const MAX_LINE_QUANTITY = 50
+
 const orderStatusSchema = z.enum(["recue", "validee", "en_suivi", "annulee"])
 const proofStatusSchema = z.enum(["en_attente", "acceptee", "rejetee"])
 
@@ -47,24 +50,25 @@ export const ordersContract = {
     .route({ method: "POST", path: "/orders", summary: "Créer une commande sans compte" })
     .input(
       z.object({
-        idempotencyKey: z.string().min(4).max(120),
+        idempotencyKey: z.string().min(16).max(120),
         customerName: z.string().min(2).max(120),
         customerPhone: z.string().min(6).max(40),
         deliveryAddress: z.string().min(5).max(300),
-        customerEmail: z.email().optional(),
+        customerEmail: z.email().max(200).optional(),
         locale: z.enum(["fr", "en"]).default("fr"),
         lines: z
           .array(
             z.object({
-              productId: z.string().min(1),
-              colorLabel: z.string().min(1).max(80),
-              materialId: z.string().min(1),
-              styleId: z.string().min(1),
-              size: z.string().min(1),
-              quantity: z.number().int().positive(),
+              productId: z.string().min(1).max(64),
+              colorId: z.string().min(1).max(64).optional(),
+              materialId: z.string().min(1).max(64),
+              styleId: z.string().min(1).max(64),
+              size: z.string().min(1).max(16),
+              quantity: z.number().int().positive().max(MAX_LINE_QUANTITY),
             }),
           )
-          .min(1),
+          .min(1)
+          .max(MAX_ORDER_LINES),
       }),
     )
     .output(
@@ -110,7 +114,7 @@ export const ordersContract = {
       z.object({
         orderNumber: z.string().min(1).max(40),
         trackingCode: z.string().min(1).max(80),
-        objectKey: z.string().min(1),
+        objectKey: z.string().min(1).max(200),
       }),
     )
     .output(orderProofSchema),
@@ -133,6 +137,15 @@ export const ordersContract = {
       }),
     )
     .output(orderProofSchema),
+
+  adminProofUrl: base
+    .route({
+      method: "POST",
+      path: "/admin/orders/proof/url",
+      summary: "Adresse signée et temporaire d'une preuve",
+    })
+    .input(z.object({ proofId: z.string().min(1) }))
+    .output(z.object({ url: z.string() })),
 
   adminTransition: base
     .route({ method: "PATCH", path: "/admin/orders/status", summary: "Transition d'état commande" })

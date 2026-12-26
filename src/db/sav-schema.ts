@@ -1,4 +1,6 @@
-import { bigint, pgTable, text } from "drizzle-orm/pg-core"
+import { bigint, pgSequence, pgTable, text } from "drizzle-orm/pg-core"
+
+export const savNumberSeq = pgSequence("sav_number_seq")
 
 export const savRequests = pgTable("sav_requests", {
   id: text("id").primaryKey(),
@@ -10,7 +12,7 @@ export const savRequests = pgTable("sav_requests", {
   status: text("status").notNull().default("ouverte"),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
   updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export const savMessages = pgTable("sav_messages", {
   id: text("id").primaryKey(),
@@ -20,7 +22,7 @@ export const savMessages = pgTable("sav_messages", {
   authorRole: text("author_role").notNull(),
   body: text("body").notNull(),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export type SavRequestRow = typeof savRequests.$inferSelect
 export type SavMessageRow = typeof savMessages.$inferSelect

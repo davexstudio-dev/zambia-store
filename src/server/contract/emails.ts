@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { EMAIL_DELIVERY_STATUSES } from "@/modules/emails/domain"
 import { base } from "./base"
 
 const emailDeliverySchema = z.object({
@@ -20,7 +21,7 @@ const emailDeliverySchema = z.object({
   recipientMasked: z.string(),
   locale: z.enum(["fr", "en"]),
   orderNumber: z.string().nullable(),
-  status: z.enum(["en_attente", "envoye", "echoue", "non_envoye_sandbox"]),
+  status: z.enum(EMAIL_DELIVERY_STATUSES),
   lastError: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),

@@ -8,6 +8,9 @@ export type ProofStatus = (typeof PROOF_STATUSES)[number]
 
 export const MAX_PROOF_BYTES = 5 * 1024 * 1024
 
+/** Uploads allowed per order, rejected ones included. */
+export const MAX_PROOFS_PER_ORDER = 10
+
 export const ALLOWED_PROOF_MIME_TYPES = [
   "application/pdf",
   "image/png",

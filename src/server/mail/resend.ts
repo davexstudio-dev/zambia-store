@@ -14,6 +14,7 @@ export function createResendMailPort(config: ResendMailConfig): MailPort {
         headers: {
           authorization: `Bearer ${config.apiKey}`,
           "content-type": "application/json",
+          ...(message.idempotencyKey ? { "Idempotency-Key": message.idempotencyKey } : {}),
         },
         body: JSON.stringify({
           from: config.from,
@@ -30,6 +31,14 @@ export function createResendMailPort(config: ResendMailConfig): MailPort {
       }
     },
   }
+}
+
+/** No provider configured: messages are journaled as not sent. */
+export const unconfiguredMailPort: MailPort = {
+  configured: false,
+  async send() {
+    throw new Error("Aucun fournisseur d'e-mail configuré.")
+  },
 }
 
 export function resolveMailPort(

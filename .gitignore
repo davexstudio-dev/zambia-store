@@ -43,3 +43,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /env.d.ts
+
+# Supabase local stack
+supabase/.branches
+supabase/.temp

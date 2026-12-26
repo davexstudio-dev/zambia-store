@@ -13,6 +13,6 @@ export const jobs = pgTable("jobs", {
   lastError: text("last_error"),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
   updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export type JobRow = typeof jobs.$inferSelect

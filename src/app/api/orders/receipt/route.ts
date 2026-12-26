@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { getDb } from "@/db"
 import { buildOrderReceiptPdf } from "@/modules/orders/receipt-pdf"
 import { lookupOrderByCode } from "@/modules/orders/server"
+import { clientKeyFrom } from "@/server/context"
+import { db, rateLimiters } from "@/server/runtime"
 
 const receiptRequestSchema = z.object({
   orderNumber: z.string().min(1),
@@ -11,7 +12,13 @@ const receiptRequestSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  const db = getDb()
+  const limit = await rateLimiters.default.limit(clientKeyFrom(request.headers))
+  if (!limit.success) {
+    return NextResponse.json(
+      { error: "Trop de requêtes, réessayez plus tard." },
+      { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } },
+    )
+  }
   if (!db) {
     return NextResponse.json({ error: "Base de données non configurée." }, { status: 503 })
   }

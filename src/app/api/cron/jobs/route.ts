@@ -1,20 +1,23 @@
+import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 
-import { getDb } from "@/db"
-import { runDueJobs } from "@/modules/jobs/server"
+import { runJobsNow } from "@/server/runtime"
+
+function isAuthorized(header: string | null, secret: string | undefined): boolean {
+  if (!secret || !header) return false
+  const expected = Buffer.from(`Bearer ${secret}`)
+  const actual = Buffer.from(header)
+  return actual.length === expected.length && timingSafeEqual(actual, expected)
+}
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET
-  const authHeader = request.headers.get("authorization")
-  if (!secret || authHeader !== `Bearer ${secret}`) {
+  if (!isAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "Non autorisé." }, { status: 401 })
   }
 
-  const db = getDb()
-  if (!db) {
+  const result = await runJobsNow()
+  if (!result) {
     return NextResponse.json({ error: "Base de données non configurée." }, { status: 503 })
   }
-
-  const result = await runDueJobs(db)
   return NextResponse.json(result, { status: 200 })
 }

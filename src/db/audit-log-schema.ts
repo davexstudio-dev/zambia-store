@@ -12,6 +12,6 @@ export const auditLogs = pgTable("audit_logs", {
   actorEmail: text("actor_email").notNull(),
   detailsJson: text("details_json").notNull().default("{}"),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
-})
+}).enableRLS()
 
 export type AuditLogRow = typeof auditLogs.$inferSelect

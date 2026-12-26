@@ -1,132 +1,162 @@
 import "server-only"
 
-import { randomUUID } from "node:crypto"
-import { desc, eq } from "drizzle-orm"
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
+import { and, asc, desc, eq, inArray, isNull, lte, or } from "drizzle-orm"
 
-import type * as schema from "@/db/schema"
-import { jobs, orders, paymentProofs } from "@/db/schema"
+import { jobs, orders, paymentProofs, savRequests } from "@/db/schema"
+import type { Db } from "@/db/types"
+import type { Locale } from "@/lib/i18n/config"
 import { recordAuditLog } from "@/modules/audit/server"
+import { deliverTransactionalEmail } from "@/modules/emails/server"
+import { anonymizeOrder, expireOrder } from "@/modules/orders/server"
+import { getBusinessSettings } from "@/modules/settings/server"
+import type { EmailMode } from "@/server/config"
+import type { MailPort } from "@/server/mail/types"
+import type { RateLimiter } from "@/server/rate-limit"
+import type { ProofStoragePort } from "@/server/storage/proof-port"
 import {
   computeBackoffMs,
+  type EmailJobPayload,
   type JobItem,
-  type JobStatus,
   type JobType,
-  jobPayloadSchema,
   LOCK_TTL_MS,
+  PermanentJobError,
   sanitizeJobError,
 } from "./domain"
+import { enqueueJob, mapJob } from "./queue"
 
-export type JobsDatabase = Pick<
-  PgDatabase<PgQueryResultHKT, typeof schema>,
-  "insert" | "select" | "update"
->
+export { enqueueJob } from "./queue"
 
-function mapJob(row: typeof jobs.$inferSelect): JobItem {
-  return {
-    id: row.id,
-    type: row.type as JobType,
-    idempotencyKey: row.idempotencyKey,
-    status: row.status as JobStatus,
-    attempts: row.attempts,
-    maxAttempts: row.maxAttempts,
-    runAt: new Date(row.runAtMs).toISOString(),
-    lastError: row.lastError,
-    createdAt: new Date(row.createdAtMs).toISOString(),
-    updatedAt: new Date(row.updatedAtMs).toISOString(),
+export type JobsDatabase = Db
+
+/** Everything the handlers need besides the database. */
+export type JobDeps = {
+  mail: MailPort
+  proofStorage: ProofStoragePort
+  adminEmail: string | undefined
+  emailMode: EmailMode
+  siteUrl: string
+  recipientLimiter?: RateLimiter
+}
+
+type JobContext = { db: Db; deps: JobDeps; nowMs: number; idempotencyKey: string }
+type JobHandler = (payload: Record<string, unknown>, context: JobContext) => Promise<void>
+export type JobHandlerMap = Partial<Record<JobType, JobHandler>>
+
+async function sendEmail(payload: EmailJobPayload, context: JobContext): Promise<void> {
+  const { db, deps, nowMs } = context
+  const isAdmin = payload.recipient === "admin"
+
+  const [order] = payload.orderId
+    ? await db.select().from(orders).where(eq(orders.id, payload.orderId))
+    : []
+  const [sav] = payload.savId
+    ? await db.select().from(savRequests).where(eq(savRequests.id, payload.savId))
+    : []
+  const [proof] = payload.proofId
+    ? await db.select().from(paymentProofs).where(eq(paymentProofs.id, payload.proofId))
+    : []
+
+  const recipient = isAdmin ? deps.adminEmail : (order?.customerEmail ?? sav?.email)
+  // The record was anonymised or never had an address: nothing left to notify.
+  if (!recipient) return
+
+  const locale: Locale = order?.locale === "en" ? "en" : "fr"
+  const path = sav ? "sav" : "suivi"
+  const delivery = await deliverTransactionalEmail(db, deps.mail, {
+    event: payload.event,
+    recipientEmail: recipient,
+    isAdminRecipient: isAdmin,
+    emailMode: deps.emailMode,
+    locale,
+    orderNumber: order?.orderNumber ?? sav?.orderNumber ?? null,
+    savNumber: sav?.savNumber,
+    reason: payload.event === "proof_rejected" ? (proof?.rejectionReason ?? undefined) : undefined,
+    trackingUrl: isAdmin
+      ? `${deps.siteUrl}/admin/${sav ? "sav" : "commandes"}`
+      : `${deps.siteUrl}/${locale}/${path}`,
+    dedupeKey: context.idempotencyKey,
+    recipientLimiter: payload.event === "order_received" ? deps.recipientLimiter : undefined,
+    nowMs,
+  })
+
+  if (delivery.status === "echoue") {
+    const message = delivery.lastError ?? "Envoi impossible."
+    // A client error (other than throttling) will fail the same way again.
+    if (/HTTP 4(?!29)\d\d/.test(message)) throw new PermanentJobError(message)
+    throw new Error(message)
   }
 }
 
-export type EnqueueJobInput = {
-  type: JobType
-  payload: Record<string, unknown>
-  idempotencyKey: string
-  runAtMs: number
-  nowMs?: number
-  maxAttempts?: number
-}
-
-export async function enqueueJob(db: JobsDatabase, input: EnqueueJobInput): Promise<JobItem> {
-  const payload = jobPayloadSchema(input.type).parse(input.payload)
-  const [existing] = await db
-    .select()
-    .from(jobs)
-    .where(eq(jobs.idempotencyKey, input.idempotencyKey.trim()))
-  if (existing) {
-    return mapJob(existing)
-  }
-
-  const nowMs = input.nowMs ?? Date.now()
-  const [inserted] = await db
-    .insert(jobs)
-    .values({
-      id: randomUUID(),
-      type: input.type,
-      payloadJson: JSON.stringify(payload),
-      idempotencyKey: input.idempotencyKey.trim(),
-      status: "en_attente",
-      attempts: 0,
-      maxAttempts: input.maxAttempts ?? 3,
-      runAtMs: input.runAtMs,
-      createdAtMs: nowMs,
-      updatedAtMs: nowMs,
-    })
-    .returning()
-
-  if (!inserted) {
-    throw new Error("Impossible d'ajouter la tâche.")
-  }
-  return mapJob(inserted)
-}
-
-export type JobHandlerMap = Partial<
-  Record<
-    JobType,
-    (payload: Record<string, unknown>, db: JobsDatabase, nowMs: number) => Promise<void>
-  >
->
-
-const defaultHandlers: Record<
-  JobType,
-  (payload: Record<string, unknown>, db: JobsDatabase, nowMs: number) => Promise<void>
-> = {
-  async expire_order(payload, db, nowMs) {
-    const { orderId } = payload as { orderId: string }
-    const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
-    if (!order || order.status !== "recue") return
-
-    const proofs = await db.select().from(paymentProofs).where(eq(paymentProofs.orderId, orderId))
-    const hasBlockingProof = proofs.some(
-      (p) => p.status === "en_attente" || p.status === "acceptee",
-    )
-    if (hasBlockingProof) return
-
-    await db
-      .update(orders)
-      .set({ status: "annulee", updatedAtMs: nowMs })
-      .where(eq(orders.id, orderId))
+const defaultHandlers: Record<JobType, JobHandler> = {
+  async send_email(payload, context) {
+    await sendEmail(payload as EmailJobPayload, context)
   },
-
-  async anonymize_order(payload, db, nowMs) {
-    const { orderId } = payload as { orderId: string }
-    const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
-    if (!order || order.status !== "annulee") return
-
-    await db
-      .update(orders)
-      .set({
-        customerName: "Anonyme",
-        customerPhone: "0000000000",
-        deliveryAddress: "Anonymisée",
-        customerEmail: null,
-        updatedAtMs: nowMs,
-      })
-      .where(eq(orders.id, orderId))
+  async expire_order(payload, { db, nowMs }) {
+    await expireOrder(db, (payload as { orderId: string }).orderId, nowMs)
   },
-
+  async anonymize_order(payload, { db, deps, nowMs }) {
+    await anonymizeOrder(db, deps.proofStorage, (payload as { orderId: string }).orderId, nowMs)
+  },
   async social_post_simulated() {
     // Publication sociale simulée : aucun appel réseau vers un réseau social.
   },
+}
+
+/**
+ * Queues the retention jobs that are due under the settings in force now, so that a
+ * changed delay applies to existing orders.
+ */
+export async function sweepRetention(db: Db, nowMs: number): Promise<void> {
+  const settings = await getBusinessSettings(db)
+  const day = 86_400_000
+
+  const unpaid = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "recue"),
+        lte(orders.createdAtMs, nowMs - settings.order_cancel_days * day),
+      ),
+    )
+  for (const { id } of unpaid) {
+    const proofs = await db
+      .select({ status: paymentProofs.status })
+      .from(paymentProofs)
+      .where(eq(paymentProofs.orderId, id))
+    if (proofs.some((p) => p.status !== "rejetee")) continue
+    await enqueueJob(db, {
+      type: "expire_order",
+      payload: { orderId: id },
+      idempotencyKey: `expire:${id}:${proofs.length}`,
+      runAtMs: nowMs,
+      nowMs,
+    })
+  }
+
+  const cutoff = nowMs - settings.order_anonymize_days * day
+  const cancelled = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "annulee"),
+        isNull(orders.anonymizedAtMs),
+        or(
+          lte(orders.cancelledAtMs, cutoff),
+          and(isNull(orders.cancelledAtMs), lte(orders.updatedAtMs, cutoff)),
+        ),
+      ),
+    )
+  for (const { id } of cancelled) {
+    await enqueueJob(db, {
+      type: "anonymize_order",
+      payload: { orderId: id },
+      idempotencyKey: `anonymize:${id}`,
+      runAtMs: nowMs,
+      nowMs,
+    })
+  }
 }
 
 export type RunDueJobsResult = {
@@ -136,112 +166,118 @@ export type RunDueJobsResult = {
   abandoned: number
 }
 
+/** Marks due jobs as running in one transaction, so two workers never take the same one. */
+async function claimDueJobs(db: Db, nowMs: number, lockTtlMs: number, maxJobs: number) {
+  return db.transaction(async (tx) => {
+    const due = await tx
+      .select()
+      .from(jobs)
+      .where(
+        or(
+          and(inArray(jobs.status, ["en_attente", "echouee"]), lte(jobs.runAtMs, nowMs)),
+          and(eq(jobs.status, "en_cours"), lte(jobs.lockedAtMs, nowMs - lockTtlMs)),
+        ),
+      )
+      .orderBy(asc(jobs.runAtMs), asc(jobs.createdAtMs))
+      .limit(maxJobs)
+      .for("update", { skipLocked: true })
+
+    for (const job of due) {
+      await tx
+        .update(jobs)
+        .set({
+          status: "en_cours",
+          lockedAtMs: nowMs,
+          attempts: job.attempts + 1,
+          updatedAtMs: nowMs,
+        })
+        .where(eq(jobs.id, job.id))
+    }
+    return due
+  })
+}
+
 /**
- * Exécute les tâches échues (en_attente, echouee) et récupère les verrous périmés (en_cours).
- * Appelée directement par after(), par la route cron CRON_SECRET et par l'admin.
+ * Runs due jobs and recovers stale locks. Called by `after()` once a mutation has
+ * answered, by the protected cron route and by the administrator.
  */
 export async function runDueJobs(
-  db: JobsDatabase,
+  db: Db,
   options: {
+    deps: JobDeps
     nowMs?: number
     maxJobs?: number
     lockTtlMs?: number
     handlers?: JobHandlerMap
-  } = {},
+  },
 ): Promise<RunDueJobsResult> {
   const nowMs = options.nowMs ?? Date.now()
-  const maxJobs = options.maxJobs ?? 25
-  const lockTtlMs = options.lockTtlMs ?? LOCK_TTL_MS
+  await sweepRetention(db, nowMs)
+  const dueJobs = await claimDueJobs(
+    db,
+    nowMs,
+    options.lockTtlMs ?? LOCK_TTL_MS,
+    options.maxJobs ?? 25,
+  )
 
-  const allJobs = await db.select().from(jobs).orderBy(desc(jobs.createdAtMs))
-  const dueJobs = allJobs
-    .filter((job) => {
-      if (job.status === "en_attente" || job.status === "echouee") {
-        return job.runAtMs <= nowMs
-      }
-      if (job.status === "en_cours") {
-        return (job.lockedAtMs ?? 0) <= nowMs - lockTtlMs
-      }
-      return false
-    })
-    .slice(0, maxJobs)
-
-  let succeeded = 0
-  let failed = 0
-  let abandoned = 0
+  const result: RunDueJobsResult = {
+    processed: dueJobs.length,
+    succeeded: 0,
+    failed: 0,
+    abandoned: 0,
+  }
 
   for (const job of dueJobs) {
-    const nextAttempts = job.attempts + 1
-    await db
-      .update(jobs)
-      .set({
-        status: "en_cours",
-        lockedAtMs: nowMs,
-        attempts: nextAttempts,
-        updatedAtMs: nowMs,
-      })
-      .where(eq(jobs.id, job.id))
-
+    const attempts = job.attempts + 1
     const type = job.type as JobType
     const handler = options.handlers?.[type] ?? defaultHandlers[type]
 
     try {
       const payload = JSON.parse(job.payloadJson) as Record<string, unknown>
-      await handler(payload, db, nowMs)
+      await handler(payload, {
+        db,
+        deps: options.deps,
+        nowMs,
+        idempotencyKey: job.idempotencyKey,
+      })
       await db
         .update(jobs)
-        .set({
-          status: "reussie",
-          lockedAtMs: null,
-          lastError: null,
-          updatedAtMs: nowMs,
-        })
+        .set({ status: "reussie", lockedAtMs: null, lastError: null, updatedAtMs: nowMs })
         .where(eq(jobs.id, job.id))
-      succeeded += 1
+      result.succeeded += 1
     } catch (error) {
-      const rawMessage = error instanceof Error ? error.message : String(error)
-      const lastError = sanitizeJobError(rawMessage)
-      const isAbandoned = nextAttempts >= job.maxAttempts
+      const lastError = sanitizeJobError(error instanceof Error ? error.message : String(error))
+      const abandon = error instanceof PermanentJobError || attempts >= job.maxAttempts
       await db
         .update(jobs)
         .set({
-          status: isAbandoned ? "abandonnee" : "echouee",
+          status: abandon ? "abandonnee" : "echouee",
           lockedAtMs: null,
           lastError,
-          runAtMs: isAbandoned ? job.runAtMs : nowMs + computeBackoffMs(nextAttempts),
+          runAtMs: abandon ? job.runAtMs : nowMs + computeBackoffMs(attempts),
           updatedAtMs: nowMs,
         })
         .where(eq(jobs.id, job.id))
-      if (isAbandoned) {
-        abandoned += 1
-      } else {
-        failed += 1
-      }
+      if (abandon) result.abandoned += 1
+      else result.failed += 1
     }
   }
 
-  return {
-    processed: dueJobs.length,
-    succeeded,
-    failed,
-    abandoned,
-  }
+  return result
 }
 
-export async function listJobsAdmin(db: JobsDatabase): Promise<JobItem[]> {
-  const rows = await db.select().from(jobs).orderBy(desc(jobs.createdAtMs))
+export async function listJobsAdmin(db: Db): Promise<JobItem[]> {
+  const rows = await db.select().from(jobs).orderBy(desc(jobs.createdAtMs)).limit(200)
   return rows.map(mapJob)
 }
 
+/** Only failed or abandoned jobs can be retried. */
 export async function retryAbandonedJob(
-  db: JobsDatabase,
+  db: Db,
   id: string,
   actorEmail: string,
   nowMs: number,
 ): Promise<JobItem | null> {
-  const [existing] = await db.select().from(jobs).where(eq(jobs.id, id))
-  if (!existing) return null
-
   const [updated] = await db
     .update(jobs)
     .set({
@@ -252,7 +288,7 @@ export async function retryAbandonedJob(
       lastError: null,
       updatedAtMs: nowMs,
     })
-    .where(eq(jobs.id, id))
+    .where(and(eq(jobs.id, id), inArray(jobs.status, ["echouee", "abandonnee"])))
     .returning()
 
   if (!updated) return null
@@ -260,9 +296,9 @@ export async function retryAbandonedJob(
   await recordAuditLog(db, {
     action: "job.retried",
     entityType: "job",
-    entityId: existing.id,
+    entityId: updated.id,
     actorEmail,
-    details: { type: existing.type },
+    details: { type: updated.type },
     nowMs,
   })
 

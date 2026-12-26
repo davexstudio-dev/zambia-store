@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { EMAIL_EVENTS, maskEmail, renderEmailTemplate } from "@/modules/emails/domain"
+import { EMAIL_EVENTS, maskEmail } from "@/modules/emails/domain"
+import { renderEmailTemplate } from "@/modules/emails/template"
 
 describe("modèles d'e-mails transactionnels", () => {
   it("masque les adresses e-mail pour les journaux et l'administration", () => {
@@ -9,12 +10,12 @@ describe("modèles d'e-mails transactionnels", () => {
     expect(maskEmail("invalide")).toBe("***")
   })
 
-  it("rend tous les événements en FR et EN (HTML + texte) sans jamais inclure de code de suivi", () => {
+  it("rend tous les événements en FR et EN (HTML + texte) sans jamais inclure de code de suivi", async () => {
     const forbiddenSecret = "SECRET-TRACKING-XYZ-999"
 
     for (const locale of ["fr", "en"] as const) {
       for (const event of EMAIL_EVENTS) {
-        const rendered = renderEmailTemplate({
+        const rendered = await renderEmailTemplate({
           event,
           locale,
           orderNumber: "ZB-2026-0001",

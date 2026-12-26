@@ -10,7 +10,17 @@ import { seedDemoCatalog } from "@/modules/catalog/server"
 import { enqueueJob, runDueJobs } from "@/modules/jobs/server"
 import { createMemoryAuthPort } from "@/server/auth/memory"
 import { createMemoryContext } from "@/server/context"
+import { createMemoryMailPort } from "@/server/mail/memory"
 import { router } from "@/server/router"
+import { createMemoryProofStoragePort } from "@/server/storage/proof-memory"
+
+const deps = {
+  mail: createMemoryMailPort(),
+  proofStorage: createMemoryProofStoragePort(),
+  adminEmail: "admin@example.com",
+  emailMode: "sandbox" as const,
+  siteUrl: "http://localhost:3000",
+}
 
 describe("API oRPC jobs et paramètres métier (PGlite)", () => {
   async function setup() {
@@ -46,7 +56,7 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
     const order = await call(
       router.orders.create,
       {
-        idempotencyKey: "job-order-1",
+        idempotencyKey: "job-order-1-idempotency-key",
         customerName: "Awa Koné",
         customerPhone: "+2250700000000",
         deliveryAddress: "Cocody, Abidjan",
@@ -55,7 +65,6 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
         lines: [
           {
             productId: product.id,
-            colorLabel: "Noir",
             materialId: "coton_180",
             styleId: "classique",
             size: "M",
@@ -90,7 +99,10 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
       expect(j2.id).toBe(j1.id)
 
       // Exécution : la commande passe à "annulee".
-      await runDueJobs(db, { nowMs })
+      await runDueJobs(db, {
+        deps,
+        nowMs,
+      })
       const [expiredOrder] = await db
         .select()
         .from(schema.orders)
@@ -105,7 +117,10 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
         runAtMs: nowMs + 1000,
         nowMs,
       })
-      await runDueJobs(db, { nowMs: nowMs + 2000 })
+      await runDueJobs(db, {
+        deps,
+        nowMs: nowMs + 2000,
+      })
       const [anonOrder] = await db
         .select()
         .from(schema.orders)
@@ -125,7 +140,10 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
         runAtMs: nowMs + 3000,
         nowMs,
       })
-      await runDueJobs(db, { nowMs: nowMs + 4000 })
+      await runDueJobs(db, {
+        deps,
+        nowMs: nowMs + 4000,
+      })
       const [stillShipped] = await db
         .select()
         .from(schema.orders)
@@ -151,7 +169,7 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
       const job = await enqueueJob(db, {
         type: "social_post_simulated",
         payload: { postId: "post-fail" },
-        idempotencyKey: "retry-test-1",
+        idempotencyKey: "retry-test-1-idempotency-key",
         runAtMs: nowMs,
         nowMs,
         maxAttempts: 2,
@@ -163,6 +181,7 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
 
       // Tentative 1 : passe en echouee avec backoff.
       await runDueJobs(db, {
+        deps,
         nowMs,
         handlers: { social_post_simulated: failingHandler },
       })
@@ -172,6 +191,7 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
 
       // Tentative 2 après backoff : passe en abandonnee.
       await runDueJobs(db, {
+        deps,
         nowMs: (row?.runAtMs ?? nowMs) + 1000,
         handlers: { social_post_simulated: failingHandler },
       })
@@ -186,7 +206,10 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
       // Relance admin puis succès.
       await auth.signIn("admin@example.com", "correct-password")
       await call(router.jobs.adminRetry, { id: job.id }, { context: adminCtx })
-      await runDueJobs(db, { nowMs: nowMs + 10 * 60_000 })
+      await runDueJobs(db, {
+        deps,
+        nowMs: nowMs + 10 * 60_000,
+      })
       ;[row] = await db.select().from(schema.jobs).where(eq(schema.jobs.id, job.id))
       expect(row?.status).toBe("reussie")
 
@@ -194,7 +217,7 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
       const stale = await enqueueJob(db, {
         type: "social_post_simulated",
         payload: { postId: "post-stale" },
-        idempotencyKey: "stale-lock-1",
+        idempotencyKey: "stale-lock-1-idempotency-key",
         runAtMs: nowMs,
         nowMs,
       })
@@ -202,7 +225,10 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
         .update(schema.jobs)
         .set({ status: "en_cours", lockedAtMs: nowMs - 20 * 60_000 })
         .where(eq(schema.jobs.id, stale.id))
-      await runDueJobs(db, { nowMs })
+      await runDueJobs(db, {
+        deps,
+        nowMs,
+      })
       const [recovered] = await db.select().from(schema.jobs).where(eq(schema.jobs.id, stale.id))
       expect(recovered?.status).toBe("reussie")
     } finally {

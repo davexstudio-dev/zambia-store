@@ -1,15 +1,14 @@
 import "server-only"
 
 import { randomUUID } from "node:crypto"
-import { asc, desc, eq } from "drizzle-orm"
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
+import { and, asc, desc, eq, sql } from "drizzle-orm"
 
-import type * as schema from "@/db/schema"
-import { savMessages, savRequests } from "@/db/schema"
+import { savMessages, savNumberSeq, savRequests } from "@/db/schema"
+import type { Db } from "@/db/types"
 import { recordAuditLog } from "@/modules/audit/server"
+import { enqueueEmail } from "@/modules/jobs/queue"
 import {
   canTransitionSavStatus,
-  formatSavNumber,
   generateSavTrackingCode,
   hashSavTrackingCode,
   type SavAuthorRole,
@@ -18,10 +17,7 @@ import {
   verifySavTrackingCode,
 } from "./domain"
 
-export type SavDatabase = Pick<
-  PgDatabase<PgQueryResultHKT, typeof schema>,
-  "insert" | "select" | "update"
->
+export type SavDatabase = Db
 
 async function buildThread(db: SavDatabase, requestId: string): Promise<SavThread | null> {
   const [req] = await db.select().from(savRequests).where(eq(savRequests.id, requestId))
@@ -56,30 +52,39 @@ export async function createSavRequest(
   nowMs: number,
 ): Promise<{ id: string; savNumber: string; trackingCode: string; status: SavStatus }> {
   const id = randomUUID()
-  const existing = await db.select({ id: savRequests.id }).from(savRequests)
   const year = new Date(nowMs).getUTCFullYear()
-  const savNumber = formatSavNumber(year, existing.length + 1)
   const trackingCode = generateSavTrackingCode()
   const trackingCodeHash = hashSavTrackingCode(trackingCode)
 
-  await db.insert(savRequests).values({
-    id,
-    savNumber,
-    trackingCodeHash,
-    subject: input.subject.trim(),
-    orderNumber: input.orderNumber?.trim() || null,
-    email: input.email?.trim() || null,
-    status: "ouverte",
-    createdAtMs: nowMs,
-    updatedAtMs: nowMs,
-  })
-
-  await db.insert(savMessages).values({
-    id: randomUUID(),
-    requestId: id,
-    authorRole: "client",
-    body: input.message.trim(),
-    createdAtMs: nowMs,
+  const savNumber = await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(savRequests)
+      .values({
+        id,
+        savNumber: sql`(SELECT ${`SAV-${year}-`}::text || lpad(n::text, greatest(length(n::text), 4), '0') FROM nextval(${savNumberSeq.seqName}::regclass) AS n)`,
+        trackingCodeHash,
+        subject: input.subject.trim(),
+        orderNumber: input.orderNumber?.trim().toUpperCase() || null,
+        email: input.email?.trim() || null,
+        status: "ouverte",
+        createdAtMs: nowMs,
+        updatedAtMs: nowMs,
+      })
+      .returning({ savNumber: savRequests.savNumber })
+    if (!inserted) throw new Error("SAV insert failed.")
+    await tx.insert(savMessages).values({
+      id: randomUUID(),
+      requestId: id,
+      authorRole: "client",
+      body: input.message.trim(),
+      createdAtMs: nowMs,
+    })
+    await enqueueEmail(
+      tx,
+      { event: "admin_new_sav", recipient: "admin", entityId: id, savId: id },
+      nowMs,
+    )
+    return inserted.savNumber
   })
 
   return { id, savNumber, trackingCode, status: "ouverte" }
@@ -110,14 +115,16 @@ export async function replyToSavAsClient(
   const found = await lookupSavRequest(db, input.savNumber, input.trackingCode)
   if (!found) return null
 
-  await db.insert(savMessages).values({
-    id: randomUUID(),
-    requestId: found.id,
-    authorRole: "client",
-    body: input.body.trim(),
-    createdAtMs: nowMs,
+  await db.transaction(async (tx) => {
+    await tx.insert(savMessages).values({
+      id: randomUUID(),
+      requestId: found.id,
+      authorRole: "client",
+      body: input.body.trim(),
+      createdAtMs: nowMs,
+    })
+    await tx.update(savRequests).set({ updatedAtMs: nowMs }).where(eq(savRequests.id, found.id))
   })
-  await db.update(savRequests).set({ updatedAtMs: nowMs }).where(eq(savRequests.id, found.id))
 
   return buildThread(db, found.id)
 }
@@ -141,21 +148,30 @@ export async function replyToSavAsAdmin(
   const [req] = await db.select().from(savRequests).where(eq(savRequests.id, input.id))
   if (!req) return null
 
-  await db.insert(savMessages).values({
-    id: randomUUID(),
-    requestId: req.id,
-    authorRole: "admin",
-    body: input.body.trim(),
-    createdAtMs: nowMs,
-  })
-  await db.update(savRequests).set({ updatedAtMs: nowMs }).where(eq(savRequests.id, req.id))
-
-  await recordAuditLog(db, {
-    action: "sav.replied",
-    entityType: "sav_request",
-    entityId: req.savNumber,
-    actorEmail,
-    nowMs,
+  await db.transaction(async (tx) => {
+    const messageId = randomUUID()
+    await tx.insert(savMessages).values({
+      id: messageId,
+      requestId: req.id,
+      authorRole: "admin",
+      body: input.body.trim(),
+      createdAtMs: nowMs,
+    })
+    await tx.update(savRequests).set({ updatedAtMs: nowMs }).where(eq(savRequests.id, req.id))
+    await recordAuditLog(tx, {
+      action: "sav.replied",
+      entityType: "sav_request",
+      entityId: req.savNumber,
+      actorEmail,
+      nowMs,
+    })
+    if (req.email) {
+      await enqueueEmail(
+        tx,
+        { event: "sav_reply", recipient: "customer", entityId: messageId, savId: req.id },
+        nowMs,
+      )
+    }
   })
 
   return buildThread(db, req.id)
@@ -178,10 +194,12 @@ export async function transitionSavStatusAdmin(
     return { ok: false, reason: "invalid_transition" }
   }
 
-  await db
+  const [updated] = await db
     .update(savRequests)
     .set({ status: input.status, updatedAtMs: nowMs })
-    .where(eq(savRequests.id, req.id))
+    .where(and(eq(savRequests.id, req.id), eq(savRequests.status, currentStatus)))
+    .returning({ id: savRequests.id })
+  if (!updated) return { ok: false, reason: "invalid_transition" }
 
   await recordAuditLog(db, {
     action: "sav.status_changed",

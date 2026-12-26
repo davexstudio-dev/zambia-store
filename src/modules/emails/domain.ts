@@ -20,6 +20,8 @@ export const EMAIL_DELIVERY_STATUSES = [
   "envoye",
   "echoue",
   "non_envoye_sandbox",
+  "non_envoye_config",
+  "non_envoye_limite",
 ] as const
 export type EmailDeliveryStatus = (typeof EMAIL_DELIVERY_STATUSES)[number]
 
@@ -33,19 +35,10 @@ export function maskEmail(email: string): string {
   return `${local[0]}***@${domain}`
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;")
-}
-
 export type EmailTemplateInput = {
   event: EmailEvent
   locale: Locale
-  orderNumber: string
+  orderNumber: string | null
   savNumber?: string
   reason?: string
   trackingUrl: string
@@ -57,7 +50,7 @@ export type RenderedEmail = {
   text: string
 }
 
-const COPY: Record<EmailEvent, Record<Locale, { subject: string; body: string }>> = {
+export const EMAIL_COPY: Record<EmailEvent, Record<Locale, { subject: string; body: string }>> = {
   order_received: {
     fr: {
       subject: "Commande reçue",
@@ -168,51 +161,6 @@ const COPY: Record<EmailEvent, Record<Locale, { subject: string; body: string }>
       body: "A new after-sales support request has been opened.",
     },
   },
-}
-
-/**
- * Produit un modèle d'e-mail HTML (une colonne mobile) et texte.
- * Par sécurité, aucun champ de code de suivi secret n'est accepté ni rendu.
- */
-export function renderEmailTemplate(input: EmailTemplateInput): RenderedEmail {
-  const copy = COPY[input.event][input.locale]
-  const ref = input.savNumber ? `${input.orderNumber} / ${input.savNumber}` : input.orderNumber
-  const subject = `${copy.subject} — ${ref}`
-  const safeReason = input.reason ? escapeHtml(input.reason) : null
-  const safeUrl = escapeHtml(input.trackingUrl)
-
-  const html = `<!doctype html>
-<html lang="${input.locale}">
-  <body style="font-family: system-ui, sans-serif; color: #090909; background: #ffffff; margin: 0; padding: 16px;">
-    <table role="presentation" style="width: 100%; max-width: 560px; margin: 0 auto; border: 1px solid #e4e4e0; padding: 24px;">
-      <tr>
-        <td>
-          <h1 style="font-size: 18px; margin: 0 0 12px 0;">ZAMBIA STORE</h1>
-          <p style="font-size: 15px; line-height: 1.5; margin: 0 0 12px 0;"><strong>${escapeHtml(copy.subject)}</strong> (${escapeHtml(ref)})</p>
-          <p style="font-size: 15px; line-height: 1.5; margin: 0 0 12px 0;">${escapeHtml(copy.body)}</p>
-          ${safeReason ? `<p style="font-size: 14px; color: #b3261e; margin: 0 0 12px 0;">${safeReason}</p>` : ""}
-          <p style="margin: 16px 0;"><a href="${safeUrl}" style="color: #090909; font-weight: 600;">${safeUrl}</a></p>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`
-
-  const textLines = [
-    "ZAMBIA STORE",
-    `${copy.subject} (${ref})`,
-    "",
-    copy.body,
-    ...(input.reason ? [input.reason] : []),
-    "",
-    input.trackingUrl,
-  ]
-
-  return {
-    subject,
-    html,
-    text: textLines.join("\n"),
-  }
 }
 
 export type EmailDeliveryItem = {
