@@ -14,7 +14,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: "npm run start -- --hostname 127.0.0.1 --port 3102",
+    command: "pnpm start --hostname 127.0.0.1 --port 3102",
     url: "http://127.0.0.1:3102",
     reuseExistingServer: false,
     timeout: 120_000,

@@ -6,26 +6,31 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "biome check .",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "check:contrast": "node --experimental-strip-types scripts/check-contrast.ts --tokens src/app/globals.css --config scripts/contrast.config.json"
+    "check:contrast": "node --experimental-strip-types scripts/check-contrast.ts --tokens src/app/globals.css --config scripts/contrast.config.json",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "env:check": "varlock load"
   },
   "dependencies": {
+    "@varlock/nextjs-integration": "^2.0.1",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "varlock": "^1.26.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.66.1",
-    "@shadcn/lint": "^0.2.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
-  }
+  },
+  "packageManager": "pnpm@10.28.0"
 }
