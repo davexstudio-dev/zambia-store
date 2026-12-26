@@ -68,8 +68,13 @@ export const navGroups: SidebarNavGroup[] = [
     label: "Administration",
     items: [
       {
+        title: "Tâches",
+        path: "/admin/taches",
+        icon: <HugeiconsIcon icon={Analytics02Icon} strokeWidth={2} />,
+      },
+      {
         title: "Paramètres",
-        path: "#",
+        path: "/admin/parametres",
         icon: <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />,
       },
     ],

@@ -8,6 +8,7 @@ export {
   colorLabels,
   colors,
 } from "./colors-schema"
+export { type JobRow, jobs } from "./jobs-schema"
 export {
   type OrderLineRow,
   type OrderRow,
@@ -20,3 +21,4 @@ export {
 } from "./orders-schema"
 export { type RateLimitRow, rateLimits } from "./rate-limits-schema"
 export { type SavMessageRow, type SavRequestRow, savMessages, savRequests } from "./sav-schema"
+export { type SettingRow, settings } from "./settings-schema"

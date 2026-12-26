@@ -15,6 +15,7 @@ import {
   updateColorLabel,
 } from "@/modules/colors/server"
 import { checkHealth } from "@/modules/health/server"
+import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/server"
 import {
   confirmProofUpload,
   createOrder,
@@ -33,6 +34,7 @@ import {
   replyToSavAsClient,
   transitionSavStatusAdmin,
 } from "@/modules/sav/server"
+import { getBusinessSettings, updateBusinessSetting } from "@/modules/settings/server"
 import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
@@ -343,4 +345,50 @@ const orders = {
     }),
 }
 
-export const router = os.router({ health, auth, colors, sav, catalog, orders })
+const jobs = {
+  adminList: os.jobs.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listJobsAdmin(context.db)
+  }),
+
+  adminRunNow: os.jobs.adminRunNow.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return runDueJobs(context.db, { nowMs: context.now() })
+  }),
+
+  adminRetry: os.jobs.adminRetry.use(requireAdmin).handler(async ({ input, context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    const retried = await retryAbandonedJob(
+      context.db,
+      input.id,
+      context.admin.email,
+      context.now(),
+    )
+    if (!retried) throw errors.NOT_FOUND()
+    return retried
+  }),
+}
+
+const settings = {
+  adminGet: os.settings.adminGet.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return getBusinessSettings(context.db)
+  }),
+
+  adminUpdate: os.settings.adminUpdate
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await updateBusinessSetting(
+        context.db,
+        input.key,
+        input.value,
+        context.admin.email,
+        context.now(),
+      )
+      if (!result.ok) throw errors.CONFLICT()
+      return result.settings
+    }),
+}
+
+export const router = os.router({ health, auth, colors, sav, catalog, orders, jobs, settings })

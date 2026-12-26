@@ -2,8 +2,10 @@ import { authContract } from "./auth"
 import { catalogContract } from "./catalog"
 import { colorsContract } from "./colors"
 import { healthContract } from "./health"
+import { jobsContract } from "./jobs"
 import { ordersContract } from "./orders"
 import { savContract } from "./sav"
+import { settingsContract } from "./settings"
 
 export const contract = {
   health: healthContract,
@@ -12,6 +14,8 @@ export const contract = {
   sav: savContract,
   catalog: catalogContract,
   orders: ordersContract,
+  jobs: jobsContract,
+  settings: settingsContract,
 }
 
 export type Contract = typeof contract
