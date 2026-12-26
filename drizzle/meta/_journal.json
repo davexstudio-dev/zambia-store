@@ -15,6 +15,13 @@
       "when": 1798314663593,
       "tag": "0001_sparkling_thena",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798315808123,
+      "tag": "0002_familiar_marvel_zombies",
+      "breakpoints": true
     }
   ]
 }

@@ -1,2 +1,11 @@
 export { type AuditLogRow, auditLogs } from "./audit-log-schema"
+export {
+  type ColorLabelHistoryRow,
+  type ColorLabelRow,
+  type ColorRow,
+  colorLabelHistory,
+  colorLabels,
+  colors,
+} from "./colors-schema"
 export { type RateLimitRow, rateLimits } from "./rate-limits-schema"
+export { type SavMessageRow, type SavRequestRow, savMessages, savRequests } from "./sav-schema"

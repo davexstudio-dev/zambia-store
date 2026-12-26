@@ -59,8 +59,13 @@ export const navGroups: SidebarNavGroup[] = [
         icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
       },
       {
+        title: "Couleurs",
+        path: "/admin/couleurs",
+        icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
+      },
+      {
         title: "Demandes SAV",
-        path: "#",
+        path: "/admin/sav",
         icon: <HugeiconsIcon icon={UserMultipleIcon} strokeWidth={2} />,
       },
     ],

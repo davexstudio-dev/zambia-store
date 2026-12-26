@@ -26,7 +26,7 @@ const healthProbe = createDatabaseHealthProbe(db)
 async function handle(request: Request) {
   const { response } = await handler.handle(request, {
     prefix: "/rpc",
-    context: createServerContext(request.headers, { rateLimiters, auth, healthProbe }),
+    context: createServerContext(request.headers, { rateLimiters, auth, db, healthProbe }),
   })
   return response ?? new Response("Not found", { status: 404 })
 }

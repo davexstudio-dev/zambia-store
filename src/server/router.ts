@@ -1,6 +1,21 @@
 import { implement } from "@orpc/server"
 
+import {
+  createColor,
+  listAdminColors,
+  listPublicColors,
+  setColorLabelStatus,
+  updateColorLabel,
+} from "@/modules/colors/server"
 import { checkHealth } from "@/modules/health/server"
+import {
+  createSavRequest,
+  listSavRequestsAdmin,
+  lookupSavRequest,
+  replyToSavAsAdmin,
+  replyToSavAsClient,
+  transitionSavStatusAdmin,
+} from "@/modules/sav/server"
 import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
@@ -63,4 +78,100 @@ const auth = {
   }),
 }
 
-export const router = os.router({ health, auth })
+const colors = {
+  listPublic: os.colors.listPublic
+    .use(rateLimited("default"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return listPublicColors(context.db, input.locale)
+    }),
+
+  adminList: os.colors.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listAdminColors(context.db)
+  }),
+
+  adminCreate: os.colors.adminCreate
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return createColor(context.db, input, context.admin.email, context.now())
+    }),
+
+  adminUpdateLabel: os.colors.adminUpdateLabel
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const updated = await updateColorLabel(context.db, input, context.admin.email, context.now())
+      if (!updated) throw errors.NOT_FOUND()
+      return updated
+    }),
+
+  adminSetLabelStatus: os.colors.adminSetLabelStatus
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const updated = await setColorLabelStatus(
+        context.db,
+        input,
+        context.admin.email,
+        context.now(),
+      )
+      if (!updated) throw errors.NOT_FOUND()
+      return updated
+    }),
+}
+
+const sav = {
+  create: os.sav.create
+    .use(rateLimited("submission"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return createSavRequest(context.db, input, context.now())
+    }),
+
+  lookup: os.sav.lookup.use(rateLimited("default")).handler(async ({ input, context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    const thread = await lookupSavRequest(context.db, input.savNumber, input.trackingCode)
+    if (!thread) throw errors.UNAUTHORIZED()
+    return thread
+  }),
+
+  reply: os.sav.reply.use(rateLimited("submission")).handler(async ({ input, context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    const thread = await replyToSavAsClient(context.db, input, context.now())
+    if (!thread) throw errors.UNAUTHORIZED()
+    return thread
+  }),
+
+  adminList: os.sav.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listSavRequestsAdmin(context.db)
+  }),
+
+  adminReply: os.sav.adminReply.use(requireAdmin).handler(async ({ input, context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    const thread = await replyToSavAsAdmin(context.db, input, context.admin.email, context.now())
+    if (!thread) throw errors.NOT_FOUND()
+    return thread
+  }),
+
+  adminTransition: os.sav.adminTransition
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await transitionSavStatusAdmin(
+        context.db,
+        input,
+        context.admin.email,
+        context.now(),
+      )
+      if (!result.ok) {
+        if (result.reason === "not_found") throw errors.NOT_FOUND()
+        throw errors.CONFLICT()
+      }
+      return result.thread
+    }),
+}
+
+export const router = os.router({ health, auth, colors, sav })

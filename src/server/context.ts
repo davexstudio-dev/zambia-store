@@ -1,5 +1,7 @@
 import type { ResponseHeadersPluginContext } from "@orpc/server/plugins"
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
 
+import type * as schema from "@/db/schema"
 import { createDatabaseHealthProbe, type HealthProbe } from "@/modules/health/server"
 import {
   createMemoryAuthPort,
@@ -21,6 +23,11 @@ import { createRateLimiters, type RateLimiters } from "./rate-limit"
 import { createMemoryStorage, getMemoryStorage, resetMemoryStorage } from "./storage/memory"
 import type { StoragePort } from "./storage/types"
 
+export type AppDatabase = Pick<
+  PgDatabase<PgQueryResultHKT, typeof schema>,
+  "insert" | "select" | "update"
+>
+
 export type Context = ResponseHeadersPluginContext & {
   /**
    * Identifiant du client pour la limitation de débit (adresse IP si connue).
@@ -36,6 +43,7 @@ export type Context = ResponseHeadersPluginContext & {
   storage: StoragePort
   mail: MailPort
   auth: AuthPort
+  db: AppDatabase | null
   healthProbe: HealthProbe
 }
 
@@ -73,6 +81,7 @@ export type CreateMemoryContextOptions = {
   storage?: StoragePort
   mail?: MemoryMailPort
   auth?: MemoryAuthPort
+  db?: AppDatabase | null
   rateLimiters?: RateLimiters
   healthProbe?: HealthProbe
   shared?: boolean
@@ -83,6 +92,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
   const storage = options.storage ?? (options.shared ? getMemoryStorage() : createMemoryStorage())
   const mail = options.mail ?? (options.shared ? getMemoryMailPort() : createMemoryMailPort())
   const auth = options.auth ?? (options.shared ? getMemoryAuthPort() : createMemoryAuthPort())
+  const db = options.db ?? null
   const rateLimiters = options.rateLimiters ?? createRateLimiters({ now })
   const reqHeaders = options.reqHeaders ?? new Headers()
 
@@ -103,6 +113,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
     storage,
     mail,
     auth,
+    db,
     healthProbe: options.healthProbe ?? createDatabaseHealthProbe(null),
   }
 }
@@ -110,6 +121,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
 export type ServerContextDeps = {
   rateLimiters: RateLimiters
   auth: AuthPort
+  db?: AppDatabase | null
   storage?: StoragePort
   mail?: MailPort
   now?: Clock
@@ -127,6 +139,7 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
     storage: deps.storage ?? getMemoryStorage(),
     mail: deps.mail ?? getMemoryMailPort(),
     auth: deps.auth,
+    db: deps.db ?? null,
     healthProbe: deps.healthProbe ?? createDatabaseHealthProbe(null),
   }
 }
