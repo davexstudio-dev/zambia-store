@@ -16,7 +16,7 @@ import {
 } from "@/components/atoms/sheet"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import { ColorPicker } from "@/components/molecules/color-picker"
-import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
+import { ProductViewerToggle } from "@/components/molecules/product-viewer-toggle"
 import type { Locale } from "@/lib/i18n/config"
 import { cn } from "@/lib/utils"
 import {
@@ -168,9 +168,10 @@ export function ProductConfigurator({
   return (
     <div className="flex flex-col gap-6 pb-24">
       <div className="grid gap-6 lg:grid-cols-2">
-        <ProductGallery2D
+        <ProductViewerToggle
           hex={selectedColor?.hex ?? "var(--foreground)"}
           label={selectedColor?.label ?? product.name}
+          materialId={selectedMaterialId}
           styleId={selectedStyleId}
         />
 
