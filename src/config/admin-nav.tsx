@@ -44,14 +44,8 @@ export const navGroups: SidebarNavGroup[] = [
     items: [
       {
         title: "Commandes",
-        path: "#",
+        path: "/admin/commandes",
         icon: <HugeiconsIcon icon={ShoppingCart01Icon} strokeWidth={2} />,
-        subItems: [
-          { title: "Reçues", path: "#" },
-          { title: "Validées", path: "#" },
-          { title: "En suivi", path: "#" },
-          { title: "Annulées", path: "#" },
-        ],
       },
       {
         title: "Produits",

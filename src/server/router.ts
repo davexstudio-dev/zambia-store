@@ -15,7 +15,16 @@ import {
   updateColorLabel,
 } from "@/modules/colors/server"
 import { checkHealth } from "@/modules/health/server"
-import { createOrder, lookupOrderByCode } from "@/modules/orders/server"
+import {
+  confirmProofUpload,
+  createOrder,
+  listOrdersAdmin,
+  lookupOrderByCode,
+  regenerateOrderTrackingCodeAdmin,
+  requestProofUpload,
+  reviewProofAdmin,
+  transitionOrderStatusAdmin,
+} from "@/modules/orders/server"
 import {
   createSavRequest,
   listSavRequestsAdmin,
@@ -254,6 +263,83 @@ const orders = {
       const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
       if (!order) throw errors.UNAUTHORIZED()
       return order
+    }),
+
+  requestProofUpload: os.orders.requestProofUpload
+    .use(rateLimited("submission"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await requestProofUpload(
+        context.db,
+        context.proofStorage,
+        input.orderNumber,
+        input.trackingCode,
+      )
+      if (!result) throw errors.UNAUTHORIZED()
+      return result
+    }),
+
+  confirmProofUpload: os.orders.confirmProofUpload
+    .use(rateLimited("submission"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await confirmProofUpload(
+        context.db,
+        context.proofStorage,
+        input,
+        context.now(),
+      )
+      if (!result.ok) {
+        if (result.reason === "unauthorized") throw errors.UNAUTHORIZED()
+        if (result.reason === "not_found") throw errors.NOT_FOUND()
+        throw errors.CONFLICT()
+      }
+      return result.proof
+    }),
+
+  adminList: os.orders.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listOrdersAdmin(context.db)
+  }),
+
+  adminReviewProof: os.orders.adminReviewProof
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const reviewed = await reviewProofAdmin(context.db, input, context.admin.email, context.now())
+      if (!reviewed) throw errors.NOT_FOUND()
+      return reviewed
+    }),
+
+  adminTransition: os.orders.adminTransition
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await transitionOrderStatusAdmin(
+        context.db,
+        input,
+        context.admin.email,
+        context.now(),
+      )
+      if (!result.ok) {
+        if (result.reason === "not_found") throw errors.NOT_FOUND()
+        throw errors.CONFLICT()
+      }
+      return result.order
+    }),
+
+  adminRegenerateTrackingCode: os.orders.adminRegenerateTrackingCode
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await regenerateOrderTrackingCodeAdmin(
+        context.db,
+        input.id,
+        context.admin.email,
+        context.now(),
+      )
+      if (!result) throw errors.NOT_FOUND()
+      return result
     }),
 }
 

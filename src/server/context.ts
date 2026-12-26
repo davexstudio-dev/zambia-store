@@ -21,6 +21,13 @@ import {
 import type { MailPort } from "./mail/types"
 import { createRateLimiters, type RateLimiters } from "./rate-limit"
 import { createMemoryStorage, getMemoryStorage, resetMemoryStorage } from "./storage/memory"
+import {
+  createMemoryProofStoragePort,
+  getMemoryProofStoragePort,
+  type MemoryProofStoragePort,
+  resetMemoryProofStoragePort,
+} from "./storage/proof-memory"
+import type { ProofStoragePort } from "./storage/proof-port"
 import type { StoragePort } from "./storage/types"
 
 export type AppDatabase = Pick<
@@ -41,6 +48,7 @@ export type Context = ResponseHeadersPluginContext & {
   config: ServerConfig
   rateLimiters: RateLimiters
   storage: StoragePort
+  proofStorage: ProofStoragePort
   mail: MailPort
   auth: AuthPort
   db: AppDatabase | null
@@ -50,6 +58,7 @@ export type Context = ResponseHeadersPluginContext & {
 export type MemoryContext = Context & {
   mail: MemoryMailPort
   auth: MemoryAuthPort
+  proofStorage: MemoryProofStoragePort
 }
 
 /**
@@ -79,6 +88,7 @@ export type CreateMemoryContextOptions = {
   now?: Clock
   config?: Partial<ServerConfig>
   storage?: StoragePort
+  proofStorage?: MemoryProofStoragePort
   mail?: MemoryMailPort
   auth?: MemoryAuthPort
   db?: AppDatabase | null
@@ -90,6 +100,9 @@ export type CreateMemoryContextOptions = {
 export function createMemoryContext(options: CreateMemoryContextOptions = {}): MemoryContext {
   const now = options.now ?? systemClock
   const storage = options.storage ?? (options.shared ? getMemoryStorage() : createMemoryStorage())
+  const proofStorage =
+    options.proofStorage ??
+    (options.shared ? getMemoryProofStoragePort() : createMemoryProofStoragePort())
   const mail = options.mail ?? (options.shared ? getMemoryMailPort() : createMemoryMailPort())
   const auth = options.auth ?? (options.shared ? getMemoryAuthPort() : createMemoryAuthPort())
   const db = options.db ?? null
@@ -111,6 +124,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
     },
     rateLimiters,
     storage,
+    proofStorage,
     mail,
     auth,
     db,
@@ -123,6 +137,7 @@ export type ServerContextDeps = {
   auth: AuthPort
   db?: AppDatabase | null
   storage?: StoragePort
+  proofStorage?: ProofStoragePort
   mail?: MailPort
   now?: Clock
   config?: ServerConfig
@@ -137,6 +152,7 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
     config: deps.config ?? readServerConfig(),
     rateLimiters: deps.rateLimiters,
     storage: deps.storage ?? getMemoryStorage(),
+    proofStorage: deps.proofStorage ?? getMemoryProofStoragePort(),
     mail: deps.mail ?? getMemoryMailPort(),
     auth: deps.auth,
     db: deps.db ?? null,
@@ -146,6 +162,7 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
 
 export function resetMemory(): void {
   resetMemoryStorage()
+  resetMemoryProofStoragePort()
   resetMemoryMailPort()
   resetMemoryAuthPort()
 }

@@ -3,6 +3,7 @@ import { z } from "zod"
 import { base } from "./base"
 
 const orderStatusSchema = z.enum(["recue", "validee", "en_suivi", "annulee"])
+const proofStatusSchema = z.enum(["en_attente", "acceptee", "rejetee"])
 
 const orderLineSnapshotSchema = z.object({
   productName: z.string(),
@@ -15,6 +16,15 @@ const orderLineSnapshotSchema = z.object({
   lineTotalFcfa: z.number().int().nonnegative(),
 })
 
+const orderProofSchema = z.object({
+  id: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  status: proofStatusSchema,
+  rejectionReason: z.string().nullable(),
+  createdAt: z.string(),
+})
+
 const publicOrderSchema = z.object({
   id: z.string(),
   orderNumber: z.string(),
@@ -23,7 +33,11 @@ const publicOrderSchema = z.object({
   deliveryAddress: z.string(),
   status: orderStatusSchema,
   totalFcfa: z.number().int().nonnegative(),
+  carrier: z.string().nullable(),
+  carrierTrackingNumber: z.string().nullable(),
+  shippingNote: z.string().nullable(),
   lines: z.array(orderLineSnapshotSchema),
+  proofs: z.array(orderProofSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -74,4 +88,76 @@ export const ordersContract = {
       }),
     )
     .output(publicOrderSchema),
+
+  requestProofUpload: base
+    .route({ method: "POST", path: "/orders/proof/upload-url", summary: "URL signée pour preuve" })
+    .input(
+      z.object({
+        orderNumber: z.string().min(1).max(40),
+        trackingCode: z.string().min(1).max(80),
+      }),
+    )
+    .output(
+      z.object({
+        objectKey: z.string(),
+        uploadUrl: z.string(),
+      }),
+    ),
+
+  confirmProofUpload: base
+    .route({ method: "POST", path: "/orders/proof/confirm", summary: "Valider le dépôt de preuve" })
+    .input(
+      z.object({
+        orderNumber: z.string().min(1).max(40),
+        trackingCode: z.string().min(1).max(80),
+        objectKey: z.string().min(1),
+      }),
+    )
+    .output(orderProofSchema),
+
+  adminList: base
+    .route({ method: "GET", path: "/admin/orders", summary: "Commandes (plus anciennes d'abord)" })
+    .output(z.array(publicOrderSchema)),
+
+  adminReviewProof: base
+    .route({
+      method: "PATCH",
+      path: "/admin/orders/proof",
+      summary: "Valider ou rejeter une preuve",
+    })
+    .input(
+      z.object({
+        proofId: z.string().min(1),
+        decision: z.enum(["acceptee", "rejetee"]),
+        rejectionReason: z.string().max(300).optional(),
+      }),
+    )
+    .output(orderProofSchema),
+
+  adminTransition: base
+    .route({ method: "PATCH", path: "/admin/orders/status", summary: "Transition d'état commande" })
+    .input(
+      z.object({
+        id: z.string().min(1),
+        status: orderStatusSchema,
+        carrier: z.string().max(100).optional(),
+        carrierTrackingNumber: z.string().max(100).optional(),
+        note: z.string().max(500).optional(),
+      }),
+    )
+    .output(publicOrderSchema),
+
+  adminRegenerateTrackingCode: base
+    .route({
+      method: "POST",
+      path: "/admin/orders/regenerate-code",
+      summary: "Régénérer le code de suivi (affiché une seule fois)",
+    })
+    .input(z.object({ id: z.string().min(1) }))
+    .output(
+      z.object({
+        orderNumber: z.string(),
+        trackingCode: z.string(),
+      }),
+    ),
 }

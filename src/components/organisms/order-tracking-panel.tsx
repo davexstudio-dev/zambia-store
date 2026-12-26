@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
+import { OrderTimeline } from "@/components/molecules/order-timeline"
 import type { PublicOrder } from "@/modules/orders/domain"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
 
@@ -133,7 +134,18 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
             </div>
             <Badge variant="secondary">{order.status}</Badge>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent className="flex flex-col gap-4">
+            <OrderTimeline
+              hasPendingProof={order.proofs.some((p) => p.status === "en_attente")}
+              status={order.status}
+            />
+            {order.carrier && (
+              <p className="text-sm text-muted-foreground">
+                Transporteur : <strong className="text-foreground">{order.carrier}</strong>
+                {order.carrierTrackingNumber ? ` (${order.carrierTrackingNumber})` : ""}
+                {order.shippingNote ? ` — ${order.shippingNote}` : ""}
+              </p>
+            )}
             {order.lines.map((line) => (
               <div
                 className="flex items-center justify-between border-b border-border pb-2 text-sm"
