@@ -1,6 +1,6 @@
 "use client"
 
-import { Menu01Icon, MusicNote01Icon, ShoppingCart01Icon } from "@hugeicons/core-free-icons"
+import { Menu01Icon, ShoppingCart01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
 import { useState } from "react"
@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/atoms/sheet"
+import { AudioPlayer } from "@/components/molecules/audio-player"
 import type { Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
 
@@ -110,6 +111,18 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
             </Link>
             <Link
               className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
+              href={`/${locale}/blog`}
+            >
+              Blog
+            </Link>
+            <Link
+              className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
+              href={`/${locale}/studio`}
+            >
+              Studio
+            </Link>
+            <Link
+              className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
               href={`/${locale}/suivi`}
             >
               {dict.nav.trackOrder}
@@ -123,16 +136,7 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-2">
-            <Button
-              aria-label={dict.nav.musicToggle}
-              className="min-h-11 min-w-11"
-              disabled
-              size="icon"
-              title={dict.nav.musicToggle}
-              variant="ghost"
-            >
-              <HugeiconsIcon aria-hidden="true" icon={MusicNote01Icon} strokeWidth={2} />
-            </Button>
+            <AudioPlayer label={dict.nav.musicToggle} />
 
             <Link
               aria-label={`Changer de langue : ${otherLocale.toUpperCase()}`}

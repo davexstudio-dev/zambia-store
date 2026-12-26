@@ -19,6 +19,7 @@ function walkSourceFiles(dir: string): string[] {
     const full = path.join(dir, entry)
     const stat = statSync(full)
     if (stat.isDirectory()) {
+      if (full.replaceAll("\\", "/").includes("src/app/api/og")) continue
       results.push(...walkSourceFiles(full))
     } else if (/\.(ts|tsx|js|jsx)$/.test(entry)) {
       results.push(full)

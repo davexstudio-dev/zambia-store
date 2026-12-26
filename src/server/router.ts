@@ -36,6 +36,7 @@ import {
   transitionSavStatusAdmin,
 } from "@/modules/sav/server"
 import { getBusinessSettings, updateBusinessSetting } from "@/modules/settings/server"
+import { getSurveySummaryAdmin, submitSurveyResponse } from "@/modules/survey/server"
 import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
@@ -403,6 +404,20 @@ const emails = {
   }),
 }
 
+const survey = {
+  submit: os.survey.submit
+    .use(rateLimited("submission"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return submitSurveyResponse(context.db, input, context.now())
+    }),
+
+  adminSummary: os.survey.adminSummary.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return getSurveySummaryAdmin(context.db)
+  }),
+}
+
 export const router = os.router({
   health,
   auth,
@@ -413,4 +428,5 @@ export const router = os.router({
   jobs,
   settings,
   emails,
+  survey,
 })

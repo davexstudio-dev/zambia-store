@@ -3,75 +3,75 @@
 Boutique en ligne de tee-shirts personnalisables (unis classiques et oversize), projet du test TECHUNIV.
 Livraison prévue le samedi 9 janvier 2027 à 10 h (Abidjan).
 
-La boutique est en cours de construction : le socle technique, le design system et une maquette de l'administration existent ; les parcours d'achat ne sont pas encore développés (voir le tableau des fonctions).
+- **Dépôt GitHub** : https://github.com/davexstudio-dev/zambia-store
+- **Déploiement** : Vercel (aperçu par PR, production à la fusion)
 
-## Technologies
+## Technologies et architecture
 
-- Next.js 16 (App Router) et TypeScript, `cacheComponents` actif
-- Tailwind CSS 4 et shadcn (preset `bQrg5vGkK` : style Lyra, Base UI, icônes Hugeicons, police Montserrat)
-- pnpm, Biome (lint et format), zod (validation), varlock (variables d'environnement)
-- Supabase (clients navigateur et serveur prêts, pas encore utilisés par une fonction)
-- Playwright (parcours de bout en bout), GitHub Actions (CI), CodeQL
-- Déploiement sur Vercel
+- **Next.js 16** (App Router, `cacheComponents`, `partialPrefetching`, `src/proxy.ts` pour la négociation `fr`/`en` et la garde optimiste `/admin`)
+- **TypeScript**, **Tailwind CSS 4** et **shadcn** (style Lyra, Base UI, icônes Hugeicons, police Montserrat, thème clair unique)
+- **oRPC** contract-first (`src/server/contract/` et `src/server/router.ts`)
+- **Drizzle ORM** sur Postgres Supabase (16 tables, migrations versionnées dans `drizzle/`) + **PGlite** en mémoire pour les tests d'intégration
+- **Supabase Auth** (unique compte `ADMIN_EMAIL`, adaptateur mémoire pour les tests)
+- **Zustand** (panier persistant, coffre local, préférence audio) et **pdf-lib** (reçu PDF)
+- **Three.js** chargé paresseusement via `next/dynamic` (`ssr: false`) avec repli 2D
+- **Resend** (adaptateur HTTP REST via `fetch`, modes `sandbox` et `live`, modèles FR/EN sans code de suivi)
+- **pnpm**, **Biome**, **zod**, **varlock** (`.env.schema`), **Vitest**, **Playwright**, **GitHub Actions**, **CodeQL**
 
-## Installation et exécution
+### ADR
+
+1. [0001-orpc-contract-first.md](docs/adr/0001-orpc-contract-first.md)
+2. [0002-drizzle-sur-supabase.md](docs/adr/0002-drizzle-sur-supabase.md)
+3. [0003-charte-theme-clair.md](docs/adr/0003-charte-theme-clair.md)
+4. [0004-paiement-hors-site-avec-preuve.md](docs/adr/0004-paiement-hors-site-avec-preuve.md)
+5. [0005-reel-vs-simule.md](docs/adr/0005-reel-vs-simule.md)
+
+## Installation et variables d'environnement
 
 ```bash
 pnpm install
 # Créer .env.local avec les variables décrites dans .env.schema.
 # ADMIN_EMAIL est obligatoire (e-mail de l'unique compte Supabase Auth autorisé).
-pnpm env:check   # valide les variables
+pnpm env:check
+pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
-Pour un contrôle local sans compte configuré, définir `ADMIN_EMAIL=admin@example.com` dans l'environnement du processus avant `pnpm env:check`, `pnpm typecheck` ou `pnpm build`. Sous PowerShell : `$env:ADMIN_EMAIL = "admin@example.com"`. Cette valeur est réservée aux tests ; la CI fournit sa propre valeur factice. Varlock régénère `env.d.ts`, qui est ignoré par Git.
+Pour un contrôle local sans compte configuré :
 
-Le site tourne sur http://localhost:3000, l'administration (maquette) sur `/admin` et le design system sur `/design-system`.
+```powershell
+$env:ADMIN_EMAIL = "admin@example.com"
+pnpm env:check
+pnpm typecheck
+pnpm build
+```
 
 | Commande | Rôle |
 | --- | --- |
 | `pnpm lint`, `pnpm lint:fix` | Contrôle et correction Biome |
 | `pnpm typecheck` | Types (`next typegen && tsc --noEmit`) |
-| `pnpm check:contrast` | Contrastes WCAG des jetons de couleur |
-| `pnpm build` | Build de production |
-| `pnpm test:e2e` | Parcours Playwright (après `pnpm exec playwright install chromium` et `pnpm build`) |
+| `pnpm check:contrast` | Contrastes WCAG des 18 couples (dont tranches graphiques) |
+| `pnpm test`, `pnpm test:unit`, `pnpm test:integration` | Tests unitaires et d'intégration (PGlite) |
+| `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:seed` | Migrations Drizzle et graines démo idempotentes |
+| `pnpm build` | Build de production Next.js 16 |
+| `pnpm test:e2e` | Parcours Playwright Chromium (ordinateur et mobile) |
 
-## Tests et sécurité
+## État des fonctions
 
-La CI exécute : qualité (lint, types, contrastes), build, parcours E2E sur Chromium (ordinateur et mobile), audit des dépendances (`pnpm audit --audit-level=high`) et CodeQL, puis un verrou « CI OK ». Il n'existe pas encore de tests unitaires ni d'intégration (Vitest et PGlite sont prévus au ticket #3). « Testé » désigne donc aujourd'hui ces étapes de CI.
-
-## Fonctions
-
-| Fonction | État |
-| --- | --- |
-| Socle : Next.js, CI, variables validées (varlock), clients Supabase | Réalisé |
-| Design system : jetons de `DESIGN.md`, atomes shadcn, page `/design-system` | Réalisé |
-| Administration : tableau de bord de démonstration, sans connexion, chiffres fictifs (badge DÉMO) | Réalisé (maquette) |
-| Authentification de l'administration, base de données, API | À développer |
-| Catalogue, fiche produit, configurateur, prix total | À développer |
-| Couleurs et appellations commerciales validées dans l'administration | À développer |
-| Panier, commande, instructions de paiement, reçu PDF | À développer |
-| Preuve de paiement, suivi de commande, validation par l'administrateur | À développer |
-| Service après-vente | À développer |
-| Notifications par e-mail | À développer |
-| Multilingue, lecteur de musique, blog, étude de consommation, carte de félicitations | À développer |
-| Vue 3D | À développer |
-| Essayage, photo en vidéo, designs générés, publication sur les réseaux | Simulés et documentés (à développer) |
-
-Les fonctions « À développer » sont toutes prévues dans les tickets de [`docs/tickets`](docs/tickets/README.md). Les données de démonstration (chiffres du tableau de bord, produits, numéros de paiement) sont signalées « DÉMO » dans l'interface. Aucun stock n'est géré : un produit est actif ou non.
-
-## Documentation
-
-- [`docs/spec.md`](docs/spec.md) : spécification complète, avec amendements et état au 26 décembre 2026 (issue [#1](https://github.com/davexstudio-dev/zambia-store/issues/1)).
-- [`docs/tickets`](docs/tickets/README.md) : tickets enfants (#3 à #13), dans l'ordre de réalisation.
-- [`DESIGN.md`](DESIGN.md) : charte (couleurs, contrastes, registres shadcn autorisés).
-- [`docs/design-system.md`](docs/design-system.md) : niveaux d'atomic design et règles des composants.
-- [`GLOSSARY.md`](GLOSSARY.md) : vocabulaire métier.
-
-Les croquis du client n'ont pas été fournis : le parcours est déduit de l'énoncé et de la page mobile de référence.
-
-## Choix de conception
-
-- Une seule application Next.js, administration sous `/admin`.
-- Aucun secret dans le dépôt : les clés vont dans `.env.local` en local et dans les variables d'environnement de Vercel.
-- Chaque fonction est réelle ou simulée, et le dit dans l'interface, le code et ce README.
+| Fonction | État | Badge |
+| --- | --- | --- |
+| Socle : Next.js 16, CI, varlock (`ADMIN_EMAIL`), Drizzle, PGlite, oRPC, `/api/health`, routage `[locale]` (`fr`/`en`) | Réalisé | — |
+| Authentification `/admin` (Supabase Auth + port mémoire), journal d'audit, `PublicTemplate` | Réalisé | — |
+| Couleurs et appellations commerciales multilingues (`/admin/couleurs`, validation, retrait, historique) | Réalisé | — |
+| Catalogue, fiche produit mobile, configurateur 2 vitesses, module de prix pur | Réalisé | `DÉMO` (produits fictifs) |
+| Vue 3D Three.js à la demande (`next/dynamic`, détection WebGL / `saveData` / `prefers-reduced-motion`) | Réalisé | — |
+| Panier persistant, commande idempotente, coffre local, instructions paiement, reçu PDF (`pdf-lib`) | Réalisé | `DÉMO` (coordonnées fictives) |
+| Preuves de paiement (URL signée port, magic-bytes PDF/PNG/JPEG/WEBP, refus SVG), frise 3 étapes, régénération code | Réalisé | — |
+| Service après-vente (SAV) public et administration | Réalisé | — |
+| File de tâches Postgres (`runDueJobs()`, cron `CRON_SECRET`, backoff, verrou périmé) et paramètres métier | Réalisé | — |
+| E-mails transactionnels FR/EN (Resend, mode `sandbox`/`live`, adresses masquées, aucun code secret) | Réalisé | — |
+| Lecteur audio ambiant discret (Web Audio API CC0, muet par défaut, préférence persistée) | Réalisé | — |
+| Blog FR/EN, étude de consommation anonyme (API + agrégation admin), carte de félicitations PNG (`next/og`) | Réalisé | — |
+| Designs POD procéduraux (favoris locaux), aperçu publication sociale, photo vers vidéo | Simulé | `SIMULÉ` |
+| Application des migrations sur Supabase distant, vérification domaine Resend et variables Vercel | Action propriétaire | — |
