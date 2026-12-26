@@ -73,6 +73,11 @@ export const navGroups: SidebarNavGroup[] = [
         icon: <HugeiconsIcon icon={Analytics02Icon} strokeWidth={2} />,
       },
       {
+        title: "E-mails",
+        path: "/admin/emails",
+        icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
+      },
+      {
         title: "Paramètres",
         path: "/admin/parametres",
         icon: <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />,

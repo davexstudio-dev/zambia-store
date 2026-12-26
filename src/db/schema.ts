@@ -8,6 +8,7 @@ export {
   colorLabels,
   colors,
 } from "./colors-schema"
+export { type EmailDeliveryRow, emailDeliveries } from "./emails-schema"
 export { type JobRow, jobs } from "./jobs-schema"
 export {
   type OrderLineRow,

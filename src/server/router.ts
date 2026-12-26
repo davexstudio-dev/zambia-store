@@ -14,6 +14,7 @@ import {
   setColorLabelStatus,
   updateColorLabel,
 } from "@/modules/colors/server"
+import { listEmailDeliveriesAdmin } from "@/modules/emails/server"
 import { checkHealth } from "@/modules/health/server"
 import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/server"
 import {
@@ -391,4 +392,25 @@ const settings = {
     }),
 }
 
-export const router = os.router({ health, auth, colors, sav, catalog, orders, jobs, settings })
+const emails = {
+  adminMode: os.emails.adminMode.use(requireAdmin).handler(async ({ context }) => ({
+    mode: context.config.emailMode,
+  })),
+
+  adminList: os.emails.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listEmailDeliveriesAdmin(context.db)
+  }),
+}
+
+export const router = os.router({
+  health,
+  auth,
+  colors,
+  sav,
+  catalog,
+  orders,
+  jobs,
+  settings,
+  emails,
+})
