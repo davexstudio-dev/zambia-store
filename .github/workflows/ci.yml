@@ -31,6 +31,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm env:check
+      - run: node --test scripts/toolchain.test.mjs
       - run: pnpm typecheck
       - run: pnpm check:contrast
 
