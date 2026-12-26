@@ -13,7 +13,7 @@ Livraison prévue le samedi 9 janvier 2027 à 10 h (Abidjan).
 
 ```bash
 pnpm install
-cp .env.example .env.local
+echo "ADMIN_PASSWORD=change-me-please" > .env.local   # variables décrites dans .env.schema
 pnpm dev
 ```
 
