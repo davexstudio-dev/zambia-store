@@ -15,8 +15,8 @@ concurrency:
 
 env:
   NODE_VERSION: "22"
-  # Valeur factice : varlock exige ADMIN_PASSWORD pour build et e2e (jamais un vrai secret en CI).
-  ADMIN_PASSWORD: ci-placeholder-not-a-secret
+  # Valeur factice : varlock exige ADMIN_EMAIL (compte Supabase Auth unique) pour build et e2e.
+  ADMIN_EMAIL: admin@example.com
 
 jobs:
   quality:
@@ -36,9 +36,37 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check:contrast
 
+  unit:
+    name: Tests unitaires
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:unit
+
+  integration:
+    name: Tests d'intégration
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:integration
+
   build:
     name: Build
-    needs: quality
+    needs: [unit, integration]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -111,7 +139,7 @@ jobs:
   # Verrou unique exigé par la règle de main
   ci-ok:
     name: CI OK
-    needs: [quality, build, e2e, security]
+    needs: [quality, unit, integration, build, e2e, security]
     if: always()
     runs-on: ubuntu-latest
     steps:

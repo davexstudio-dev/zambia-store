@@ -19,12 +19,12 @@ La boutique est en cours de construction : le socle technique, le design system 
 ```bash
 pnpm install
 # Créer .env.local avec les variables décrites dans .env.schema.
-# ADMIN_PASSWORD est obligatoire (8 caractères minimum).
+# ADMIN_EMAIL est obligatoire (e-mail de l'unique compte Supabase Auth autorisé).
 pnpm env:check   # valide les variables
 pnpm dev
 ```
 
-Pour un contrôle local sans secret réel, définir `ADMIN_PASSWORD=ci-placeholder-not-a-secret` dans l'environnement du processus avant `pnpm env:check`, `pnpm typecheck` ou `pnpm build`. Sous PowerShell : `$env:ADMIN_PASSWORD = "ci-placeholder-not-a-secret"`. Cette valeur est réservée aux tests ; la CI fournit sa propre valeur factice. Varlock régénère `env.d.ts`, qui est ignoré par Git.
+Pour un contrôle local sans compte configuré, définir `ADMIN_EMAIL=admin@example.com` dans l'environnement du processus avant `pnpm env:check`, `pnpm typecheck` ou `pnpm build`. Sous PowerShell : `$env:ADMIN_EMAIL = "admin@example.com"`. Cette valeur est réservée aux tests ; la CI fournit sa propre valeur factice. Varlock régénère `env.d.ts`, qui est ignoré par Git.
 
 Le site tourne sur http://localhost:3000, l'administration (maquette) sur `/admin` et le design system sur `/design-system`.
 

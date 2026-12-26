@@ -5,7 +5,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/atoms/tool
 export function CustomSidebarTrigger() {
   return (
     <Tooltip>
-      <TooltipTrigger delay={1000} render={<SidebarTrigger />} />
+      <TooltipTrigger
+        delay={1000}
+        render={<SidebarTrigger aria-label="Afficher ou masquer le menu" />}
+      />
       <TooltipContent className="px-2 py-1" side="right">
         Afficher ou masquer le menu{" "}
         <KbdGroup>

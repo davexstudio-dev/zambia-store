@@ -17,8 +17,18 @@ import {
 export function NavUser() {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Avatar className="size-8" />} aria-label="Menu administrateur">
-        <AvatarFallback>AD</AvatarFallback>
+      <DropdownMenuTrigger
+        aria-label="Menu administrateur"
+        render={
+          <button
+            className="inline-flex size-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            type="button"
+          />
+        }
+      >
+        <Avatar className="size-8">
+          <AvatarFallback>AD</AvatarFallback>
+        </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>
