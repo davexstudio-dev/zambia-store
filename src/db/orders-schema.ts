@@ -1,0 +1,36 @@
+import { bigint, integer, pgTable, text } from "drizzle-orm/pg-core"
+
+export const orders = pgTable("orders", {
+  id: text("id").primaryKey(),
+  orderNumber: text("order_number").notNull().unique(),
+  idempotencyKey: text("idempotency_key").notNull().unique(),
+  trackingCodeHash: text("tracking_code_hash").notNull(),
+  customerName: text("customer_name").notNull(),
+  customerPhone: text("customer_phone").notNull(),
+  deliveryAddress: text("delivery_address").notNull(),
+  customerEmail: text("customer_email"),
+  locale: text("locale").notNull().default("fr"),
+  status: text("status").notNull().default("recue"),
+  totalFcfa: integer("total_fcfa").notNull(),
+  createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
+  updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
+})
+
+export const orderLines = pgTable("order_lines", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  productId: text("product_id").notNull(),
+  productName: text("product_name").notNull(),
+  colorLabel: text("color_label").notNull(),
+  materialLabel: text("material_label").notNull(),
+  styleLabel: text("style_label").notNull(),
+  size: text("size").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPriceFcfa: integer("unit_price_fcfa").notNull(),
+  lineTotalFcfa: integer("line_total_fcfa").notNull(),
+})
+
+export type OrderRow = typeof orders.$inferSelect
+export type OrderLineRow = typeof orderLines.$inferSelect

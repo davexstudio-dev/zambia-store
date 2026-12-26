@@ -15,6 +15,7 @@ import {
   updateColorLabel,
 } from "@/modules/colors/server"
 import { checkHealth } from "@/modules/health/server"
+import { createOrder, lookupOrderByCode } from "@/modules/orders/server"
 import {
   createSavRequest,
   listSavRequestsAdmin,
@@ -225,4 +226,35 @@ const catalog = {
     }),
 }
 
-export const router = os.router({ health, auth, colors, sav, catalog })
+const orders = {
+  create: os.orders.create
+    .use(rateLimited("submission"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await createOrder(context.db, input, context.now())
+      if (!result.ok) {
+        if (result.reason === "not_found") throw errors.NOT_FOUND()
+        throw errors.CONFLICT()
+      }
+      return {
+        id: result.id,
+        orderNumber: result.orderNumber,
+        trackingCode: result.trackingCode,
+        status: result.status,
+        totalFcfa: result.totalFcfa,
+        createdAt: result.createdAt,
+        lines: result.lines,
+      }
+    }),
+
+  lookup: os.orders.lookup
+    .use(rateLimited("default"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
+      if (!order) throw errors.UNAUTHORIZED()
+      return order
+    }),
+}
+
+export const router = os.router({ health, auth, colors, sav, catalog, orders })
