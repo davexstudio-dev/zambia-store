@@ -1,4 +1,7 @@
-import type { NextConfig } from "next";
+import { varlockNextConfigPlugin } from "@varlock/nextjs-integration/plugin"
+import type { NextConfig } from "next"
+
+const withVarlock = varlockNextConfigPlugin()
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -12,6 +15,6 @@ const nextConfig: NextConfig = {
       },
     },
   },
-};
+}
 
-export default nextConfig;
+export default withVarlock(nextConfig)
