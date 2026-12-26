@@ -60,7 +60,7 @@
 
 ## 7. Composants
 
-- **Génériques** : `src/components/atoms` (shadcn, à installer ; famille Base UI comme techuniv).
+- **Génériques** : `src/components/atoms` (shadcn, famille Base UI comme techuniv ; installés par `pnpm dlx shadcn@latest add <nom>`).
 - **Métier** : atomes (`PriceFcfa`, pastille de couleur, badge de statut, `TransparencyBadge`), molécules, organismes (configurateur, panier, frise de suivi), gabarits (public, administration).
 - **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un `Sheet` bas pour répartir plusieurs couleurs et tailles.
 - **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
@@ -68,12 +68,17 @@
 
 ## 8. Registres shadcn autorisés
 
-| Espace de noms | Statut | Raison |
+Preset shadcn `bQrg5vGkK` (Base UI, style Lyra, Hugeicons, Montserrat), appliqué le 26/12/2026 sur demande de David, puis adapté aux jetons de la section 6 (thème clair unique, rayon 3 px, `--primary` réservé aux surfaces pleines).
+
+| Espace de noms | Statut | Remarque |
 |---|---|---|
 | `@shadcn` | autorisé | composants de base |
-| blocs trouvés via shoogle.dev | à valider par David | licence à vérifier avant installation |
+| `@efferd` | autorisé (demandé par David) | blocs du tableau de bord (`app-shell-3`, `dashboard-4`). Seuls `dashboard-1` à `dashboard-5` et `app-shell-3` sont gratuits ; les autres demandent `EFFERD_REGISTRY_TOKEN` (jamais dans le dépôt) |
+| `@shadcnblocks` | autorisé (demandé par David) | blocs e-commerce. Écrits pour Radix : `ecommerce-navbar1` et `ecommerce-footer1` ne compilent pas avec Base UI (essayés, retirés) ; adapter chaque bloc à la main |
+| `@react-bits` | autorisé (demandé par David) | `BlurText` installé (molécule) |
+| `@reui`, `@shadcndesign`, `@beste-ui`, `@shadcnstore`, `@arc` | autorisés (demandés par David) | déclarés dans `components.json`, aucun bloc installé. `@arc` (`witharc.co`) ne publie pas d'index : installer par nom exact |
 
-Règle : relire chaque élément avant installation ; demander l'accord avant d'ajouter un registre.
+Règle : relire chaque élément avant installation ; les blocs arrivent avec leurs couleurs, textes et images de démonstration, à remplacer par les jetons, le français et le vocabulaire de `GLOSSARY.md`.
 
 ## 9. Vocabulaire et voix
 
