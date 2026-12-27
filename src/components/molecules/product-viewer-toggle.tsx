@@ -94,7 +94,13 @@ export function ProductViewerToggle({
           </p>
         </>
       ) : (
-        <ProductGallery2D hex={hex} label={label} locale={locale} styleId={styleId} />
+        <ProductGallery2D
+          hex={hex}
+          label={label}
+          locale={locale}
+          materialId={materialId}
+          styleId={styleId}
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">

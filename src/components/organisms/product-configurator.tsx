@@ -312,17 +312,39 @@ export function ProductConfigurator({
             </div>
           </fieldset>
 
-          <div className="flex items-end gap-3">
-            <div className="flex w-28 flex-col gap-1.5">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="standard-qty">{t.quantity}</Label>
-              <Input
-                className="min-h-11 text-base tabular-nums"
-                id="standard-qty"
-                min={1}
-                onChange={(e) => setQuantity(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
-                type="number"
-                value={quantity}
-              />
+              <div className="flex items-center gap-1">
+                <Button
+                  aria-label={locale === "en" ? "Decrease quantity" : "Diminuer la quantité"}
+                  className="min-h-11 min-w-11 text-lg font-bold"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  type="button"
+                  variant="outline"
+                >
+                  −
+                </Button>
+                <Input
+                  className="min-h-11 w-20 text-center text-base tabular-nums"
+                  id="standard-qty"
+                  min={1}
+                  onChange={(e) =>
+                    setQuantity(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
+                  }
+                  type="number"
+                  value={quantity}
+                />
+                <Button
+                  aria-label={locale === "en" ? "Increase quantity" : "Augmenter la quantité"}
+                  className="min-h-11 min-w-11 text-lg font-bold"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  type="button"
+                  variant="outline"
+                >
+                  +
+                </Button>
+              </div>
             </div>
 
             <Sheet onOpenChange={setBulkOpen} open={bulkOpen}>

@@ -21,10 +21,19 @@ Langue du projet : français. Chaque terme a un seul sens ; la colonne « À év
 
 | Terme | Sens | À éviter |
 |---|---|---|
-| **Produit** | Modèle de vêtement vendu, actif ou non. | article (sauf « articles de blog ») |
-| **Configurateur** | Composant de la fiche produit où la cliente choisit couleur, taille, matière, style et quantité. Deux vitesses : standard (une couleur, une taille) et groupé (plusieurs lignes). | personnalisateur |
+| **Produit** | Modèle de vêtement vendu, actif ou non. La catégorie technique `lot` reste masquée du filtre public tant qu'aucun pack pré-composé n'est vendu. | article (sauf « articles de blog ») |
+| **Configurateur** | Composant de la fiche produit où la cliente choisit couleur, taille, matière, coupe et quantité. Deux vitesses : standard (une couleur, une taille) et groupé (plusieurs lignes). | personnalisateur |
+| **Coupe** | Forme ou encolure du vêtement (`Col rond`, `Col V`, `Oversize`, `Polo`). Terme affiché dans l'interface client (correspond au champ technique `style`). | |
 | **Teinte technique** | Valeur hexadécimale d'une couleur. | couleur (seul) |
 | **Appellation commerciale** | Nom d'une teinte dans une langue (« rouge turc »). Statut : proposée, validée, retirée. Seules les validées sont publiques. | nom de couleur |
+
+## Contenu, étude et studio
+
+| Terme | Sens | À éviter |
+|---|---|---|
+| **Studio créatif (simulé)** | Espace public de motifs procéduraux et d'animation photo exécutés dans le navigateur, toujours accompagné du badge `SIMULÉ`. | atelier, studio IA réel |
+| **Étude de consommation** | Questionnaire facultatif proposé après commande (occasion, coupe préférée, budget, découverte), sans nom ni coordonnées. | sondage obligatoire |
+| **Carte de félicitations** | Visuel généré à la demande selon l'occasion exprimée dans l'étude de consommation, téléchargeable en image. | bon de réduction, certificat |
 
 ## Après-vente
 

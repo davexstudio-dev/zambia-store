@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { Suspense } from "react"
 
 import { PublicSavPanel } from "@/components/organisms/public-sav-panel"
 import { isLocale } from "@/lib/i18n/config"
@@ -17,18 +18,22 @@ const COPY = {
   },
 }
 
-type Props = { params: Promise<{ locale: string }> }
+type Props = {
+  params: Promise<{ locale: string }>
+  searchParams: Promise<{ order?: string }>
+}
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { locale } = await params
   return isLocale(locale) ? { title: COPY[locale].title } : {}
 }
 
-export default async function SavPage({ params }: Props) {
+async function SavLoader({ params, searchParams }: Props) {
   const { locale } = await params
   if (!isLocale(locale)) {
     notFound()
   }
+  const sp = await searchParams
   const t = COPY[locale]
 
   return (
@@ -37,7 +42,15 @@ export default async function SavPage({ params }: Props) {
         <h1 className="text-3xl font-bold tracking-tight">{t.heading}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t.lead}</p>
       </div>
-      <PublicSavPanel locale={locale} />
+      <PublicSavPanel initialOrderNumber={sp.order ?? ""} locale={locale} />
     </div>
+  )
+}
+
+export default function SavPage(props: Props) {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">…</div>}>
+      <SavLoader {...props} />
+    </Suspense>
   )
 }

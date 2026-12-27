@@ -17,7 +17,7 @@ export function LanguageSwitch({ locale }: { locale: Locale }) {
   return (
     <a
       aria-label={LABELS[locale]}
-      className="flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-xs font-semibold text-accent-ink hover:bg-accent"
+      className="flex min-h-11 min-w-10 items-center justify-center rounded-sm px-1.5 text-xs font-semibold whitespace-nowrap text-accent-ink hover:bg-accent sm:min-w-11 sm:px-2"
       href={target}
       hrefLang={other}
       lang={other}

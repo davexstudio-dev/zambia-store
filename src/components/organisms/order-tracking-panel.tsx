@@ -7,10 +7,11 @@ import {
   DeliveryTruck01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import Link from "next/link"
 import { useRef, useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
-import { Button } from "@/components/atoms/button"
+import { Button, buttonVariants } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
@@ -213,7 +214,7 @@ export function OrderTrackingPanel({
           <CardContent className="flex flex-wrap gap-2">
             {entries.map((entry) => (
               <Button
-                className="min-h-11 font-mono"
+                className="min-h-11 flex-col items-start gap-0.5 px-3 py-1.5 text-left"
                 key={entry.orderNumber}
                 onClick={() => {
                   setOrderNumber(entry.orderNumber)
@@ -224,7 +225,12 @@ export function OrderTrackingPanel({
                 type="button"
                 variant="outline"
               >
-                {entry.orderNumber}
+                <span className="font-mono font-semibold">{entry.orderNumber}</span>
+                {entry.savedAt && (
+                  <span className="text-[11px] font-normal text-muted-foreground tabular-nums">
+                    {new Date(entry.savedAt).toLocaleDateString(locale)}
+                  </span>
+                )}
               </Button>
             ))}
           </CardContent>
@@ -290,11 +296,37 @@ export function OrderTrackingPanel({
             <StatusBadge label={t.status[order.status]} status={order.status} />
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {order.proofs.some((proof) => proof.status === "rejetee") && (
+              <div
+                className="rounded-sm border border-destructive bg-destructive/10 p-3 text-sm text-destructive"
+                role="alert"
+              >
+                <p className="font-semibold">
+                  {locale === "en"
+                    ? "Rejected upload — please send a new file below."
+                    : "Justificatif rejeté — merci de renvoyer un nouveau fichier ci-dessous."}
+                </p>
+              </div>
+            )}
             <OrderTimeline
               hasPendingProof={order.proofs.some((proof) => proof.status === "en_attente")}
               locale={locale}
               status={order.status}
             />
+            <div className="flex flex-wrap gap-2">
+              <Link
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "sm",
+                  className: "min-h-11",
+                })}
+                href={`/${locale}/sav?order=${encodeURIComponent(order.orderNumber)}`}
+              >
+                {locale === "en"
+                  ? "Contact support for this order"
+                  : "Contacter le SAV pour cette commande"}
+              </Link>
+            </div>
             {order.carrier && (
               <p className="text-sm text-muted-foreground">
                 {t.carrier} <strong className="text-foreground">{order.carrier}</strong>

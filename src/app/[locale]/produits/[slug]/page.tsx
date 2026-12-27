@@ -9,11 +9,16 @@ import { isLocale } from "@/lib/i18n/config"
 import { getPublicProductBySlug } from "@/modules/catalog/server"
 import { listPublicColors } from "@/modules/colors/server"
 
-export const metadata: Metadata = {
-  title: "T-shirt",
-}
-
 type Props = { params: Promise<{ locale: string; slug: string }> }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, slug } = await params
+  if (!isLocale(locale)) return {}
+  await connection()
+  const db = getDb()
+  const product = db ? await getPublicProductBySlug(db, slug, locale) : null
+  return { title: product?.name ?? "T-shirt" }
+}
 
 async function ProductLoader({ params }: Props) {
   const { locale, slug } = await params

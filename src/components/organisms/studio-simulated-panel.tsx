@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
+import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import type { Locale } from "@/lib/i18n/config"
 import { useHydrated } from "@/lib/use-hydrated"
 import { generateProceduralDesigns, type ProceduralDesign } from "@/modules/studio/domain"
@@ -14,7 +15,7 @@ import { useFavoritesStore } from "@/stores/favorites-store"
 
 const COPY = {
   fr: {
-    title: "Atelier créatif simulé",
+    title: "Studio créatif (simulé)",
     intro:
       "Les motifs procéduraux et l'animation de photo sont simulés dans votre navigateur. Aucun service externe n'est appelé et aucune image n'est envoyée.",
     designs: "Motifs procéduraux",
@@ -54,20 +55,32 @@ const COPY = {
 function Pattern({ design }: { design: ProceduralDesign }) {
   const steps = [20, 40, 60, 80]
   return (
-    <svg aria-hidden="true" className="h-28 w-full rounded-sm bg-muted" viewBox="0 0 100 100">
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="3"
-        transform={`rotate(${design.angle} 50 50)`}
+    <div className="relative flex h-32 w-full items-center justify-center overflow-hidden rounded-sm bg-muted p-2">
+      <TeeSilhouetteSvg
+        className="opacity-35"
+        hex="currentColor"
+        showTexture={false}
+        styleId="classique"
+      />
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute size-14 rounded-sm bg-background/80 p-1"
+        viewBox="0 0 100 100"
       >
-        {design.pattern === "rings"
-          ? steps.map((step) => <circle cx="50" cy="50" key={step} r={step / 2} />)
-          : steps.map((step) => <line key={step} x1={step} x2={step} y1="0" y2="100" />)}
-        {design.pattern === "grid" &&
-          steps.map((step) => <line key={`h-${step}`} x1="0" x2="100" y1={step} y2={step} />)}
-      </g>
-    </svg>
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          transform={`rotate(${design.angle} 50 50)`}
+        >
+          {design.pattern === "rings"
+            ? steps.map((step) => <circle cx="50" cy="50" key={step} r={step / 2} />)
+            : steps.map((step) => <line key={step} x1={step} x2={step} y1="0" y2="100" />)}
+          {design.pattern === "grid" &&
+            steps.map((step) => <line key={`h-${step}`} x1="0" x2="100" y1={step} y2={step} />)}
+        </g>
+      </svg>
+    </div>
   )
 }
 

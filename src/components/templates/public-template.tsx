@@ -27,7 +27,8 @@ export type PublicTemplateProps = {
 
 /**
  * Gabarit public mobile-first (360 à 1280 px, aucune bulle flottante en bas).
- * En-tête compact : logo, lecteur audio discret, sélecteur FR | EN, suivi, SAV et panier.
+ * En-tête compact avec marque graphique, lecteur audio, sélecteur FR | EN,
+ * accès direct 1-tap Catalogue / Suivi / SAV sur mobile, et panier.
  */
 export function PublicTemplate({ locale, children }: PublicTemplateProps) {
   const dict = getDictionary(locale)
@@ -39,14 +40,14 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 px-2 sm:gap-2 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger
                 render={
                   <Button
                     aria-label={dict.nav.menu}
-                    className="min-h-11 min-w-11 md:hidden"
+                    className="min-h-11 min-w-10 shrink-0 md:hidden"
                     size="icon"
                     variant="ghost"
                   />
@@ -113,10 +114,19 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
             </Sheet>
 
             <Link
-              className="flex min-h-11 items-center font-bold tracking-tight text-accent-ink whitespace-nowrap"
+              className="flex min-h-11 items-center gap-1.5 text-sm font-bold tracking-tight whitespace-nowrap text-accent-ink sm:gap-2 sm:text-base"
               href={`/${locale}`}
             >
-              {dict.brand}
+              <svg aria-hidden="true" className="size-5 shrink-0" fill="none" viewBox="0 0 24 24">
+                <rect className="fill-foreground" height="22" rx="2" width="22" x="1" y="1" />
+                <path
+                  className="stroke-primary"
+                  d="M6.5 7.5 H17.5 L7.5 16.5 H17.5"
+                  strokeLinecap="square"
+                  strokeWidth="2.4"
+                />
+              </svg>
+              <span>{dict.brand}</span>
             </Link>
           </div>
 
@@ -153,7 +163,7 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             <AudioPlayer label={dict.nav.musicToggle} locale={locale} />
 
             <Suspense fallback={null}>
@@ -162,16 +172,50 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
 
             <Link
               aria-label={`${dict.nav.cart} (${cartCount})`}
-              className="relative flex min-h-11 min-w-11 items-center justify-center rounded-sm hover:bg-accent"
+              className="relative flex min-h-11 min-w-10 items-center justify-center rounded-sm px-1 hover:bg-accent sm:min-w-11"
               href={`/${locale}/panier`}
             >
-              <HugeiconsIcon aria-hidden="true" icon={ShoppingCart01Icon} strokeWidth={2} />
-              <Badge className="ml-1 min-w-5 justify-center px-1 tabular-nums" variant="secondary">
+              <HugeiconsIcon
+                aria-hidden="true"
+                className="size-5 shrink-0"
+                icon={ShoppingCart01Icon}
+                strokeWidth={2}
+              />
+              <Badge
+                className="ml-0.5 min-w-5 justify-center px-1 tabular-nums sm:ml-1"
+                variant="secondary"
+              >
                 {cartCount}
               </Badge>
             </Link>
           </div>
         </div>
+        {/* Accès direct 1-tap Suivi & SAV sur mobile (bas d'écran libre pour l'achat) */}
+        <nav
+          aria-label={locale === "en" ? "Quick access" : "Accès rapide"}
+          className="flex items-center justify-between border-t border-border bg-muted/40 px-2 text-xs font-medium md:hidden"
+        >
+          <Link
+            className="flex min-h-11 flex-1 items-center justify-center px-1.5 whitespace-nowrap text-accent-ink underline-offset-4 hover:underline"
+            href={`/${locale}/catalogue`}
+          >
+            {dict.nav.catalogue}
+          </Link>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
+          <Link
+            className="flex min-h-11 flex-1 items-center justify-center px-1.5 whitespace-nowrap text-accent-ink underline-offset-4 hover:underline"
+            href={`/${locale}/suivi`}
+          >
+            {locale === "en" ? "Track" : "Suivi"}
+          </Link>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />
+          <Link
+            className="flex min-h-11 flex-1 items-center justify-center px-1.5 whitespace-nowrap text-accent-ink underline-offset-4 hover:underline"
+            href={`/${locale}/sav`}
+          >
+            {locale === "en" ? "Support" : "SAV"}
+          </Link>
+        </nav>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
