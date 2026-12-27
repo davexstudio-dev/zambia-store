@@ -8,13 +8,15 @@ import type { Db } from "@/db/types"
 import { recordAuditLog } from "@/modules/audit/server"
 import { enqueueEmail } from "@/modules/jobs/queue"
 import {
-  canTransitionSavStatus,
   generateSavTrackingCode,
   hashSavTrackingCode,
+  verifySavTrackingCode,
+} from "@/modules/sav/tracking-code"
+import {
+  canTransitionSavStatus,
   type SavAuthorRole,
   type SavStatus,
   type SavThread,
-  verifySavTrackingCode,
 } from "./domain"
 
 export type SavDatabase = Db

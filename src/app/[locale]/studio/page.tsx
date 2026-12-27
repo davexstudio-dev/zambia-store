@@ -2,29 +2,33 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { StudioSimulatedPanel } from "@/components/organisms/studio-simulated-panel"
-import { PublicTemplate } from "@/components/templates/public-template"
-import { isLocale, LOCALES } from "@/lib/i18n/config"
+import { isLocale } from "@/lib/i18n/config"
 
-export function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }))
+const COPY = {
+  fr: { title: "Studio (simulé)", heading: "Studio créatif" },
+  en: { title: "Studio (simulated)", heading: "Creative studio" },
 }
 
-export const metadata: Metadata = {
-  title: "Studio (Simulé) — ZAMBIA STORE",
+type Props = { params: Promise<{ locale: string }> }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params
+  return isLocale(locale) ? { title: COPY[locale].title } : {}
 }
 
-export default async function StudioPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function StudioPage({ params }: Props) {
   const { locale } = await params
   if (!isLocale(locale)) {
     notFound()
   }
+  const t = COPY[locale]
 
   return (
-    <PublicTemplate locale={locale}>
-      <div className="space-y-6">
-        <h1 className="text-3xl font-bold tracking-tight">Studio créatif</h1>
-        <StudioSimulatedPanel />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">{t.heading}</h1>
       </div>
-    </PublicTemplate>
+      <StudioSimulatedPanel locale={locale} />
+    </div>
   )
 }

@@ -1,5 +1,3 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
-
 export const ORDER_STATUSES = ["recue", "validee", "en_suivi", "annulee"] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
@@ -80,28 +78,6 @@ export function formatOrderNumber(year: number, sequence: number): string {
   return `ZB-${year}-${String(sequence).padStart(4, "0")}`
 }
 
-export function generateOrderTrackingCode(): string {
-  return randomBytes(12).toString("base64url")
-}
-
-export function hashOrderTrackingCode(code: string): string {
-  const salt = randomBytes(16).toString("hex")
-  const digest = createHash("sha256").update(`${salt}:${code.trim()}`).digest("hex")
-  return `${salt}:${digest}`
-}
-
-export function verifyOrderTrackingCode(code: string, storedHash: string): boolean {
-  const parts = storedHash.split(":")
-  if (parts.length !== 2) return false
-  const [salt, expectedHex] = parts
-  if (!salt || !expectedHex) return false
-
-  const actualBuf = createHash("sha256").update(`${salt}:${code.trim()}`).digest()
-  const expectedBuf = Buffer.from(expectedHex, "hex")
-  if (actualBuf.length !== expectedBuf.length) return false
-  return timingSafeEqual(actualBuf, expectedBuf)
-}
-
 export type PaymentMethodInstruction = {
   id: "wave" | "orange_money" | "mtn_momo" | "virement"
   label: string
@@ -141,6 +117,36 @@ export const PAYMENT_INSTRUCTIONS_DEMO: readonly PaymentMethodInstruction[] = [
     isDemo: true,
   },
 ] as const
+
+export type PaymentOverrides = {
+  wave?: string
+  orangeMoney?: string
+  mtnMomo?: string
+  iban?: string
+}
+
+const OVERRIDE_KEYS = {
+  wave: "wave",
+  orange_money: "orangeMoney",
+  mtn_momo: "mtnMomo",
+  virement: "iban",
+} as const
+
+/** Configured coordinates replace the fictional ones, which stay marked DEMO otherwise. */
+export function resolvePaymentMethods(
+  overrides: PaymentOverrides = {},
+): PaymentMethodInstruction[] {
+  return PAYMENT_INSTRUCTIONS_DEMO.map((method) => {
+    const value = overrides[OVERRIDE_KEYS[method.id]]?.trim()
+    if (!value) return { ...method }
+    return {
+      ...method,
+      value,
+      isDemo: false,
+      accountLabel: method.accountLabel.replace(" (DÉMO)", ""),
+    }
+  })
+}
 
 export type OrderLineSnapshot = {
   productName: string

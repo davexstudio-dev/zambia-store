@@ -98,3 +98,15 @@
     @apply font-sans;
   }
 }
+
+@theme {
+  --animate-studio-zoom: studio-zoom 6s ease-in-out infinite alternate;
+  @keyframes studio-zoom {
+    from {
+      transform: scale(1);
+    }
+    to {
+      transform: scale(1.12) translate(-2%, -2%);
+    }
+  }
+}

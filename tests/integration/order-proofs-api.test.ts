@@ -40,7 +40,7 @@ describe("API oRPC preuves, transitions et régénération de code (PGlite)", ()
     })
 
     const products = await call(router.catalog.listPublic, { locale: "fr" }, { context: publicCtx })
-    const product = products[0]
+    const product = products.find((item) => item.slug === "tee-uni-classique")
     if (!product) throw new Error("Produit manquant")
 
     const order = await call(

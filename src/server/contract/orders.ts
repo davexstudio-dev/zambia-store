@@ -28,6 +28,14 @@ const orderProofSchema = z.object({
   createdAt: z.string(),
 })
 
+const paymentMethodSchema = z.object({
+  id: z.enum(["wave", "orange_money", "mtn_momo", "virement"]),
+  label: z.string(),
+  accountLabel: z.string(),
+  value: z.string(),
+  isDemo: z.boolean(),
+})
+
 const publicOrderSchema = z.object({
   id: z.string(),
   orderNumber: z.string(),
@@ -80,6 +88,7 @@ export const ordersContract = {
         totalFcfa: z.number().int().nonnegative(),
         createdAt: z.string(),
         lines: z.array(orderLineSnapshotSchema),
+        paymentMethods: z.array(paymentMethodSchema),
       }),
     ),
 
@@ -91,7 +100,7 @@ export const ordersContract = {
         trackingCode: z.string().min(1).max(80),
       }),
     )
-    .output(publicOrderSchema),
+    .output(publicOrderSchema.extend({ paymentMethods: z.array(paymentMethodSchema) })),
 
   requestProofUpload: base
     .route({ method: "POST", path: "/orders/proof/upload-url", summary: "URL signée pour preuve" })

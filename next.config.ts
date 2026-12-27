@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
       },
     ]
   },
+  // The receipt reads its fonts from disk, so they must ship with the function.
+  outputFileTracingIncludes: { "/api/orders/receipt": ["./assets/fonts/**"] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

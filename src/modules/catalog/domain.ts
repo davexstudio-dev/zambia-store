@@ -1,7 +1,7 @@
-export const PRODUCT_CATEGORIES = ["classique", "oversize", "lot"] as const
+export const PRODUCT_CATEGORIES = ["classique", "oversize", "polo", "autre", "lot"] as const
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]
 
-export const PRODUCT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const
+export const PRODUCT_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const
 export type ProductSize = (typeof PRODUCT_SIZES)[number]
 
 export type CatalogOption = {

@@ -36,4 +36,30 @@ describe("reçu PDF (pdf-lib)", () => {
     expect(doc.getTitle()).toContain("ZB-2026-0001")
     expect(doc.getSubject()).toContain("DÉMO")
   })
+
+  it("accepte les caractères des langues ivoiriennes et de longues adresses", async () => {
+    const bytes = await buildOrderReceiptPdf({
+      orderNumber: "ZB-2026-0002",
+      trackingCode: "CODE-SECRET-TEST",
+      createdAt: "2026-12-26T21:00:00.000Z",
+      customerName: "Kɔfi Ɛhui Ŋɔrɔ 🎉",
+      customerPhone: "+2250700000000",
+      deliveryAddress: "Yopougon Niangon, rue des écoles, ".repeat(8),
+      totalFcfa: 11_000,
+      lines: Array.from({ length: 40 }, () => ({
+        productName: "Tee-shirt Uni Classique",
+        colorLabel: "Noir profond",
+        materialLabel: "Coton 180 g/m²",
+        styleLabel: "Classique",
+        size: "L",
+        quantity: 1,
+        unitPriceFcfa: 11_000,
+        lineTotalFcfa: 11_000,
+      })),
+    })
+
+    const doc = await PDFDocument.load(bytes)
+    // Nothing may be drawn below the bottom edge: long orders continue on a new page.
+    expect(doc.getPageCount()).toBeGreaterThan(1)
+  })
 })

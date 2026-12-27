@@ -12,11 +12,26 @@ import {
   type ThreeDCapability,
 } from "@/lib/viewer-3d"
 
+const COPY = {
+  fr: {
+    disclaimer: "Ce rendu est un modèle simplifié et non un scan du produit réel (grammage :",
+    weight: "Grammage matière :",
+    back: "Revenir à la vue 2D",
+    activate: "Activer la vue 3D",
+  },
+  en: {
+    disclaimer: "This is a simplified model, not a scan of the real product (fabric weight:",
+    weight: "Fabric weight:",
+    back: "Back to the 2D view",
+    activate: "Turn on the 3D view",
+  },
+}
+
 const LazyProductViewer3DCanvas = dynamic(() => import("./product-viewer-3d-canvas"), {
   ssr: false,
   loading: () => (
     <div className="flex h-[min(52vh,360px)] w-full items-center justify-center rounded-sm border border-border bg-muted/40 text-sm text-muted-foreground">
-      Chargement du modèle 3D…
+      <span aria-hidden="true">3D…</span>
     </div>
   ),
 })
@@ -28,6 +43,7 @@ export type ProductViewerToggleProps = {
   materialId: string
   /** Permet aux tests d'injecter un résultat de détection WebGL / saveData / reducedMotion. */
   capability?: ThreeDCapability
+  locale?: "fr" | "en"
 }
 
 /**
@@ -40,7 +56,9 @@ export function ProductViewerToggle({
   styleId,
   materialId,
   capability,
+  locale = "fr",
 }: ProductViewerToggleProps) {
+  const t = COPY[locale]
   const [active3D, setActive3D] = useState(false)
   const [fallbackMessage, setFallbackMessage] = useState<string | null>(null)
   const [resolvedCapability, setResolvedCapability] = useState<ThreeDCapability | null>(
@@ -54,7 +72,7 @@ export function ProductViewerToggle({
     setResolvedCapability(probed)
     if (!probed.supported) {
       setActive3D(false)
-      setFallbackMessage(fallbackMessageForReason(probed.reason ?? "no_webgl"))
+      setFallbackMessage(fallbackMessageForReason(probed.reason ?? "no_webgl", locale))
       return
     }
     setFallbackMessage(null)
@@ -72,17 +90,16 @@ export function ProductViewerToggle({
             styleId={styleId}
           />
           <p className="text-xs text-muted-foreground">
-            Ce rendu est un modèle simplifié et non un scan du produit réel (grammage :{" "}
-            {materialWeight}).
+            {t.disclaimer} {materialWeight}).
           </p>
         </>
       ) : (
-        <ProductGallery2D hex={hex} label={label} styleId={styleId} />
+        <ProductGallery2D hex={hex} label={label} locale={locale} styleId={styleId} />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-medium text-muted-foreground">
-          Grammage matière : {materialWeight}
+          {t.weight} {materialWeight}
         </span>
 
         {active3D ? (
@@ -93,7 +110,7 @@ export function ProductViewerToggle({
             type="button"
             variant="outline"
           >
-            Revenir à la vue 2D
+            {t.back}
           </Button>
         ) : (
           <Button
@@ -103,7 +120,7 @@ export function ProductViewerToggle({
             type="button"
             variant="outline"
           >
-            Activer la vue 3D
+            {t.activate}
           </Button>
         )}
       </div>

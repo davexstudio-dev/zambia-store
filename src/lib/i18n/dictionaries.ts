@@ -4,7 +4,13 @@ export type Dictionary = {
   brand: string
   tagline: string
   heroLead: string
-  heroNote: string
+  home: {
+    shop: string
+    howTitle: string
+    steps: readonly { title: string; body: string }[]
+    blog: string
+    studio: string
+  }
   nav: {
     home: string
     trackOrder: string
@@ -13,6 +19,7 @@ export type Dictionary = {
     menu: string
     admin: string
     musicToggle: string
+    catalogue: string
   }
   footer: {
     copyright: string
@@ -37,7 +44,20 @@ const FR_DICTIONARY: Dictionary = {
   brand: "ZAMBIA STORE",
   tagline: "Boutique de tee-shirts : unis classiques et oversize.",
   heroLead: "Teintes validées, confection soignée, commande sans compte.",
-  heroNote: "Base du projet : catalogue, panier et suivi arrivent aux étapes suivantes.",
+  home: {
+    shop: "Voir le catalogue",
+    howTitle: "Comment commander",
+    steps: [
+      { title: "Composez", body: "Couleur, coupe, matière, taille et quantité." },
+      {
+        title: "Payez à part",
+        body: "Wave, Orange Money, MTN MoMo ou virement, puis envoyez la preuve.",
+      },
+      { title: "Suivez", body: "Avec votre numéro de commande et votre code secret." },
+    ],
+    blog: "Lire le blog",
+    studio: "Studio créatif",
+  },
   nav: {
     home: "Accueil",
     trackOrder: "Suivre ma commande",
@@ -46,6 +66,7 @@ const FR_DICTIONARY: Dictionary = {
     menu: "Menu",
     admin: "Administration",
     musicToggle: "Lecteur audio (muet par défaut)",
+    catalogue: "Catalogue",
   },
   footer: {
     copyright: "ZAMBIA STORE — Tous droits réservés.",
@@ -70,7 +91,20 @@ const EN_DICTIONARY: Dictionary = {
   brand: "ZAMBIA STORE",
   tagline: "T-shirt store: classic plain and oversize cuts.",
   heroLead: "Validated shades, careful craft, guest checkout.",
-  heroNote: "Project foundation: catalog, cart and tracking follow in upcoming steps.",
+  home: {
+    shop: "Browse the catalog",
+    howTitle: "How to order",
+    steps: [
+      { title: "Configure", body: "Colour, cut, fabric, size and quantity." },
+      {
+        title: "Pay outside the site",
+        body: "Wave, Orange Money, MTN MoMo or bank transfer, then send the proof.",
+      },
+      { title: "Track", body: "With your order number and your secret code." },
+    ],
+    blog: "Read the blog",
+    studio: "Creative studio",
+  },
   nav: {
     home: "Home",
     trackOrder: "Track my order",
@@ -79,6 +113,7 @@ const EN_DICTIONARY: Dictionary = {
     menu: "Menu",
     admin: "Admin",
     musicToggle: "Audio player (muted by default)",
+    catalogue: "Catalog",
   },
   footer: {
     copyright: "ZAMBIA STORE — All rights reserved.",

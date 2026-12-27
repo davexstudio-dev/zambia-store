@@ -24,7 +24,7 @@ describe("API oRPC commandes (PGlite)", () => {
       { locale: "fr" },
       { context: createMemoryContext({ db, now: () => nowMs }) },
     )
-    const product = products[0]
+    const product = products.find((item) => item.slug === "tee-uni-classique")
     if (!product) throw new Error("Produit de démo manquant")
 
     const publicCtx = createMemoryContext({

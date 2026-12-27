@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { buildOrderReceiptPdf } from "@/modules/orders/receipt-pdf"
 import { lookupOrderByCode } from "@/modules/orders/server"
+import { readServerConfig } from "@/server/config"
 import { clientKeyFrom } from "@/server/context"
 import { db, rateLimiters } from "@/server/runtime"
 
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
     deliveryAddress: order.deliveryAddress,
     totalFcfa: order.totalFcfa,
     lines: order.lines,
+    paymentMethods: resolvePaymentMethods(readServerConfig().payment),
   })
 
   return new NextResponse(Buffer.from(bytes), {

@@ -6,6 +6,7 @@ import {
   listAdminProducts,
   listPublicProducts,
   setProductPublished,
+  updateProduct,
 } from "@/modules/catalog/server"
 import {
   createColor,
@@ -16,7 +17,9 @@ import {
 } from "@/modules/colors/server"
 import { listEmailDeliveriesAdmin } from "@/modules/emails/server"
 import { checkHealth } from "@/modules/health/server"
+import { requeueEmail } from "@/modules/jobs/requeue-email"
 import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/server"
+import { resolvePaymentMethods } from "@/modules/orders/domain"
 import {
   confirmProofUpload,
   createOrder,
@@ -37,6 +40,7 @@ import {
   transitionSavStatusAdmin,
 } from "@/modules/sav/server"
 import { getBusinessSettings, updateBusinessSetting } from "@/modules/settings/server"
+import { listSocialPosts, scheduleSocialPost } from "@/modules/social/server"
 import { getSurveySummaryAdmin, submitSurveyResponse } from "@/modules/survey/server"
 import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
@@ -240,6 +244,15 @@ const catalog = {
       return createProduct(context.db, input, context.admin.email, context.now())
     }),
 
+  adminUpdate: os.catalog.adminUpdate
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const updated = await updateProduct(context.db, input, context.admin.email, context.now())
+      if (!updated) throw errors.NOT_FOUND()
+      return updated
+    }),
+
   adminSetPublished: os.catalog.adminSetPublished
     .use(requireAdmin)
     .handler(async ({ input, context, errors }) => {
@@ -274,6 +287,7 @@ const orders = {
         totalFcfa: result.totalFcfa,
         createdAt: result.createdAt,
         lines: result.lines,
+        paymentMethods: resolvePaymentMethods(context.config.payment),
       }
     }),
 
@@ -283,7 +297,7 @@ const orders = {
       if (!context.db) throw errors.INTERNAL()
       const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
       if (!order) throw errors.UNAUTHORIZED()
-      return order
+      return { ...order, paymentMethods: resolvePaymentMethods(context.config.payment) }
     }),
 
   requestProofUpload: os.orders.requestProofUpload
@@ -433,10 +447,35 @@ const emails = {
     mode: context.config.emailMode,
   })),
 
+  adminRetry: os.emails.adminRetry
+    .use(requireAdmin)
+    .use(runsJobs)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      const result = await requeueEmail(context.db, input.id, context.admin.email, context.now())
+      if (result === "not_found") throw errors.NOT_FOUND()
+      if (result === "already_sent") throw errors.CONFLICT()
+      return { queued: true as const }
+    }),
+
   adminList: os.emails.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
     return listEmailDeliveriesAdmin(context.db)
   }),
+}
+
+const social = {
+  adminList: os.social.adminList.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return listSocialPosts(context.db)
+  }),
+  adminSchedule: os.social.adminSchedule
+    .use(requireAdmin)
+    .use(runsJobs)
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return scheduleSocialPost(context.db, input, context.admin.email, context.now())
+    }),
 }
 
 const survey = {
@@ -464,4 +503,5 @@ export const router = os.router({
   settings,
   emails,
   survey,
+  social,
 })

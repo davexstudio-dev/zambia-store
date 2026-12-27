@@ -7,6 +7,8 @@ export type CartItem = {
   id: string
   productId: string
   productName: string
+  /** Null when the catalogue has no validated colour. */
+  colorId: string | null
   colorLabel: string
   materialId: string
   materialLabel: string
@@ -33,7 +35,7 @@ export const useCartStore = create<CartState>()(
         set((state) => {
           const next = [...state.items]
           for (const item of newItems) {
-            const key = `${item.productId}:${item.colorLabel}:${item.materialId}:${item.styleId}:${item.size}`
+            const key = `${item.productId}:${item.colorId ?? "standard"}:${item.materialId}:${item.styleId}:${item.size}`
             const existing = next.find((entry) => entry.id === key)
             if (existing) {
               existing.quantity += item.quantity
@@ -57,6 +59,9 @@ export const useCartStore = create<CartState>()(
     }),
     {
       name: "zambia-cart",
+      // Version 0 lines carry no colour identifier and can no longer be ordered.
+      version: 1,
+      migrate: () => ({ items: [] }),
     },
   ),
 )

@@ -78,6 +78,13 @@
       "when": 1798326136193,
       "tag": "0010_security_grants_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798327681737,
+      "tag": "0011_motionless_sunspot",
+      "breakpoints": true
     }
   ]
 }

@@ -1,24 +1,27 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { connection } from "next/server"
 import { Suspense } from "react"
 
-import { ProductConfigurator } from "@/components/organisms/product-configurator"
-import { PublicTemplate } from "@/components/templates/public-template"
+import { ProductPurchase } from "@/components/organisms/product-purchase"
 import { getDb } from "@/db"
 import { isLocale } from "@/lib/i18n/config"
 import { getPublicProductBySlug } from "@/modules/catalog/server"
 import { listPublicColors } from "@/modules/colors/server"
 
 export const metadata: Metadata = {
-  title: "Produit — ZAMBIA STORE",
+  title: "T-shirt",
 }
 
-async function ProductLoader({ params }: { params: Promise<{ locale: string; slug: string }> }) {
+type Props = { params: Promise<{ locale: string; slug: string }> }
+
+async function ProductLoader({ params }: Props) {
   const { locale, slug } = await params
   if (!isLocale(locale)) {
     notFound()
   }
-
+  // Prices and published state change at any time: never prerender them.
+  await connection()
   const db = getDb()
   if (!db) {
     notFound()
@@ -33,20 +36,12 @@ async function ProductLoader({ params }: { params: Promise<{ locale: string; slu
     notFound()
   }
 
-  return (
-    <PublicTemplate locale={locale}>
-      <ProductConfigurator colors={colors} locale={locale} product={product} />
-    </PublicTemplate>
-  )
+  return <ProductPurchase colors={colors} locale={locale} product={product} />
 }
 
-export default function ProductPage({
-  params,
-}: {
-  params: Promise<{ locale: string; slug: string }>
-}) {
+export default function ProductPage({ params }: Props) {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Chargement…</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">…</div>}>
       <ProductLoader params={params} />
     </Suspense>
   )

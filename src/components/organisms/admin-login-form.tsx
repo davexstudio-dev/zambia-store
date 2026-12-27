@@ -64,7 +64,9 @@ export function AdminLoginForm() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle className="text-xl font-bold">{dict.title}</CardTitle>
+        <CardTitle className="text-xl font-bold">
+          <h1>{dict.title}</h1>
+        </CardTitle>
         <CardDescription>{dict.subtitle}</CardDescription>
       </CardHeader>
       <CardContent>

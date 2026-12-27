@@ -23,11 +23,14 @@ import {
 } from "@/modules/catalog/domain"
 import { listPublicColors } from "@/modules/colors/server"
 import { enqueueEmail } from "@/modules/jobs/queue"
+import {
+  generateOrderTrackingCode,
+  hashOrderTrackingCode,
+  verifyOrderTrackingCode,
+} from "@/modules/orders/tracking-code"
 import type { ProofStoragePort } from "@/server/storage/proof-port"
 import {
   canTransitionOrderStatus,
-  generateOrderTrackingCode,
-  hashOrderTrackingCode,
   MAX_PROOF_BYTES,
   MAX_PROOFS_PER_ORDER,
   type OrderProofItem,
@@ -35,7 +38,6 @@ import {
   type ProofStatus,
   type PublicOrder,
   sniffProofMimeType,
-  verifyOrderTrackingCode,
 } from "./domain"
 
 export type OrdersDatabase = Db
@@ -633,7 +635,7 @@ export async function transitionOrderStatusAdmin(
 export async function expireOrder(db: Db, orderId: string, nowMs: number): Promise<void> {
   await db.transaction(async (tx) => {
     const [existing] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update")
-    if (!existing || existing.status !== "recue") return
+    if (existing?.status !== "recue") return
     const proofs = await tx.select().from(paymentProofs).where(eq(paymentProofs.orderId, orderId))
     if (proofs.some((p) => p.status === "en_attente" || p.status === "acceptee")) return
     await applyTransition(tx, existing, { id: orderId, status: "annulee" }, "system", nowMs)
@@ -648,7 +650,7 @@ export async function anonymizeOrder(
   nowMs: number,
 ): Promise<void> {
   const [existing] = await db.select().from(orders).where(eq(orders.id, orderId))
-  if (!existing || existing.status !== "annulee" || existing.anonymizedAtMs) return
+  if (existing?.status !== "annulee" || existing.anonymizedAtMs) return
 
   const proofs = await db.select().from(paymentProofs).where(eq(paymentProofs.orderId, orderId))
   // Files first: if a deletion fails the job is retried with the keys still recorded.

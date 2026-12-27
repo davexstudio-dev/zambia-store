@@ -14,7 +14,7 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts",
+    "db:seed": "tsx --conditions=react-server src/db/seed.ts",
     "check:contrast": "node --experimental-strip-types scripts/check-contrast.ts --tokens src/app/globals.css --config scripts/contrast.config.json",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
@@ -29,6 +29,7 @@
     "@orpc/client": "^1.17.4",
     "@orpc/contract": "^1.17.4",
     "@orpc/server": "^1.17.4",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "@varlock/nextjs-integration": "^2.0.1",
@@ -52,6 +53,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.12",
     "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "1.66.1",

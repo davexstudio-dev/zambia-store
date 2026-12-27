@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { formatOrderNumber, PAYMENT_INSTRUCTIONS_DEMO } from "@/modules/orders/domain"
 import {
-  formatOrderNumber,
   generateOrderTrackingCode,
   hashOrderTrackingCode,
-  PAYMENT_INSTRUCTIONS_DEMO,
   verifyOrderTrackingCode,
-} from "@/modules/orders/domain"
+} from "@/modules/orders/tracking-code"
 
 describe("domaine commandes", () => {
   it("formate un numéro de commande lisible ZB-ANNÉE-NNNN", () => {

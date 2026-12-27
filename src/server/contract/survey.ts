@@ -10,6 +10,10 @@ export const surveyContract = {
     .input(
       z.object({
         occasion: occasionSchema,
+        orderNumber: z
+          .string()
+          .regex(/^ZB-\d{4}-\d{4,}$/)
+          .optional(),
         preferredCut: z.string().max(40).optional(),
         budgetBand: z.string().max(40).optional(),
         discoveryChannel: z.string().max(40).optional(),

@@ -22,7 +22,6 @@ export type SidebarNavGroup = {
   items: SidebarNavItem[]
 }
 
-/** Liens "#" : pages d'administration pas encore construites (voir spec administration). */
 export const navGroups: SidebarNavGroup[] = [
   {
     label: "Vue d'ensemble",
@@ -33,9 +32,14 @@ export const navGroups: SidebarNavGroup[] = [
         icon: <HugeiconsIcon icon={DashboardSquare01Icon} strokeWidth={2} />,
       },
       {
-        title: "Ventes",
-        path: "#",
+        title: "Étude",
+        path: "/admin/etude",
         icon: <HugeiconsIcon icon={Analytics02Icon} strokeWidth={2} />,
+      },
+      {
+        title: "Publications",
+        path: "/admin/publications",
+        icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
       },
     ],
   },
@@ -88,8 +92,8 @@ export const navGroups: SidebarNavGroup[] = [
 
 export const footerNavLinks: SidebarNavItem[] = [
   {
-    title: "Aide",
-    path: "#",
+    title: "Voir la boutique",
+    path: "/fr",
     icon: <HugeiconsIcon icon={HelpCircleIcon} strokeWidth={2} />,
   },
 ]

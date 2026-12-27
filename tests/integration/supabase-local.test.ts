@@ -22,6 +22,10 @@ const databaseUrl = process.env.SUPABASE_TEST_DB_URL
 const isLocal = (value: string | undefined) => !!value && /\/\/[^/]*127\.0\.0\.1:/.test(value)
 const enabled = isLocal(url) && isLocal(databaseUrl) && !!publishableKey && !!secretKey
 
+if (!enabled && process.env.E2E_REQUIRE_SUPABASE) {
+  throw new Error("E2E_REQUIRE_SUPABASE is set but no local Supabase stack is configured")
+}
+
 describe.skipIf(!enabled)("local Supabase stack", () => {
   const client = postgres(databaseUrl ?? "", { prepare: false, max: 8, onnotice: () => {} })
   const db = drizzle(client, { schema })

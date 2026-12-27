@@ -11,6 +11,20 @@ export type BlogPost = {
 const POSTS: Record<Locale, readonly BlogPost[]> = {
   fr: [
     {
+      slug: "tee-shirts-unis",
+      title: "Pourquoi le tee-shirt uni reste la pièce de base",
+      summary: "Une seule couleur, beaucoup de tenues : comment choisir la sienne.",
+      body: "Un tee-shirt d'une seule couleur s'accorde avec presque tout. Les teintes profondes habillent une soirée, les teintes claires restent fraîches en journée. Commencez par une couleur que vous portez déjà souvent, puis ajoutez une teinte vive pour relever une tenue neutre.",
+      publishedAt: "2026-12-26",
+    },
+    {
+      slug: "classique-ou-oversize",
+      title: "Classique ou oversize : quelle coupe choisir",
+      summary: "La coupe droite suit le corps, l'oversize laisse de l'ampleur.",
+      body: "La coupe classique tombe près du corps sans serrer : elle se glisse sous une veste et convient au travail. La coupe oversize a les épaules tombantes et plus de longueur : elle se porte seule, avec un bas ajusté pour équilibrer la silhouette. En cas d'hésitation, gardez votre taille habituelle : l'ampleur est déjà prévue dans le patron.",
+      publishedAt: "2026-12-26",
+    },
+    {
       slug: "choisir-son-grammage-coton",
       title: "Comment choisir le grammage de son tee-shirt",
       summary: "Comprendre la différence entre coton 180, 240 et 280 g/m² au quotidien.",
@@ -26,6 +40,20 @@ const POSTS: Record<Locale, readonly BlogPost[]> = {
     },
   ],
   en: [
+    {
+      slug: "tee-shirts-unis",
+      title: "Why the plain t-shirt stays the base piece",
+      summary: "One colour, many outfits: how to pick yours.",
+      body: "A single-colour t-shirt goes with almost anything. Deep shades dress up an evening, light shades stay fresh during the day. Start with a colour you already wear often, then add a bright one to lift a neutral outfit.",
+      publishedAt: "2026-12-26",
+    },
+    {
+      slug: "classique-ou-oversize",
+      title: "Classic or oversize: which cut to choose",
+      summary: "A regular cut follows the body, oversize gives room.",
+      body: "The classic cut sits close without pulling: it slips under a jacket and works at the office. The oversize cut has dropped shoulders and more length: wear it on its own with a fitted bottom to balance the shape. If in doubt keep your usual size, the room is already in the pattern.",
+      publishedAt: "2026-12-26",
+    },
     {
       slug: "choisir-son-grammage-coton",
       title: "How to choose your t-shirt fabric weight",

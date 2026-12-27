@@ -1,9 +1,11 @@
 import { z } from "zod"
 
+import { PRODUCT_CATEGORIES } from "@/modules/catalog/domain"
+
 import { base } from "./base"
 
 const localeSchema = z.enum(["fr", "en"])
-const categorySchema = z.enum(["classique", "oversize", "lot"])
+const categorySchema = z.enum(PRODUCT_CATEGORIES)
 const sortSchema = z.enum(["price_asc", "price_desc", "newest"])
 
 const optionSchema = z.object({
@@ -55,6 +57,22 @@ const adminProductSchema = z.object({
   updatedAt: z.string(),
 })
 
+const productInputSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  nameFr: z.string().min(2).max(120),
+  nameEn: z.string().min(2).max(120),
+  descriptionFr: z.string().min(5).max(1000),
+  descriptionEn: z.string().min(5).max(1000),
+  category: categorySchema,
+  basePriceFcfa: z.number().int().positive(),
+  isDemo: z.boolean().optional(),
+  isPublished: z.boolean().optional(),
+  materials: z.array(optionSchema).min(1),
+  styles: z.array(optionSchema).min(1),
+  sizes: z.array(z.string().min(1)).min(1),
+  allowedCombinations: z.array(comboSchema).min(1),
+})
+
 export const catalogContract = {
   listPublic: base
     .route({ method: "GET", path: "/catalog", summary: "Catalogue public" })
@@ -78,23 +96,12 @@ export const catalogContract = {
 
   adminCreate: base
     .route({ method: "POST", path: "/admin/products", summary: "Créer un produit" })
-    .input(
-      z.object({
-        slug: z.string().regex(/^[a-z0-9-]+$/),
-        nameFr: z.string().min(2).max(120),
-        nameEn: z.string().min(2).max(120),
-        descriptionFr: z.string().min(5).max(1000),
-        descriptionEn: z.string().min(5).max(1000),
-        category: categorySchema,
-        basePriceFcfa: z.number().int().positive(),
-        isDemo: z.boolean().optional(),
-        isPublished: z.boolean().optional(),
-        materials: z.array(optionSchema).min(1),
-        styles: z.array(optionSchema).min(1),
-        sizes: z.array(z.string().min(1)).min(1),
-        allowedCombinations: z.array(comboSchema).min(1),
-      }),
-    )
+    .input(productInputSchema)
+    .output(adminProductSchema),
+
+  adminUpdate: base
+    .route({ method: "PUT", path: "/admin/products", summary: "Modifier un produit" })
+    .input(productInputSchema.extend({ id: z.string().min(1) }))
     .output(adminProductSchema),
 
   adminSetPublished: base

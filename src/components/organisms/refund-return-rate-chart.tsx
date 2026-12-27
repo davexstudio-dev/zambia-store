@@ -1,9 +1,6 @@
 "use client"
 
-import { ArrowRight02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
 import { CartesianGrid, Line, LineChart, XAxis } from "recharts"
-import { Button } from "@/components/atoms/button"
 import {
   Card,
   CardContent,
@@ -96,21 +93,6 @@ export function RefundReturnRateChart() {
             vs premier jour (7 derniers jours)
           </span>
         </div>
-        <Button
-          className="text-muted-foreground"
-          size="xs"
-          variant="ghost"
-          render={<a href="#/orders/returns" />}
-          nativeButton={false}
-        >
-          Voir les annulations
-          <HugeiconsIcon
-            icon={ArrowRight02Icon}
-            strokeWidth={2}
-            aria-hidden="true"
-            data-icon="inline-end"
-          />
-        </Button>
       </CardFooter>
     </Card>
   )

@@ -3,7 +3,7 @@
 import { Menu01Icon, ShoppingCart01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import {
@@ -14,12 +14,14 @@ import {
   SheetTrigger,
 } from "@/components/atoms/sheet"
 import { AudioPlayer } from "@/components/molecules/audio-player"
+import { LanguageSwitch } from "@/components/molecules/language-switch"
 import type { Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
+import { useHydrated } from "@/lib/use-hydrated"
+import { useCartStore } from "@/stores/cart-store"
 
 export type PublicTemplateProps = {
   locale: Locale
-  cartCount?: number
   children: React.ReactNode
 }
 
@@ -27,9 +29,11 @@ export type PublicTemplateProps = {
  * Gabarit public mobile-first (360 à 1280 px, aucune bulle flottante en bas).
  * En-tête compact : logo, lecteur audio discret, sélecteur FR | EN, suivi, SAV et panier.
  */
-export function PublicTemplate({ locale, cartCount = 0, children }: PublicTemplateProps) {
+export function PublicTemplate({ locale, children }: PublicTemplateProps) {
   const dict = getDictionary(locale)
-  const otherLocale: Locale = locale === "fr" ? "en" : "fr"
+  const hydrated = useHydrated()
+  const cartItems = useCartStore((state) => state.items)
+  const cartCount = hydrated ? cartItems.reduce((sum, item) => sum + item.quantity, 0) : 0
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -67,7 +71,21 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
                     href={`/${locale}/catalogue`}
                     onClick={() => setMenuOpen(false)}
                   >
-                    {locale === "en" ? "Catalog" : "Catalogue"}
+                    {dict.nav.catalogue}
+                  </Link>
+                  <Link
+                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                    href={`/${locale}/blog`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    Blog
+                  </Link>
+                  <Link
+                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                    href={`/${locale}/studio`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    Studio
                   </Link>
                   <Link
                     className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
@@ -107,7 +125,7 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
               className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
               href={`/${locale}/catalogue`}
             >
-              {locale === "en" ? "Catalog" : "Catalogue"}
+              {dict.nav.catalogue}
             </Link>
             <Link
               className="flex min-h-11 items-center text-muted-foreground hover:text-foreground"
@@ -136,15 +154,11 @@ export function PublicTemplate({ locale, cartCount = 0, children }: PublicTempla
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-2">
-            <AudioPlayer label={dict.nav.musicToggle} />
+            <AudioPlayer label={dict.nav.musicToggle} locale={locale} />
 
-            <Link
-              aria-label={`Changer de langue : ${otherLocale.toUpperCase()}`}
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-sm px-2 text-xs font-semibold text-accent-ink hover:bg-accent"
-              href={`/${otherLocale}`}
-            >
-              {locale.toUpperCase()} | {otherLocale.toUpperCase()}
-            </Link>
+            <Suspense fallback={null}>
+              <LanguageSwitch locale={locale} />
+            </Suspense>
 
             <Link
               aria-label={`${dict.nav.cart} (${cartCount})`}

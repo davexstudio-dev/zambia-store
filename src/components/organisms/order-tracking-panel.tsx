@@ -1,6 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import {
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  DeliveryTruck01Icon,
+} from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { useRef, useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
@@ -9,40 +16,189 @@ import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { OrderTimeline } from "@/components/molecules/order-timeline"
-import type { PublicOrder } from "@/modules/orders/domain"
+import { PaymentInstructions } from "@/components/molecules/payment-instructions"
+import type { Locale } from "@/lib/i18n/config"
+import { rpc } from "@/lib/rpc-client"
+import { useHydrated } from "@/lib/use-hydrated"
+import type { PaymentMethodInstruction, PublicOrder } from "@/modules/orders/domain"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
 
-export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNumber?: string }) {
+const ACCEPTED_PROOF = "application/pdf,image/png,image/jpeg,image/webp"
+const MAX_PROOF_BYTES = 5 * 1024 * 1024
+
+const COPY = {
+  fr: {
+    saved: "Commandes mémorisées sur cet appareil",
+    savedHint: "Coffre local pour retrouver votre suivi.",
+    forget: "Effacer de cet appareil",
+    search: "Rechercher une commande",
+    searchHint: "Saisissez votre numéro de commande et votre code de suivi secret.",
+    number: "Numéro de commande",
+    code: "Code de suivi",
+    view: "Consulter ma commande",
+    loading: "Recherche…",
+    invalid: "Numéro de commande ou code de suivi invalide.",
+    rateLimited: "Trop de tentatives. Patientez quelques minutes.",
+    carrier: "Transporteur :",
+    total: "Total",
+    proofTitle: "Preuve de paiement",
+    proofHint: "PDF, PNG, JPEG ou WebP, 5 Mo maximum.",
+    proofFile: "Fichier de preuve",
+    send: "Envoyer la preuve",
+    sending: "Envoi en cours…",
+    sent: "Fichier reçu. Il sera vérifié à la main.",
+    chooseFile: "Choisissez un fichier.",
+    badFile: "Format refusé ou fichier de plus de 5 Mo.",
+    uploadFailed: "L'envoi a échoué. Réessayez.",
+    reason: "Motif :",
+    status: { recue: "Reçue", validee: "Validée", en_suivi: "En suivi", annulee: "Annulée" },
+    proof: { en_attente: "En attente", acceptee: "Acceptée", rejetee: "Rejetée" },
+  },
+  en: {
+    saved: "Orders remembered on this device",
+    savedHint: "Stored locally so you can find your order again.",
+    forget: "Forget on this device",
+    search: "Find an order",
+    searchHint: "Enter your order number and your secret tracking code.",
+    number: "Order number",
+    code: "Tracking code",
+    view: "View my order",
+    loading: "Searching…",
+    invalid: "Invalid order number or tracking code.",
+    rateLimited: "Too many attempts. Wait a few minutes.",
+    carrier: "Carrier:",
+    total: "Total",
+    proofTitle: "Payment proof",
+    proofHint: "PDF, PNG, JPEG or WebP, 5 MB maximum.",
+    proofFile: "Proof file",
+    send: "Send proof",
+    sending: "Sending…",
+    sent: "File received. It will be checked by hand.",
+    chooseFile: "Choose a file.",
+    badFile: "Unsupported format or file larger than 5 MB.",
+    uploadFailed: "The upload failed. Try again.",
+    reason: "Reason:",
+    status: { recue: "Received", validee: "Validated", en_suivi: "Shipping", annulee: "Cancelled" },
+    proof: { en_attente: "Pending", acceptee: "Accepted", rejetee: "Rejected" },
+  },
+} satisfies Record<Locale, unknown>
+
+const STATUS_ICONS = {
+  recue: Clock01Icon,
+  validee: CheckmarkCircle02Icon,
+  en_suivi: DeliveryTruck01Icon,
+  annulee: Cancel01Icon,
+  en_attente: Clock01Icon,
+  acceptee: CheckmarkCircle02Icon,
+  rejetee: Cancel01Icon,
+}
+
+type TrackedOrder = PublicOrder & { paymentMethods: PaymentMethodInstruction[] }
+
+/** Status is always a word and an icon, never a colour alone. */
+function StatusBadge({ status, label }: { status: keyof typeof STATUS_ICONS; label: string }) {
+  return (
+    <Badge className="gap-1" variant="secondary">
+      <HugeiconsIcon aria-hidden="true" icon={STATUS_ICONS[status]} strokeWidth={2} />
+      {label}
+    </Badge>
+  )
+}
+
+export function OrderTrackingPanel({
+  locale,
+  initialOrderNumber = "",
+}: {
+  locale: Locale
+  initialOrderNumber?: string
+}) {
+  const t = COPY[locale]
+  const hydrated = useHydrated()
   const { entries, clearAll } = useOrderVaultStore()
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber)
   const [trackingCode, setTrackingCode] = useState("")
-  const [order, setOrder] = useState<PublicOrder | null>(null)
+  const [order, setOrder] = useState<TrackedOrder | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [uploaded, setUploaded] = useState(false)
+  // The pair that opened the order on screen; the form fields may change afterwards.
+  const opened = useRef({ orderNumber: "", trackingCode: "" })
+  const fileInput = useRef<HTMLInputElement>(null)
 
-  async function lookup(num: string, code: string) {
+  async function lookup(number: string, code: string) {
     setError(null)
+    setUploadError(null)
+    setUploaded(false)
     setOrder(null)
-    const response = await fetch("/rpc/orders/lookup", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { orderNumber: num, trackingCode: code } }),
-    })
-    if (!response.ok) {
-      setError("Numéro de commande ou code de suivi invalide.")
+    setBusy(true)
+    try {
+      const found = await rpc.orders.lookup({ orderNumber: number, trackingCode: code })
+      opened.current = { orderNumber: number, trackingCode: code }
+      setOrder(found)
+    } catch (failure) {
+      setError(
+        (failure as { code?: string }).code === "TOO_MANY_REQUESTS" ? t.rateLimited : t.invalid,
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sendProof(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setUploadError(null)
+    setUploaded(false)
+    const file = fileInput.current?.files?.[0]
+    if (!file) {
+      setUploadError(t.chooseFile)
       return
     }
-    const body = (await response.json()) as { json?: PublicOrder }
-    setOrder(body.json ?? null)
+    // The server sniffs the stored bytes again; this only avoids a useless upload.
+    if (file.size > MAX_PROOF_BYTES || !ACCEPTED_PROOF.split(",").includes(file.type)) {
+      setUploadError(t.badFile)
+      return
+    }
+    setUploading(true)
+    try {
+      const target = await rpc.orders.requestProofUpload(opened.current)
+      const response = await fetch(target.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      })
+      if (!response.ok) throw new Error("upload refused")
+      await rpc.orders.confirmProofUpload({ ...opened.current, objectKey: target.objectKey })
+      setOrder(await rpc.orders.lookup(opened.current))
+      setUploaded(true)
+      if (fileInput.current) fileInput.current.value = ""
+    } catch (failure) {
+      const code = (failure as { code?: string }).code
+      setUploadError(
+        code === "TOO_MANY_REQUESTS"
+          ? t.rateLimited
+          : code === "BAD_REQUEST"
+            ? t.badFile
+            : t.uploadFailed,
+      )
+    } finally {
+      setUploading(false)
+    }
   }
+
+  const awaitsProof =
+    order?.status === "recue" &&
+    !order.proofs.some((proof) => proof.status === "acceptee" || proof.status === "en_attente")
 
   return (
     <div className="flex flex-col gap-6">
-      {entries.length > 0 && (
+      {hydrated && entries.length > 0 && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">Commandes mémorisées sur cet appareil</CardTitle>
-              <CardDescription>Coffre local pour retrouver votre suivi.</CardDescription>
+              <CardTitle className="text-base">{t.saved}</CardTitle>
+              <CardDescription>{t.savedHint}</CardDescription>
             </div>
             <Button
               className="min-h-11"
@@ -51,7 +207,7 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
               type="button"
               variant="outline"
             >
-              Effacer de cet appareil
+              {t.forget}
             </Button>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
@@ -77,21 +233,19 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
 
       <Card>
         <CardHeader>
-          <CardTitle>Rechercher une commande</CardTitle>
-          <CardDescription>
-            Saisissez votre numéro de commande et votre code de suivi secret.
-          </CardDescription>
+          <CardTitle>{t.search}</CardTitle>
+          <CardDescription>{t.searchHint}</CardDescription>
         </CardHeader>
         <CardContent>
           <form
             className="flex flex-col gap-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void lookup(orderNumber, trackingCode)
+            onSubmit={(event) => {
+              event.preventDefault()
+              void lookup(orderNumber.trim(), trackingCode.trim())
             }}
           >
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="track-order-number">Numéro de commande</Label>
+              <Label htmlFor="track-order-number">{t.number}</Label>
               <Input
                 className="min-h-11 text-base"
                 id="track-order-number"
@@ -102,8 +256,9 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="track-order-code">Code de suivi</Label>
+              <Label htmlFor="track-order-code">{t.code}</Label>
               <Input
+                autoComplete="off"
                 className="min-h-11 text-base"
                 id="track-order-code"
                 onChange={(e) => setTrackingCode(e.target.value)}
@@ -116,8 +271,8 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
                 {error}
               </p>
             )}
-            <Button className="min-h-11 w-fit" type="submit">
-              Consulter ma commande
+            <Button className="min-h-11 w-fit" disabled={busy} type="submit">
+              {busy ? t.loading : t.view}
             </Button>
           </form>
         </CardContent>
@@ -125,30 +280,31 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
 
       {order && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>{order.orderNumber}</CardTitle>
               <CardDescription>
                 {order.customerName} — {order.deliveryAddress}
               </CardDescription>
             </div>
-            <Badge variant="secondary">{order.status}</Badge>
+            <StatusBadge label={t.status[order.status]} status={order.status} />
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <OrderTimeline
-              hasPendingProof={order.proofs.some((p) => p.status === "en_attente")}
+              hasPendingProof={order.proofs.some((proof) => proof.status === "en_attente")}
+              locale={locale}
               status={order.status}
             />
             {order.carrier && (
               <p className="text-sm text-muted-foreground">
-                Transporteur : <strong className="text-foreground">{order.carrier}</strong>
+                {t.carrier} <strong className="text-foreground">{order.carrier}</strong>
                 {order.carrierTrackingNumber ? ` (${order.carrierTrackingNumber})` : ""}
                 {order.shippingNote ? ` — ${order.shippingNote}` : ""}
               </p>
             )}
             {order.lines.map((line) => (
               <div
-                className="flex items-center justify-between border-b border-border pb-2 text-sm"
+                className="flex items-center justify-between gap-2 border-b border-border pb-2 text-sm"
                 key={`${line.productName}-${line.colorLabel}-${line.materialLabel}-${line.styleLabel}-${line.size}`}
               >
                 <span>
@@ -158,9 +314,64 @@ export function OrderTrackingPanel({ initialOrderNumber = "" }: { initialOrderNu
               </div>
             ))}
             <div className="flex items-center justify-between pt-2 font-bold">
-              <span>Total</span>
+              <span>{t.total}</span>
               <PriceFcfa amount={order.totalFcfa} />
             </div>
+
+            {awaitsProof && (
+              <PaymentInstructions
+                locale={locale}
+                methods={order.paymentMethods}
+                orderNumber={order.orderNumber}
+                totalFcfa={order.totalFcfa}
+              />
+            )}
+
+            <section className="flex flex-col gap-3 border-t border-border pt-4">
+              <h2 className="text-lg font-semibold">{t.proofTitle}</h2>
+              {order.proofs.map((proof) => (
+                <div className="flex flex-col gap-1 text-sm" key={proof.id}>
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums">
+                      {new Date(proof.createdAt).toLocaleDateString(locale)}
+                    </span>
+                    <StatusBadge label={t.proof[proof.status]} status={proof.status} />
+                  </div>
+                  {proof.status === "rejetee" && proof.rejectionReason && (
+                    <p className="text-destructive">
+                      {t.reason} {proof.rejectionReason}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {uploaded && <output className="text-sm font-medium">{t.sent}</output>}
+              {awaitsProof && (
+                <form className="flex flex-col gap-3" noValidate onSubmit={sendProof}>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="proof-file">{t.proofFile}</Label>
+                    <Input
+                      accept={ACCEPTED_PROOF}
+                      aria-describedby="proof-file-hint"
+                      className="min-h-11 text-base"
+                      id="proof-file"
+                      ref={fileInput}
+                      type="file"
+                    />
+                    <p className="text-xs text-muted-foreground" id="proof-file-hint">
+                      {t.proofHint}
+                    </p>
+                  </div>
+                  {uploadError && (
+                    <p className="text-sm text-destructive" role="alert">
+                      {uploadError}
+                    </p>
+                  )}
+                  <Button className="min-h-11 w-fit" disabled={uploading} type="submit">
+                    {uploading ? t.sending : t.send}
+                  </Button>
+                </form>
+              )}
+            </section>
           </CardContent>
         </Card>
       )}

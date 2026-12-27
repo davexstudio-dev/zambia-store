@@ -8,7 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ColorSwatch } from "@/components/atoms/color-swatch"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
+import { rpc } from "@/lib/rpc-client"
 import type { AdminColor, ColorLabelStatus } from "@/modules/colors/domain"
+
+const LABEL_STATUS: Record<ColorLabelStatus, string> = {
+  proposee: "Proposée",
+  validee: "Validée",
+  retiree: "Retirée",
+}
 
 export function AdminColorsPanel() {
   const [colors, setColors] = useState<AdminColor[]>([])
@@ -81,6 +88,16 @@ export function AdminColorsPanel() {
       return
     }
     await loadColors()
+  }
+
+  async function handleRename(colorId: string, locale: "fr" | "en", label: string) {
+    setError(null)
+    try {
+      await rpc.colors.adminUpdateLabel({ colorId, locale, label })
+      await loadColors()
+    } catch {
+      setError("Impossible de modifier l'appellation.")
+    }
   }
 
   return (
@@ -169,8 +186,30 @@ export function AdminColorsPanel() {
                         {item.locale.toUpperCase()} — {item.label}
                       </p>
                       <Badge className="mt-1" variant="secondary">
-                        {item.status}
+                        {LABEL_STATUS[item.status]}
                       </Badge>
+                      <form
+                        className="mt-2 flex flex-wrap gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault()
+                          const label = String(
+                            new FormData(event.currentTarget).get("label"),
+                          ).trim()
+                          if (label) void handleRename(color.id, item.locale, label)
+                        }}
+                      >
+                        <Input
+                          aria-label={`Nouvelle appellation ${item.locale.toUpperCase()} pour ${color.hex}`}
+                          className="min-h-11 max-w-48 text-base"
+                          defaultValue={item.label}
+                          key={item.label}
+                          maxLength={80}
+                          name="label"
+                        />
+                        <Button className="min-h-11" size="sm" type="submit" variant="outline">
+                          Renommer
+                        </Button>
+                      </form>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -193,6 +232,20 @@ export function AdminColorsPanel() {
                     </div>
                   </div>
                 ))}
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+                    Historique
+                  </summary>
+                  <ul className="space-y-1 text-xs text-muted-foreground">
+                    {color.history.map((entry) => (
+                      <li key={entry.id}>
+                        {new Date(entry.createdAt).toLocaleString("fr-FR")} ·{" "}
+                        {entry.locale.toUpperCase()} · {entry.label} · {LABEL_STATUS[entry.status]}{" "}
+                        · {entry.actorEmail}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </CardContent>
             </Card>
           ))}

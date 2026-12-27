@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
+import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
+import { EMAIL_EVENT_LABELS, EMAIL_STATUS_LABELS } from "@/components/molecules/admin-labels"
+import { rpc } from "@/lib/rpc-client"
 import type { EmailDeliveryItem } from "@/modules/emails/domain"
 
 export function AdminEmailsPanel() {
@@ -47,6 +50,16 @@ export function AdminEmailsPanel() {
     void loadEmails()
   }, [loadEmails])
 
+  async function retry(id: string) {
+    setError(null)
+    try {
+      await rpc.emails.adminRetry({ id })
+      await loadEmails()
+    } catch {
+      setError("Impossible de relancer cet envoi.")
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -79,13 +92,27 @@ export function AdminEmailsPanel() {
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <div>
                 <CardTitle className="font-mono text-sm">
-                  {item.event} ({item.orderNumber ?? "—"})
+                  {EMAIL_EVENT_LABELS[item.event]} ({item.orderNumber ?? "—"})
                 </CardTitle>
                 <CardDescription>
                   {item.recipientMasked} · {item.locale.toUpperCase()}
                 </CardDescription>
               </div>
-              <Badge variant="secondary">{item.status}</Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">{EMAIL_STATUS_LABELS[item.status]}</Badge>
+                {item.status !== "envoye" && (
+                  <Button
+                    aria-label={`Relancer : ${EMAIL_EVENT_LABELS[item.event]} ${item.orderNumber ?? ""}`}
+                    className="min-h-11"
+                    onClick={() => void retry(item.id)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Relancer
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             {item.lastError && (
               <CardContent>

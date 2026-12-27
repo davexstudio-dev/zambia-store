@@ -35,4 +35,9 @@ export const emailsContract = {
   adminList: base
     .route({ method: "GET", path: "/admin/emails", summary: "Journal des livraisons e-mail" })
     .output(z.array(emailDeliverySchema)),
+
+  adminRetry: base
+    .route({ method: "POST", path: "/admin/emails/retry", summary: "Relancer un envoi" })
+    .input(z.object({ id: z.string().min(1) }))
+    .output(z.object({ queued: z.literal(true) })),
 }

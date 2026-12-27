@@ -46,11 +46,18 @@ export function probeBrowserThreeDCapability(): ThreeDCapability {
   return detectThreeDCapability({ hasWebGL, saveData, reducedMotion })
 }
 
-export function fallbackMessageForReason(reason: ThreeDFallbackReason): string {
+export function fallbackMessageForReason(
+  reason: ThreeDFallbackReason,
+  locale: "fr" | "en" = "fr",
+): string {
   if (reason === "save_data") {
-    return "La vue 3D est désactivée car le mode économie de données est actif. Affichage 2D conservé."
+    return locale === "en"
+      ? "The 3D view is off because data saver is on. The 2D view stays."
+      : "La vue 3D est désactivée car le mode économie de données est actif. Affichage 2D conservé."
   }
-  return "La vue 3D n'est pas disponible sur cet appareil (WebGL absent). Affichage 2D conservé."
+  return locale === "en"
+    ? "The 3D view is not available on this device (no WebGL). The 2D view stays."
+    : "La vue 3D n'est pas disponible sur cet appareil (WebGL absent). Affichage 2D conservé."
 }
 
 export function fabricWeightForMaterial(materialId: string): string {

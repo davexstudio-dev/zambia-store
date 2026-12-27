@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { canTransitionSavStatus, formatSavNumber } from "@/modules/sav/domain"
 import {
-  canTransitionSavStatus,
-  formatSavNumber,
   generateSavTrackingCode,
   hashSavTrackingCode,
   verifySavTrackingCode,
-} from "@/modules/sav/domain"
+} from "@/modules/sav/tracking-code"
 
 describe("domaine SAV", () => {
   it("formate un numéro de demande SAV lisible", () => {

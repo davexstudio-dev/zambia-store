@@ -46,11 +46,12 @@ describe("API oRPC jobs et paramètres métier (PGlite)", () => {
       config: { adminEmail: "admin@example.com", cronSecret: "cron-secret-test" },
     })
 
-    const [product] = await call(
+    const published = await call(
       router.catalog.listPublic,
       { locale: "fr" },
       { context: publicCtx },
     )
+    const product = published.find((item) => item.slug === "tee-uni-classique")
     if (!product) throw new Error("Produit manquant")
 
     const order = await call(

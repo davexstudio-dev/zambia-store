@@ -9,6 +9,7 @@ import { recordAuditLog } from "@/modules/audit/server"
 import { deliverTransactionalEmail } from "@/modules/emails/server"
 import { anonymizeOrder, expireOrder } from "@/modules/orders/server"
 import { getBusinessSettings } from "@/modules/settings/server"
+import { publishSocialPostSimulated } from "@/modules/social/server"
 import type { EmailMode } from "@/server/config"
 import type { MailPort } from "@/server/mail/types"
 import type { RateLimiter } from "@/server/rate-limit"
@@ -97,8 +98,8 @@ const defaultHandlers: Record<JobType, JobHandler> = {
   async anonymize_order(payload, { db, deps, nowMs }) {
     await anonymizeOrder(db, deps.proofStorage, (payload as { orderId: string }).orderId, nowMs)
   },
-  async social_post_simulated() {
-    // Publication sociale simulée : aucun appel réseau vers un réseau social.
+  async social_post_simulated(payload, { db, nowMs }) {
+    await publishSocialPostSimulated(db, (payload as { postId: string }).postId, nowMs)
   },
 }
 

@@ -8,10 +8,65 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { Textarea } from "@/components/atoms/textarea"
+import type { Locale } from "@/lib/i18n/config"
 import { readBadRequestFieldMap } from "@/lib/orpc-errors"
+import { rpc } from "@/lib/rpc-client"
 import type { SavThread } from "@/modules/sav/domain"
 
-export function PublicSavPanel() {
+const COPY = {
+  fr: {
+    openTitle: "Ouvrir une demande SAV",
+    openHint: "Conservez le numéro et le code secret remis après l'envoi pour suivre les réponses.",
+    subject: "Objet",
+    order: "Numéro de commande (facultatif)",
+    email: "E-mail (facultatif)",
+    message: "Message",
+    send: "Envoyer la demande",
+    createError: "Impossible d'enregistrer votre demande pour le moment.",
+    invalidField: "Vérifiez ce champ.",
+    recorded: "Demande enregistrée :",
+    codeLabel: "Code de suivi SAV (secret, à conserver) :",
+    followTitle: "Suivre une demande SAV",
+    followHint:
+      "Saisissez votre numéro SAV et votre code secret pour consulter et répondre au fil.",
+    number: "Numéro de demande",
+    code: "Code de suivi SAV",
+    view: "Consulter le suivi",
+    lookupError: "Numéro de demande ou code de suivi SAV invalide.",
+    you: "Vous",
+    reply: "Votre réponse",
+    answer: "Répondre",
+    replyError: "Impossible d'envoyer votre réponse.",
+    status: { ouverte: "Ouverte", en_cours: "En cours", resolue: "Résolue" },
+  },
+  en: {
+    openTitle: "Open a support request",
+    openHint: "Keep the number and secret code shown after sending to follow the answers.",
+    subject: "Subject",
+    order: "Order number (optional)",
+    email: "Email (optional)",
+    message: "Message",
+    send: "Send the request",
+    createError: "Your request could not be recorded right now.",
+    invalidField: "Check this field.",
+    recorded: "Request recorded:",
+    codeLabel: "Support tracking code (secret, keep it):",
+    followTitle: "Follow a support request",
+    followHint: "Enter your request number and secret code to read and answer the thread.",
+    number: "Request number",
+    code: "Support tracking code",
+    view: "View the request",
+    lookupError: "Invalid request number or tracking code.",
+    you: "You",
+    reply: "Your answer",
+    answer: "Reply",
+    replyError: "Your answer could not be sent.",
+    status: { ouverte: "Open", en_cours: "In progress", resolue: "Resolved" },
+  },
+} satisfies Record<Locale, unknown>
+
+export function PublicSavPanel({ locale }: { locale: Locale }) {
+  const t = COPY[locale]
   const [subject, setSubject] = useState("")
   const [message, setMessage] = useState("")
   const [orderNumber, setOrderNumber] = useState("")
@@ -25,100 +80,77 @@ export function PublicSavPanel() {
   const [thread, setThread] = useState<SavThread | null>(null)
   const [lookupError, setLookupError] = useState<string | null>(null)
   const [replyBody, setReplyBody] = useState("")
+  const [busy, setBusy] = useState(false)
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCreateError(null)
     setCreateFieldErrors({})
-
-    const response = await fetch("/rpc/sav/create", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        json: {
-          subject,
-          message,
-          orderNumber: orderNumber.trim() || undefined,
-          email: email.trim() || undefined,
-        },
-      }),
-    })
-
-    const body = (await response.json().catch(() => null)) as {
-      json?: { savNumber?: string; trackingCode?: string; code?: string }
-    } | null
-
-    if (!response.ok || !body?.json?.savNumber || !body.json.trackingCode) {
-      const mapped = readBadRequestFieldMap(body?.json)
-      if (Object.keys(mapped).length > 0) {
-        setCreateFieldErrors(mapped)
-        return
-      }
-      setCreateError("Impossible d'enregistrer votre demande pour le moment.")
-      return
+    setBusy(true)
+    try {
+      const result = await rpc.sav.create({
+        subject,
+        message,
+        orderNumber: orderNumber.trim() || undefined,
+        email: email.trim() || undefined,
+      })
+      setCreated({ savNumber: result.savNumber, trackingCode: result.trackingCode })
+      setLookupNumber(result.savNumber)
+      setLookupCode(result.trackingCode)
+      setSubject("")
+      setMessage("")
+    } catch (failure) {
+      const fields = readBadRequestFieldMap(failure)
+      if (Object.keys(fields).length > 0) setCreateFieldErrors(fields)
+      else setCreateError(t.createError)
+    } finally {
+      setBusy(false)
     }
-
-    setCreated({ savNumber: body.json.savNumber, trackingCode: body.json.trackingCode })
-    setLookupNumber(body.json.savNumber)
-    setLookupCode(body.json.trackingCode)
-    setSubject("")
-    setMessage("")
   }
 
   async function handleLookup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setLookupError(null)
     setThread(null)
-
-    const response = await fetch("/rpc/sav/lookup", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        json: { savNumber: lookupNumber, trackingCode: lookupCode },
-      }),
-    })
-
-    if (!response.ok) {
-      setLookupError("Numéro de demande ou code de suivi SAV invalide.")
-      return
+    try {
+      setThread(await rpc.sav.lookup({ savNumber: lookupNumber, trackingCode: lookupCode }))
+    } catch {
+      setLookupError(t.lookupError)
     }
-
-    const body = (await response.json()) as { json?: SavThread }
-    setThread(body.json ?? null)
   }
 
   async function handleReply(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!replyBody.trim()) return
-    const response = await fetch("/rpc/sav/reply", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        json: { savNumber: lookupNumber, trackingCode: lookupCode, body: replyBody },
-      }),
-    })
-    if (!response.ok) {
-      setLookupError("Impossible d'envoyer votre réponse.")
-      return
+    setLookupError(null)
+    setBusy(true)
+    try {
+      setThread(
+        await rpc.sav.reply({
+          savNumber: lookupNumber,
+          trackingCode: lookupCode,
+          body: replyBody,
+        }),
+      )
+      setReplyBody("")
+    } catch {
+      setLookupError(t.replyError)
+    } finally {
+      setBusy(false)
     }
-    const body = (await response.json()) as { json?: SavThread }
-    setThread(body.json ?? null)
-    setReplyBody("")
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Ouvrir une demande SAV</CardTitle>
-          <CardDescription>
-            Conservez le numéro et le code secret remis après l&apos;envoi pour suivre les réponses.
-          </CardDescription>
+          <CardTitle>{t.openTitle}</CardTitle>
+          <CardDescription>{t.openHint}</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={handleCreate} noValidate>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-subject">Objet</Label>
+              <Label htmlFor="sav-subject">{t.subject}</Label>
               <Input
                 className="min-h-11 text-base"
                 id="sav-subject"
@@ -128,12 +160,12 @@ export function PublicSavPanel() {
               />
               {createFieldErrors.subject && (
                 <p className="text-xs text-destructive" role="alert">
-                  {createFieldErrors.subject}
+                  {t.invalidField}
                 </p>
               )}
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-order">Numéro de commande (facultatif)</Label>
+              <Label htmlFor="sav-order">{t.order}</Label>
               <Input
                 className="min-h-11 text-base"
                 id="sav-order"
@@ -143,7 +175,7 @@ export function PublicSavPanel() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-email">E-mail (facultatif)</Label>
+              <Label htmlFor="sav-email">{t.email}</Label>
               <Input
                 className="min-h-11 text-base"
                 id="sav-email"
@@ -154,7 +186,7 @@ export function PublicSavPanel() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-message">Message</Label>
+              <Label htmlFor="sav-message">{t.message}</Label>
               <Textarea
                 className="text-base"
                 id="sav-message"
@@ -164,7 +196,7 @@ export function PublicSavPanel() {
               />
               {createFieldErrors.message && (
                 <p className="text-xs text-destructive" role="alert">
-                  {createFieldErrors.message}
+                  {t.invalidField}
                 </p>
               )}
             </div>
@@ -173,17 +205,18 @@ export function PublicSavPanel() {
                 {createError}
               </p>
             )}
-            <Button className="min-h-11" type="submit">
-              Envoyer la demande
+            <Button className="min-h-11" disabled={busy} type="submit">
+              {t.send}
             </Button>
           </form>
 
           {created && (
             <div className="mt-4 rounded-sm border border-accent-ink bg-muted p-4 text-sm">
-              <p className="font-semibold">Demande enregistrée : {created.savNumber}</p>
+              <p className="font-semibold">
+                {t.recorded} {created.savNumber}
+              </p>
               <p className="mt-1">
-                Code de suivi SAV (secret, à conserver) :{" "}
-                <strong className="font-mono">{created.trackingCode}</strong>
+                {t.codeLabel} <strong className="font-mono">{created.trackingCode}</strong>
               </p>
             </div>
           )}
@@ -192,15 +225,13 @@ export function PublicSavPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Suivre une demande SAV</CardTitle>
-          <CardDescription>
-            Saisissez votre numéro SAV et votre code secret pour consulter et répondre au fil.
-          </CardDescription>
+          <CardTitle>{t.followTitle}</CardTitle>
+          <CardDescription>{t.followHint}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <form className="flex flex-col gap-4" onSubmit={handleLookup}>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lookup-number">Numéro de demande</Label>
+              <Label htmlFor="lookup-number">{t.number}</Label>
               <Input
                 className="min-h-11 text-base"
                 id="lookup-number"
@@ -211,7 +242,7 @@ export function PublicSavPanel() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lookup-code">Code de suivi SAV</Label>
+              <Label htmlFor="lookup-code">{t.code}</Label>
               <Input
                 className="min-h-11 text-base"
                 id="lookup-code"
@@ -226,7 +257,7 @@ export function PublicSavPanel() {
               </p>
             )}
             <Button className="min-h-11" type="submit" variant="outline">
-              Consulter le suivi
+              {t.view}
             </Button>
           </form>
 
@@ -234,25 +265,26 @@ export function PublicSavPanel() {
             <div className="flex flex-col gap-3 border-t border-border pt-4">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-semibold">{thread.subject}</p>
-                <Badge variant="secondary">{thread.status}</Badge>
+                <Badge variant="secondary">{t.status[thread.status]}</Badge>
               </div>
               {thread.messages.map((msg) => (
                 <div className="rounded-sm border border-border p-3 text-sm" key={msg.id}>
                   <p className="text-xs font-semibold text-muted-foreground">
-                    {msg.authorRole === "admin" ? "ZAMBIA STORE" : "Vous"}
+                    {msg.authorRole === "admin" ? "ZAMBIA STORE" : t.you}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap">{msg.body}</p>
                 </div>
               ))}
               <form className="flex flex-col gap-2" onSubmit={handleReply}>
+                <Label htmlFor="sav-reply">{t.reply}</Label>
                 <Textarea
                   className="text-base"
+                  id="sav-reply"
                   onChange={(e) => setReplyBody(e.target.value)}
-                  placeholder="Ajouter un message…"
                   value={replyBody}
                 />
-                <Button className="min-h-11" type="submit">
-                  Répondre
+                <Button className="min-h-11" disabled={busy} type="submit">
+                  {t.answer}
                 </Button>
               </form>
             </div>

@@ -3,24 +3,27 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
+import type { AudioTrack } from "@/lib/audio-tracks"
+
 type AudioState = {
-  muted: boolean
   volume: number
-  toggleMuted: () => void
+  trackId: AudioTrack["id"]
   setVolume: (volume: number) => void
+  setTrack: (trackId: AudioTrack["id"]) => void
 }
 
-/** Préférence du lecteur audio : muet par défaut, persistée sur l'appareil. */
+/**
+ * Music preferences kept on the device. Playing is deliberately not persisted: the music
+ * never starts by itself.
+ */
 export const useAudioStore = create<AudioState>()(
   persist(
     (set) => ({
-      muted: true,
       volume: 0.25,
-      toggleMuted: () => set((state) => ({ muted: !state.muted })),
+      trackId: "lagune",
       setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
+      setTrack: (trackId) => set({ trackId }),
     }),
-    {
-      name: "zambia-audio-prefs",
-    },
+    { name: "zambia-audio-prefs" },
   ),
 )

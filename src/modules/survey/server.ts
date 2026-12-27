@@ -13,6 +13,7 @@ export async function submitSurveyResponse(
   db: SurveyDatabase,
   input: {
     occasion: SurveyOccasion
+    orderNumber?: string
     preferredCut?: string
     budgetBand?: string
     discoveryChannel?: string
@@ -23,6 +24,7 @@ export async function submitSurveyResponse(
   await db.insert(surveyResponses).values({
     id,
     occasion: input.occasion,
+    orderNumber: input.orderNumber ?? null,
     preferredCut: input.preferredCut?.trim() || null,
     budgetBand: input.budgetBand?.trim() || null,
     discoveryChannel: input.discoveryChannel?.trim() || null,

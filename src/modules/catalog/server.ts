@@ -69,7 +69,14 @@ function mapPublicDetail(row: ProductRow, locale: Locale): PublicProductDetail {
 
 export async function listPublicProducts(
   db: CatalogDatabase,
-  options: { locale: Locale; category?: ProductCategory; sort?: CatalogSort },
+  options: {
+    locale: Locale
+    category?: ProductCategory
+    sort?: CatalogSort
+    styleId?: string
+    materialId?: string
+    maxPriceFcfa?: number
+  },
 ): Promise<PublicProductSummary[]> {
   const orderBy =
     options.sort === "price_asc"
@@ -82,11 +89,43 @@ export async function listPublicProducts(
     .select()
     .from(products)
     .where(eq(products.isPublished, true))
-    .orderBy(orderBy)
+    .orderBy(orderBy, asc(products.slug))
 
-  const filtered = options.category ? rows.filter((row) => row.category === options.category) : rows
+  const offers = (json: string, id: string | undefined) =>
+    !id || (JSON.parse(json) as CatalogOption[]).some((option) => option.id === id)
+  const filtered = rows.filter(
+    (row) =>
+      (!options.category || row.category === options.category) &&
+      offers(row.stylesJson, options.styleId) &&
+      offers(row.materialsJson, options.materialId) &&
+      (!options.maxPriceFcfa || row.basePriceFcfa <= options.maxPriceFcfa),
+  )
 
   return filtered.map((row) => mapPublicSummary(row, options.locale))
+}
+
+/** Cuts and fabrics offered by at least one published product, for the catalogue filters. */
+export async function listCatalogFacets(
+  db: CatalogDatabase,
+  locale: Locale,
+): Promise<{
+  styles: { id: string; label: string }[]
+  materials: { id: string; label: string }[]
+}> {
+  const rows = await db.select().from(products).where(eq(products.isPublished, true))
+  const collect = (pick: (row: ProductRow) => string) => {
+    const found = new Map<string, string>()
+    for (const row of rows) {
+      for (const option of JSON.parse(pick(row)) as CatalogOption[]) {
+        found.set(option.id, locale === "en" ? option.labelEn : option.labelFr)
+      }
+    }
+    return [...found].map(([id, label]) => ({ id, label }))
+  }
+  return {
+    styles: collect((row) => row.stylesJson),
+    materials: collect((row) => row.materialsJson),
+  }
 }
 
 export async function getPublicProductBySlug(
@@ -165,6 +204,45 @@ export async function createProduct(
   return mapAdminProduct(row)
 }
 
+/** The slug is the public address of the product: it never changes. */
+export async function updateProduct(
+  db: CatalogDatabase,
+  input: CreateProductInput & { id: string },
+  actorEmail: string,
+  nowMs: number,
+): Promise<AdminProduct | null> {
+  const [row] = await db
+    .update(products)
+    .set({
+      nameFr: input.nameFr.trim(),
+      nameEn: input.nameEn.trim(),
+      descriptionFr: input.descriptionFr.trim(),
+      descriptionEn: input.descriptionEn.trim(),
+      category: input.category,
+      basePriceFcfa: input.basePriceFcfa,
+      ...(input.isPublished === undefined ? {} : { isPublished: input.isPublished }),
+      ...(input.isDemo === undefined ? {} : { isDemo: input.isDemo }),
+      materialsJson: JSON.stringify(input.materials),
+      stylesJson: JSON.stringify(input.styles),
+      sizesJson: JSON.stringify(input.sizes),
+      allowedCombinationsJson: JSON.stringify(input.allowedCombinations),
+      updatedAtMs: nowMs,
+    })
+    .where(eq(products.id, input.id))
+    .returning()
+  if (!row) return null
+
+  await recordAuditLog(db, {
+    action: "product.updated",
+    entityType: "product",
+    entityId: row.slug,
+    actorEmail,
+    details: { basePriceFcfa: row.basePriceFcfa },
+    nowMs,
+  })
+  return mapAdminProduct(row)
+}
+
 export async function setProductPublished(
   db: CatalogDatabase,
   input: { id: string; published: boolean },
@@ -194,7 +272,64 @@ export async function setProductPublished(
   return mapAdminProduct(updated)
 }
 
+const ALL_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"]
+
+function combinations(materials: readonly CatalogOption[], styles: readonly CatalogOption[]) {
+  return materials.flatMap((material) =>
+    styles.flatMap((style) =>
+      ALL_SIZES.map((size) => ({ materialId: material.id, styleId: style.id, size })),
+    ),
+  )
+}
+
+const option = (id: string, labelFr: string, labelEn: string, supplementFcfa = 0) => ({
+  id,
+  labelFr,
+  labelEn,
+  supplementFcfa,
+})
+
+const PLAIN_MATERIALS = [
+  option("coton_180", "Coton 180 g/m²", "Cotton 180 gsm"),
+  option("polyester_160", "Polyester 160 g/m²", "Polyester 160 gsm", 500),
+  option("lin_170", "Lin 170 g/m²", "Linen 170 gsm", 2_500),
+  option("stretch_200", "Coton stretch 200 g/m²", "Stretch cotton 200 gsm", 1_500),
+]
+const NECKS = [option("col_rond", "Col rond", "Crew neck"), option("col_v", "Col V", "V-neck", 500)]
+const POLO_MATERIALS = [option("pique_220", "Maille piquée 220 g/m²", "Piqué knit 220 gsm")]
+const POLO_STYLES = [option("polo", "Polo", "Polo")]
+
 const DEMO_PRODUCTS: readonly CreateProductInput[] = [
+  {
+    slug: "tee-col-v-leger",
+    nameFr: "Tee-shirt Léger Col Rond ou V",
+    nameEn: "Light Crew or V-Neck T-Shirt",
+    descriptionFr: "Uni et léger, en coton, polyester, lin ou coton stretch.",
+    descriptionEn: "Plain and light, in cotton, polyester, linen or stretch cotton.",
+    category: "classique",
+    basePriceFcfa: 9_000,
+    isPublished: true,
+    isDemo: true,
+    materials: PLAIN_MATERIALS,
+    styles: NECKS,
+    sizes: ALL_SIZES,
+    allowedCombinations: combinations(PLAIN_MATERIALS, NECKS),
+  },
+  {
+    slug: "polo-uni",
+    nameFr: "Polo Uni",
+    nameEn: "Plain Polo Shirt",
+    descriptionFr: "Polo en maille piquée, col côtelé et deux boutons.",
+    descriptionEn: "Piqué knit polo with a ribbed collar and two buttons.",
+    category: "polo",
+    basePriceFcfa: 11_000,
+    isPublished: true,
+    isDemo: true,
+    materials: POLO_MATERIALS,
+    styles: POLO_STYLES,
+    sizes: ALL_SIZES,
+    allowedCombinations: combinations(POLO_MATERIALS, POLO_STYLES),
+  },
   {
     slug: "tee-uni-classique",
     nameFr: "Tee-shirt Uni Classique",

@@ -6,6 +6,7 @@ import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Textarea } from "@/components/atoms/textarea"
+import { SAV_STATUS_LABELS } from "@/components/molecules/admin-labels"
 import { canTransitionSavStatus, type SavStatus, type SavThread } from "@/modules/sav/domain"
 
 export function AdminSavPanel() {
@@ -96,7 +97,7 @@ export function AdminSavPanel() {
                     : "Sans numéro de commande"}
                 </CardDescription>
               </div>
-              <Badge variant="secondary">{thread.status}</Badge>
+              <Badge variant="secondary">{SAV_STATUS_LABELS[thread.status]}</Badge>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <div className="flex flex-col gap-2">
@@ -112,6 +113,7 @@ export function AdminSavPanel() {
 
               <div className="flex flex-col gap-2">
                 <Textarea
+                  aria-label={`Réponse à la demande ${thread.savNumber}`}
                   className="text-base"
                   onChange={(e) => setDrafts((prev) => ({ ...prev, [thread.id]: e.target.value }))}
                   placeholder="Répondre à la cliente…"

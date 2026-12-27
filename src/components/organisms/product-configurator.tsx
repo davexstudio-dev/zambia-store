@@ -27,6 +27,49 @@ import {
 } from "@/modules/catalog/domain"
 import type { PublicColor } from "@/modules/colors/domain"
 
+const COPY = {
+  fr: {
+    invalidCombo: "Cette combinaison matière, style et taille n'est pas disponible.",
+    invalidQuantity: "La quantité doit être un entier positif.",
+    added: "Ajouté au panier. Choisissez une autre taille pour continuer.",
+    bulkAdded: "pièce(s) ajoutée(s) en commande groupée.",
+    material: "Matière",
+    style: "Coupe",
+    size: "Taille",
+    quantity: "Quantité",
+    bulk: "Commande groupée",
+    bulkHint: "Répartissez plusieurs tailles et couleurs validées en une seule fois.",
+    colorLine: "Couleur ligne",
+    sizeLine: "Taille ligne",
+    quantityLine: "Quantité ligne",
+    addLine: "Ajouter une ligne",
+    bulkTotal: "Total cumulé",
+    addBulk: "Ajouter le lot au panier",
+    total: "Prix total FCFA",
+    add: "Ajouter au panier",
+  },
+  en: {
+    invalidCombo: "This material, cut and size combination is not available.",
+    invalidQuantity: "Quantity must be a positive whole number.",
+    added: "Added to the cart. Pick another size to keep going.",
+    bulkAdded: "piece(s) added as a group order.",
+    material: "Material",
+    style: "Cut",
+    size: "Size",
+    quantity: "Quantity",
+    bulk: "Group order",
+    bulkHint: "Split several sizes and validated colours in one go.",
+    colorLine: "Colour, line",
+    sizeLine: "Size, line",
+    quantityLine: "Quantity, line",
+    addLine: "Add a line",
+    bulkTotal: "Running total",
+    addBulk: "Add the batch to the cart",
+    total: "Total price FCFA",
+    add: "Add to cart",
+  },
+}
+
 export type ConfiguredCartLine = {
   productId: string
   colorId: string | null
@@ -56,6 +99,7 @@ export function ProductConfigurator({
   locale,
   onAddLines,
 }: ProductConfiguratorProps) {
+  const t = COPY[locale]
   const [selectedColorId, setSelectedColorId] = useState<string | null>(colors[0]?.id ?? null)
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(
     product.materials[0]?.id ?? "",
@@ -94,10 +138,12 @@ export function ProductConfigurator({
       return {
         ok: false as const,
         message:
-          error instanceof PricingError ? error.message : "Cette combinaison n'est pas disponible.",
+          error instanceof PricingError && error.code === "INVALID_QUANTITY"
+            ? t.invalidQuantity
+            : t.invalidCombo,
       }
     }
-  }, [product, selectedMaterialId, selectedStyleId, selectedSize, quantity])
+  }, [product, selectedMaterialId, selectedStyleId, selectedSize, quantity, t])
 
   const bulkPricing = useMemo(() => {
     try {
@@ -115,12 +161,12 @@ export function ProductConfigurator({
       return {
         ok: false as const,
         message:
-          error instanceof PricingError
-            ? error.message
-            : "Une des lignes contient une combinaison indisponible.",
+          error instanceof PricingError && error.code === "INVALID_QUANTITY"
+            ? t.invalidQuantity
+            : t.invalidCombo,
       }
     }
-  }, [product, bulkLines, selectedMaterialId, selectedStyleId])
+  }, [product, bulkLines, selectedMaterialId, selectedStyleId, t])
 
   function handleStandardAdd() {
     if (!standardPricing.ok) return
@@ -136,7 +182,7 @@ export function ProductConfigurator({
         unitPriceFcfa: standardPricing.unitPriceFcfa,
       },
     ])
-    setFeedback("Ajouté au panier. Choisissez une autre taille pour continuer.")
+    setFeedback(t.added)
   }
 
   function handleBulkAdd() {
@@ -162,15 +208,16 @@ export function ProductConfigurator({
     })
     onAddLines?.(lines)
     setBulkOpen(false)
-    setFeedback(`${bulkPricing.totalQuantity} pièce(s) ajoutée(s) en commande groupée.`)
+    setFeedback(`${bulkPricing.totalQuantity} ${t.bulkAdded}`)
   }
 
   return (
     <div className="flex flex-col gap-6 pb-24">
       <div className="grid gap-6 lg:grid-cols-2">
         <ProductViewerToggle
-          hex={selectedColor?.hex ?? "var(--foreground)"}
+          hex={selectedColor?.hex ?? "gray"}
           label={selectedColor?.label ?? product.name}
+          locale={locale}
           materialId={selectedMaterialId}
           styleId={selectedStyleId}
         />
@@ -191,12 +238,13 @@ export function ProductConfigurator({
 
           <ColorPicker
             colors={colors}
+            locale={locale}
             onChange={setSelectedColorId}
             value={selectedColor?.id ?? null}
           />
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">Matière</legend>
+            <legend className="text-sm font-medium">{t.material}</legend>
             <div className="flex flex-wrap gap-2">
               {product.materials.map((m) => {
                 const active = m.id === selectedMaterialId
@@ -219,7 +267,7 @@ export function ProductConfigurator({
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">Style</legend>
+            <legend className="text-sm font-medium">{t.style}</legend>
             <div className="flex flex-wrap gap-2">
               {product.styles.map((s) => {
                 const active = s.id === selectedStyleId
@@ -242,7 +290,7 @@ export function ProductConfigurator({
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium">Taille</legend>
+            <legend className="text-sm font-medium">{t.size}</legend>
             <div className="grid grid-cols-5 gap-2">
               {product.sizes.map((size) => {
                 const active = size === selectedSize
@@ -266,7 +314,7 @@ export function ProductConfigurator({
 
           <div className="flex items-end gap-3">
             <div className="flex w-28 flex-col gap-1.5">
-              <Label htmlFor="standard-qty">Quantité</Label>
+              <Label htmlFor="standard-qty">{t.quantity}</Label>
               <Input
                 className="min-h-11 text-base tabular-nums"
                 id="standard-qty"
@@ -281,14 +329,12 @@ export function ProductConfigurator({
               <SheetTrigger
                 render={<Button className="min-h-11" type="button" variant="outline" />}
               >
-                Commande groupée
+                {t.bulk}
               </SheetTrigger>
               <SheetContent className="max-h-[85vh] overflow-y-auto" side="bottom">
                 <SheetHeader>
-                  <SheetTitle>Commande groupée</SheetTitle>
-                  <SheetDescription>
-                    Répartissez plusieurs tailles et couleurs validées en une seule fois.
-                  </SheetDescription>
+                  <SheetTitle>{t.bulk}</SheetTitle>
+                  <SheetDescription>{t.bulkHint}</SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 flex flex-col gap-3 px-4 pb-6">
                   {bulkLines.map((line, index) => (
@@ -297,7 +343,7 @@ export function ProductConfigurator({
                       key={line.id}
                     >
                       <select
-                        aria-label={`Couleur ligne ${index + 1}`}
+                        aria-label={`${t.colorLine} ${index + 1}`}
                         className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
                         onChange={(e) =>
                           setBulkLines((prev) =>
@@ -315,7 +361,7 @@ export function ProductConfigurator({
                         ))}
                       </select>
                       <select
-                        aria-label={`Taille ligne ${index + 1}`}
+                        aria-label={`${t.sizeLine} ${index + 1}`}
                         className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
                         onChange={(e) =>
                           setBulkLines((prev) =>
@@ -333,7 +379,7 @@ export function ProductConfigurator({
                         ))}
                       </select>
                       <Input
-                        aria-label={`Quantité ligne ${index + 1}`}
+                        aria-label={`${t.quantityLine} ${index + 1}`}
                         className="min-h-11 text-base tabular-nums"
                         min={1}
                         onChange={(e) =>
@@ -369,7 +415,7 @@ export function ProductConfigurator({
                     type="button"
                     variant="outline"
                   >
-                    Ajouter une ligne
+                    {t.addLine}
                   </Button>
                   {!bulkPricing.ok && (
                     <p className="text-sm text-destructive" role="alert">
@@ -377,7 +423,7 @@ export function ProductConfigurator({
                     </p>
                   )}
                   <div className="flex items-center justify-between border-t border-border pt-3">
-                    <span className="text-sm font-medium">Total cumulé</span>
+                    <span className="text-sm font-medium">{t.bulkTotal}</span>
                     <span className="text-lg font-bold">
                       {bulkPricing.ok ? <PriceFcfa amount={bulkPricing.totalFcfa} /> : "—"}
                     </span>
@@ -388,7 +434,7 @@ export function ProductConfigurator({
                     onClick={handleBulkAdd}
                     type="button"
                   >
-                    Ajouter le lot au panier
+                    {t.addBulk}
                   </Button>
                 </div>
               </SheetContent>
@@ -406,7 +452,7 @@ export function ProductConfigurator({
 
       <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-4 border-t border-border bg-background px-4 py-3 sm:mx-0 sm:rounded-sm sm:border">
         <div className="flex flex-col">
-          <span className="text-xs text-muted-foreground">Prix total FCFA</span>
+          <span className="text-xs text-muted-foreground">{t.total}</span>
           <span className="text-lg font-bold">
             {standardPricing.ok ? <PriceFcfa amount={standardPricing.lineTotalFcfa} /> : "—"}
           </span>
@@ -417,7 +463,7 @@ export function ProductConfigurator({
           onClick={handleStandardAdd}
           type="button"
         >
-          Ajouter au panier
+          {t.add}
         </Button>
       </div>
     </div>

@@ -41,7 +41,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const locale = negotiateLocale(request.headers.get("accept-language"))
+  const remembered = request.cookies.get("zambia-locale")?.value
+  const locale = isLocale(remembered)
+    ? remembered
+    : negotiateLocale(request.headers.get("accept-language"))
   const localizedUrl = request.nextUrl.clone()
   localizedUrl.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`
   return NextResponse.redirect(localizedUrl)

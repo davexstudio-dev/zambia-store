@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og"
 
-const MESSAGES: Record<string, { fr: string; en: string }> = {
+import { SURVEY_OCCASIONS, type SurveyOccasion } from "@/modules/survey/domain"
+
+const MESSAGES: Record<SurveyOccasion, { fr: string; en: string }> = {
   cadeau: {
     fr: "Un cadeau pensé pour durer.",
     en: "A gift crafted to last.",
@@ -17,13 +19,19 @@ const MESSAGES: Record<string, { fr: string; en: string }> = {
     fr: "Simplicité, confort et allure au quotidien.",
     en: "Simplicity, comfort and style every day.",
   },
+  autre: {
+    fr: "Merci de porter nos couleurs.",
+    en: "Thank you for wearing our colours.",
+  },
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
-  const occasion = url.searchParams.get("occasion") ?? "quotidien"
+  // Only listed occasions are printed: the address must not let anyone write on the card.
+  const requested = url.searchParams.get("occasion")
+  const occasion = SURVEY_OCCASIONS.find((entry) => entry === requested) ?? "quotidien"
   const locale = url.searchParams.get("locale") === "en" ? "en" : "fr"
-  const line = MESSAGES[occasion]?.[locale] ?? MESSAGES.quotidien[locale]
+  const line = MESSAGES[occasion][locale]
 
   return new ImageResponse(
     <div

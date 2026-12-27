@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
+import { AdminProductForm } from "@/components/organisms/admin-product-form"
 import type { AdminProduct } from "@/modules/catalog/domain"
 
 export function AdminProductsPanel() {
@@ -61,7 +62,13 @@ export function AdminProductsPanel() {
           {error}
         </p>
       )}
-      {loading ? (
+      <details className="rounded-sm border border-border p-3">
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+          Nouveau produit
+        </summary>
+        <AdminProductForm onSaved={() => void loadProducts()} />
+      </details>
+      {loading && products.length === 0 ? (
         <p className="text-sm text-muted-foreground">Chargement…</p>
       ) : products.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -91,6 +98,12 @@ export function AdminProductsPanel() {
                 >
                   {product.isPublished ? "Dépublier" : "Publier"}
                 </Button>
+                <details className="mt-2">
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+                    Modifier {product.nameFr}
+                  </summary>
+                  <AdminProductForm onSaved={() => void loadProducts()} product={product} />
+                </details>
               </CardContent>
             </Card>
           ))}

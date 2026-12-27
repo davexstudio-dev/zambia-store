@@ -5,6 +5,8 @@ export type ColorSwatchProps = {
   label: string
   size?: "sm" | "md" | "lg"
   selected?: boolean
+  /** The adjacent text already names the colour: hide the swatch from assistive technology. */
+  decorative?: boolean
   className?: string
 }
 
@@ -20,18 +22,21 @@ export function ColorSwatch({
   label,
   size = "md",
   selected = false,
+  decorative = false,
   className,
 }: ColorSwatchProps) {
   return (
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: the label is only set together with role="img"
     <span
-      aria-label={label}
+      aria-hidden={decorative || undefined}
+      aria-label={decorative ? undefined : label}
       className={cn(
         "inline-block shrink-0 rounded-sm border border-border",
         selected && "ring-2 ring-ring ring-offset-2 ring-offset-background",
         SIZE_CLASSES[size],
         className,
       )}
-      role="img"
+      role={decorative ? undefined : "img"}
       style={{ backgroundColor: hex }}
       title={label}
     />

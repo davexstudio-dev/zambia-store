@@ -1,24 +1,113 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
+import { Label } from "@/components/atoms/label"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
-import { generateProceduralDesigns } from "@/modules/studio/domain"
+import type { Locale } from "@/lib/i18n/config"
+import { useHydrated } from "@/lib/use-hydrated"
+import { generateProceduralDesigns, type ProceduralDesign } from "@/modules/studio/domain"
+import { useFavoritesStore } from "@/stores/favorites-store"
 
-/**
- * Studio priorité 3 : fonctions SIMULÉES clairement identifiées.
- * Aucun appel vers un réseau social ou service externe de génération vidéo.
- */
-export function StudioSimulatedPanel() {
+const COPY = {
+  fr: {
+    title: "Atelier créatif simulé",
+    intro:
+      "Les motifs procéduraux et l'animation de photo sont simulés dans votre navigateur. Aucun service externe n'est appelé et aucune image n'est envoyée.",
+    designs: "Motifs procéduraux",
+    designsHint: "Saisissez un mot-clé pour générer trois variantes géométriques.",
+    keyword: "Mot-clé du motif",
+    add: "Ajouter aux favoris",
+    remove: "Retirer des favoris",
+    favorites: "Mes favoris (sur cet appareil)",
+    none: "Aucun favori pour le moment.",
+    photo: "Photo animée",
+    photoHint:
+      "Démonstration : votre photo est animée à l'écran avec la marque. Aucune vidéo n'est produite ni envoyée.",
+    file: "Photo à animer",
+    preview: "Aperçu animé",
+    variant: "Variante",
+  },
+  en: {
+    title: "Simulated creative studio",
+    intro:
+      "Procedural designs and the photo animation are simulated in your browser. No external service is called and no image is uploaded.",
+    designs: "Procedural designs",
+    designsHint: "Type a keyword to generate three geometric variants.",
+    keyword: "Design keyword",
+    add: "Add to favourites",
+    remove: "Remove from favourites",
+    favorites: "My favourites (on this device)",
+    none: "No favourite yet.",
+    photo: "Animated photo",
+    photoHint:
+      "Demonstration: your photo is animated on screen with the brand. No video is produced or sent.",
+    file: "Photo to animate",
+    preview: "Animated preview",
+    variant: "Variant",
+  },
+}
+
+function Pattern({ design }: { design: ProceduralDesign }) {
+  const steps = [20, 40, 60, 80]
+  return (
+    <svg aria-hidden="true" className="h-28 w-full rounded-sm bg-muted" viewBox="0 0 100 100">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        transform={`rotate(${design.angle} 50 50)`}
+      >
+        {design.pattern === "rings"
+          ? steps.map((step) => <circle cx="50" cy="50" key={step} r={step / 2} />)
+          : steps.map((step) => <line key={step} x1={step} x2={step} y1="0" y2="100" />)}
+        {design.pattern === "grid" &&
+          steps.map((step) => <line key={`h-${step}`} x1="0" x2="100" y1={step} y2={step} />)}
+      </g>
+    </svg>
+  )
+}
+
+export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
+  const t = COPY[locale]
+  const hydrated = useHydrated()
   const [seed, setSeed] = useState("ZAMBIA")
-  const [favorites, setFavorites] = useState<string[]>([])
+  const [photo, setPhoto] = useState<string | null>(null)
+  const { designs: stored, toggle } = useFavoritesStore()
+  const favorites = hydrated ? stored : []
   const designs = generateProceduralDesigns(seed)
 
-  function toggleFavorite(id: string) {
-    setFavorites((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
+  useEffect(
+    () => () => {
+      if (photo) URL.revokeObjectURL(photo)
+    },
+    [photo],
+  )
+
+  const card = (design: ProceduralDesign) => {
+    const isFavorite = favorites.some((entry) => entry.id === design.id)
+    const variant = Number(design.id.split("-").at(-1)) + 1
+    return (
+      <li className="rounded-sm border border-border p-3" key={design.id}>
+        <Pattern design={design} />
+        <p className="mt-2 text-sm font-medium">
+          {design.seedText} — {t.variant} {variant}
+        </p>
+        <Button
+          aria-pressed={isFavorite}
+          className="mt-2 min-h-11 w-full"
+          onClick={() => toggle(design)}
+          size="sm"
+          type="button"
+          variant={isFavorite ? "default" : "outline"}
+        >
+          {isFavorite ? t.remove : t.add}
+        </Button>
+      </li>
+    )
   }
 
   return (
@@ -26,76 +115,75 @@ export function StudioSimulatedPanel() {
       <div className="rounded-sm border border-border bg-muted/40 p-4">
         <div className="flex items-center gap-2">
           <TransparencyBadge mode="simulated" />
-          <h2 className="text-base font-semibold">Atelier créatif simulé</h2>
+          <h2 className="text-base font-semibold">{t.title}</h2>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Les motifs procéduraux, l&apos;aperçu de publication sociale et la conversion photo vers
-          vidéo sont simulés localement et ne sont connectés à aucun service externe.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{t.intro}</p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Designs POD procéduraux</CardTitle>
-          <CardDescription>
-            Saisissez un mot-clé pour générer trois variantes géométriques (favoris locaux).
-          </CardDescription>
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-base">{t.designs}</CardTitle>
+            <TransparencyBadge mode="simulated" />
+          </div>
+          <CardDescription>{t.designsHint}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Input
-            aria-label="Mot-clé du motif"
+            aria-label={t.keyword}
             className="min-h-11 max-w-xs text-base"
-            onChange={(e) => setSeed(e.target.value)}
+            maxLength={40}
+            onChange={(event) => setSeed(event.target.value)}
             value={seed}
           />
-          <div className="grid gap-3 sm:grid-cols-3">
-            {designs.map((design) => {
-              const isFav = favorites.includes(design.id)
-              return (
-                <div className="rounded-sm border border-border p-3" key={design.id}>
-                  <p className="font-medium text-sm">{design.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Motif : {design.pattern} ({design.angle}°)
-                  </p>
-                  <Button
-                    aria-pressed={isFav}
-                    className="mt-3 min-h-11 w-full"
-                    onClick={() => toggleFavorite(design.id)}
-                    size="sm"
-                    type="button"
-                    variant={isFav ? "default" : "outline"}
-                  >
-                    {isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
-                  </Button>
-                </div>
-              )
-            })}
-          </div>
+          <ul className="grid gap-3 sm:grid-cols-3">{designs.map(card)}</ul>
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-base">Publication sociale programmée</CardTitle>
-              <TransparencyBadge mode="simulated" />
-            </div>
-            <CardDescription>
-              Aperçu local uniquement — aucune publication réelle n&apos;est envoyée aux réseaux.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-base">Photo vers vidéo</CardTitle>
-              <TransparencyBadge mode="simulated" />
-            </div>
-            <CardDescription>Fonction non connectée à un moteur vidéo externe.</CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t.favorites}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {favorites.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t.none}</p>
+          ) : (
+            <ul className="grid gap-3 sm:grid-cols-3">{favorites.map(card)}</ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-base">{t.photo}</CardTitle>
+            <TransparencyBadge mode="simulated" />
+          </div>
+          <CardDescription>{t.photoHint}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <Label htmlFor="studio-photo">{t.file}</Label>
+          <Input
+            accept="image/png,image/jpeg,image/webp"
+            className="min-h-11 text-base"
+            id="studio-photo"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              setPhoto(file ? URL.createObjectURL(file) : null)
+            }}
+            type="file"
+          />
+          {photo && (
+            <figure className="relative max-w-sm overflow-hidden rounded-sm border border-border">
+              {/* biome-ignore lint/performance/noImgElement: local object address */}
+              <img alt={t.preview} className="w-full motion-safe:animate-studio-zoom" src={photo} />
+              <figcaption className="absolute inset-x-0 bottom-0 bg-background/90 px-3 py-2 text-sm font-bold">
+                ZAMBIA STORE
+              </figcaption>
+            </figure>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

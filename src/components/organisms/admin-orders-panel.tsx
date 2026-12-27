@@ -7,6 +7,8 @@ import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
+import { ORDER_STATUS_LABELS, PROOF_STATUS_LABELS } from "@/components/molecules/admin-labels"
+import { rpc } from "@/lib/rpc-client"
 import {
   canTransitionOrderStatus,
   type OrderStatus,
@@ -70,6 +72,16 @@ export function AdminOrdersPanel() {
       return
     }
     await loadOrders()
+  }
+
+  async function handleViewProof(proofId: string) {
+    setError(null)
+    try {
+      const { url } = await rpc.orders.adminProofUrl({ proofId })
+      window.open(url, "_blank", "noopener,noreferrer")
+    } catch {
+      setError("Impossible d'ouvrir la preuve de paiement.")
+    }
   }
 
   async function handleTransition(id: string, status: OrderStatus) {
@@ -148,7 +160,7 @@ export function AdminOrdersPanel() {
                   <PriceFcfa amount={order.totalFcfa} />
                 </CardDescription>
               </div>
-              <Badge variant="secondary">{order.status}</Badge>
+              <Badge variant="secondary">{ORDER_STATUS_LABELS[order.status]}</Badge>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               {order.proofs.length > 0 && (
@@ -165,11 +177,21 @@ export function AdminOrdersPanel() {
                         <span>
                           {proof.mimeType} ({Math.ceil(proof.sizeBytes / 1024)} Ko)
                         </span>
-                        <Badge variant="secondary">{proof.status}</Badge>
+                        <Badge variant="secondary">{PROOF_STATUS_LABELS[proof.status]}</Badge>
                       </div>
+                      <Button
+                        className="min-h-11 w-fit"
+                        onClick={() => void handleViewProof(proof.id)}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        Voir la preuve
+                      </Button>
                       {proof.status === "en_attente" && (
                         <div className="flex flex-wrap items-center gap-2">
                           <Input
+                            aria-label={`Motif de rejet, commande ${order.orderNumber}`}
                             className="min-h-11 max-w-xs text-base"
                             onChange={(e) =>
                               setRejectReasons((prev) => ({ ...prev, [proof.id]: e.target.value }))
@@ -215,6 +237,7 @@ export function AdminOrdersPanel() {
                         },
                       }))
                     }
+                    aria-label={`Transporteur, commande ${order.orderNumber}`}
                     placeholder="Transporteur"
                     value={shipping[order.id]?.carrier ?? ""}
                   />
@@ -230,6 +253,7 @@ export function AdminOrdersPanel() {
                         },
                       }))
                     }
+                    aria-label={`Numéro de suivi, commande ${order.orderNumber}`}
                     placeholder="Numéro de suivi"
                     value={shipping[order.id]?.tracking ?? ""}
                   />
@@ -245,6 +269,7 @@ export function AdminOrdersPanel() {
                         },
                       }))
                     }
+                    aria-label={`Remarque, commande ${order.orderNumber}`}
                     placeholder="Remarque"
                     value={shipping[order.id]?.note ?? ""}
                   />

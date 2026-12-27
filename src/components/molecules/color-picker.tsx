@@ -9,6 +9,7 @@ export type ColorPickerProps = {
   value: string | null
   onChange: (colorId: string) => void
   label?: string
+  locale?: "fr" | "en"
   className?: string
 }
 
@@ -17,13 +18,16 @@ export function ColorPicker({
   colors,
   value,
   onChange,
-  label = "Couleur",
+  locale = "fr",
+  label = locale === "en" ? "Colour" : "Couleur",
   className,
 }: ColorPickerProps) {
   if (colors.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Aucune couleur validée disponible dans cette langue.
+        {locale === "en"
+          ? "No validated colour is available in this language."
+          : "Aucune couleur validée disponible dans cette langue."}
       </p>
     )
   }
@@ -45,7 +49,13 @@ export function ColorPicker({
               onClick={() => onChange(color.id)}
               type="button"
             >
-              <ColorSwatch hex={color.hex} label={color.label} selected={selected} size="sm" />
+              <ColorSwatch
+                decorative
+                hex={color.hex}
+                label={color.label}
+                selected={selected}
+                size="sm"
+              />
               <span>{color.label}</span>
             </button>
           )

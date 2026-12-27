@@ -1,10 +1,7 @@
 "use client"
 
-import { ArrowRight02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
 import { useId, useMemo, useState } from "react"
 import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
-import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/atoms/card"
 import {
   type ChartConfig,
@@ -162,21 +159,6 @@ export function RevenueChart() {
           </Delta>
           <p className="inline-flex text-pretty">vs premier jour sur {periodDays} jours.</p>
         </div>
-        <Button
-          className="text-muted-foreground"
-          size="xs"
-          variant="ghost"
-          render={<a href="#/reports" />}
-          nativeButton={false}
-        >
-          Voir le rapport
-          <HugeiconsIcon
-            icon={ArrowRight02Icon}
-            strokeWidth={2}
-            aria-hidden="true"
-            data-icon="inline-end"
-          />
-        </Button>
       </CardFooter>
     </Card>
   )
