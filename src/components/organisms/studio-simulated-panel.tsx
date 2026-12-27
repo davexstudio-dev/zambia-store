@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
@@ -71,21 +71,43 @@ function Pattern({ design }: { design: ProceduralDesign }) {
   )
 }
 
+const ALLOWED_PHOTO_TYPES = new Set(["image/png", "image/jpeg", "image/webp"])
+
 export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
   const t = COPY[locale]
   const hydrated = useHydrated()
   const [seed, setSeed] = useState("ZAMBIA")
-  const [photo, setPhoto] = useState<string | null>(null)
+  const [photo, setPhoto] = useState<File | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const { designs: stored, toggle } = useFavoritesStore()
   const favorites = hydrated ? stored : []
   const designs = generateProceduralDesigns(seed)
 
-  useEffect(
-    () => () => {
-      if (photo) URL.revokeObjectURL(photo)
-    },
-    [photo],
-  )
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!photo || !canvas) return
+    let active = true
+    createImageBitmap(photo)
+      .then((bitmap) => {
+        if (!active) {
+          bitmap.close()
+          return
+        }
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const context = canvas.getContext("2d")
+        if (context) {
+          context.drawImage(bitmap, 0, 0)
+        }
+        bitmap.close()
+      })
+      .catch(() => {
+        if (active) setPhoto(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [photo])
 
   const card = (design: ProceduralDesign) => {
     const isFavorite = favorites.some((entry) => entry.id === design.id)
@@ -169,14 +191,18 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
             id="studio-photo"
             onChange={(event) => {
               const file = event.target.files?.[0]
-              setPhoto(file ? URL.createObjectURL(file) : null)
+              setPhoto(file && ALLOWED_PHOTO_TYPES.has(file.type) ? file : null)
             }}
             type="file"
           />
           {photo && (
             <figure className="relative max-w-sm overflow-hidden rounded-sm border border-border">
-              {/* biome-ignore lint/performance/noImgElement: local object address */}
-              <img alt={t.preview} className="w-full motion-safe:animate-studio-zoom" src={photo} />
+              <canvas
+                aria-label={t.preview}
+                className="block w-full motion-safe:animate-studio-zoom"
+                ref={canvasRef}
+                role="img"
+              />
               <figcaption className="absolute inset-x-0 bottom-0 bg-background/90 px-3 py-2 text-sm font-bold">
                 ZAMBIA STORE
               </figcaption>
