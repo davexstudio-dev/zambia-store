@@ -107,9 +107,9 @@ export function DesignSystemContent() {
       <Showcase name="Variantes de boutons animées (prototype)">
         <Showcase.Title level="prototype" />
         <Showcase.Description>
-          Cinq variantes structurelles commutables via <code>?variant=A..E</code> (ou flèches ← →),
-          incluant primaire (bordure noire, ombre offset au survol), désactivé, connexion + modal,
-          chargement, succès et erreur animés.
+          Option B (Console compacte) retenue par défaut. Cinq variantes structurelles commutables
+          via <code>?variant=A..E</code> (ou flèches ← →), incluant primaire (bordure noire, ombre
+          offset au survol), désactivé, connexion + modal, chargement, succès et erreur animés.
         </Showcase.Description>
         <Showcase.Preview>
           <Suspense fallback={<Skeleton className="h-40 w-full" />}>

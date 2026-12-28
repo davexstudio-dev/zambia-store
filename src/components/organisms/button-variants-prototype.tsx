@@ -407,9 +407,9 @@ export function ButtonVariantsPrototype() {
 
   const param = searchParams.get("variant")?.toUpperCase()
   const currentKey: VariantKey =
-    param === "A" || param === "B" || param === "C" || param === "D" || param === "E" ? param : "A"
+    param === "A" || param === "B" || param === "C" || param === "D" || param === "E" ? param : "B"
   const currentIndex = VARIANTS.findIndex((v) => v.key === currentKey)
-  const current = VARIANTS[currentIndex] ?? VARIANTS[0]
+  const current = VARIANTS[currentIndex] ?? VARIANTS[1] ?? VARIANTS[0]
 
   const selectVariant = useCallback(
     (nextKey: VariantKey) => {
@@ -447,6 +447,7 @@ export function ButtonVariantsPrototype() {
         <div>
           <p className="text-sm font-bold">
             Variante {current.key} — {current.name}
+            {current.key === "B" ? " (retenue)" : ""}
           </p>
           <p className="text-xs text-muted-foreground">{current.axis}</p>
         </div>
