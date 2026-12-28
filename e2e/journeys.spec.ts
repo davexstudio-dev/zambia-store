@@ -185,6 +185,10 @@ test("a customer opens a support request and reads the answer", async ({
   await checkPage(admin)
   await adminContext.close()
 
+  const followTab = page.getByRole("tab", { name: "Suivre" })
+  if (await followTab.isVisible()) {
+    await followTab.click()
+  }
   await page.getByRole("button", { name: "Consulter le suivi" }).click()
   await expect(page.getByText("Oui, rapportez-le au point de retrait.")).toBeVisible()
 })
