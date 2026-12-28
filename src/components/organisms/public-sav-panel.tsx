@@ -11,6 +11,7 @@ import { Textarea } from "@/components/atoms/textarea"
 import type { Locale } from "@/lib/i18n/config"
 import { readBadRequestFieldMap } from "@/lib/orpc-errors"
 import { rpc } from "@/lib/rpc-client"
+import { cn } from "@/lib/utils"
 import type { SavThread } from "@/modules/sav/domain"
 
 const COPY = {
@@ -65,11 +66,18 @@ const COPY = {
   },
 } satisfies Record<Locale, unknown>
 
-export function PublicSavPanel({ locale }: { locale: Locale }) {
+export function PublicSavPanel({
+  locale,
+  initialOrderNumber = "",
+}: {
+  locale: Locale
+  initialOrderNumber?: string
+}) {
   const t = COPY[locale]
+  const [mobileTab, setMobileTab] = useState<"open" | "follow">("open")
   const [subject, setSubject] = useState("")
   const [message, setMessage] = useState("")
-  const [orderNumber, setOrderNumber] = useState("")
+  const [orderNumber, setOrderNumber] = useState(initialOrderNumber)
   const [email, setEmail] = useState("")
   const [created, setCreated] = useState<{ savNumber: string; trackingCode: string } | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -141,156 +149,181 @@ export function PublicSavPanel({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.openTitle}</CardTitle>
-          <CardDescription>{t.openHint}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="flex flex-col gap-4" onSubmit={handleCreate} noValidate>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-subject">{t.subject}</Label>
-              <Input
-                className="min-h-11 text-base"
-                id="sav-subject"
-                onChange={(e) => setSubject(e.target.value)}
-                required
-                value={subject}
-              />
-              {createFieldErrors.subject && (
-                <p className="text-xs text-destructive" role="alert">
-                  {t.invalidField}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-order">{t.order}</Label>
-              <Input
-                className="min-h-11 text-base"
-                id="sav-order"
-                onChange={(e) => setOrderNumber(e.target.value)}
-                placeholder="ZB-2026-0001"
-                value={orderNumber}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-email">{t.email}</Label>
-              <Input
-                className="min-h-11 text-base"
-                id="sav-email"
-                inputMode="email"
-                onChange={(e) => setEmail(e.target.value)}
-                type="email"
-                value={email}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sav-message">{t.message}</Label>
-              <Textarea
-                className="text-base"
-                id="sav-message"
-                onChange={(e) => setMessage(e.target.value)}
-                required
-                value={message}
-              />
-              {createFieldErrors.message && (
-                <p className="text-xs text-destructive" role="alert">
-                  {t.invalidField}
-                </p>
-              )}
-            </div>
-            {createError && (
-              <p className="text-sm text-destructive" role="alert">
-                {createError}
-              </p>
-            )}
-            <Button className="min-h-11" disabled={busy} type="submit">
-              {t.send}
-            </Button>
-          </form>
+    <div className="space-y-4">
+      <div className="flex gap-2 lg:hidden" role="tablist">
+        <Button
+          aria-selected={mobileTab === "open"}
+          className="h-auto min-h-11 flex-1 py-2 text-xs whitespace-normal"
+          onClick={() => setMobileTab("open")}
+          role="tab"
+          type="button"
+          variant={mobileTab === "open" ? "default" : "outline"}
+        >
+          {locale === "en" ? "Open request" : "Ouvrir"}
+        </Button>
+        <Button
+          aria-selected={mobileTab === "follow"}
+          className="h-auto min-h-11 flex-1 py-2 text-xs whitespace-normal"
+          onClick={() => setMobileTab("follow")}
+          role="tab"
+          type="button"
+          variant={mobileTab === "follow" ? "default" : "outline"}
+        >
+          {locale === "en" ? "Follow request" : "Suivre"}
+        </Button>
+      </div>
 
-          {created && (
-            <div className="mt-4 rounded-sm border border-accent-ink bg-muted p-4 text-sm">
-              <p className="font-semibold">
-                {t.recorded} {created.savNumber}
-              </p>
-              <p className="mt-1">
-                {t.codeLabel} <strong className="font-mono">{created.trackingCode}</strong>
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.followTitle}</CardTitle>
-          <CardDescription>{t.followHint}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <form className="flex flex-col gap-4" onSubmit={handleLookup}>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lookup-number">{t.number}</Label>
-              <Input
-                className="min-h-11 text-base"
-                id="lookup-number"
-                onChange={(e) => setLookupNumber(e.target.value)}
-                placeholder="SAV-2026-0001"
-                required
-                value={lookupNumber}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lookup-code">{t.code}</Label>
-              <Input
-                className="min-h-11 text-base"
-                id="lookup-code"
-                onChange={(e) => setLookupCode(e.target.value)}
-                required
-                value={lookupCode}
-              />
-            </div>
-            {lookupError && (
-              <p className="text-sm text-destructive" role="alert">
-                {lookupError}
-              </p>
-            )}
-            <Button className="min-h-11" type="submit" variant="outline">
-              {t.view}
-            </Button>
-          </form>
-
-          {thread && (
-            <div className="flex flex-col gap-3 border-t border-border pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold">{thread.subject}</p>
-                <Badge variant="secondary">{t.status[thread.status]}</Badge>
-              </div>
-              {thread.messages.map((msg) => (
-                <div className="rounded-sm border border-border p-3 text-sm" key={msg.id}>
-                  <p className="text-xs font-semibold text-muted-foreground">
-                    {msg.authorRole === "admin" ? "ZAMBIA STORE" : t.you}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className={cn(mobileTab !== "open" && "hidden lg:flex lg:flex-col")}>
+          <CardHeader>
+            <CardTitle>{t.openTitle}</CardTitle>
+            <CardDescription>{t.openHint}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-4" onSubmit={handleCreate} noValidate>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="sav-subject">{t.subject}</Label>
+                <Input
+                  className="min-h-11 text-base"
+                  id="sav-subject"
+                  onChange={(e) => setSubject(e.target.value)}
+                  required
+                  value={subject}
+                />
+                {createFieldErrors.subject && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {t.invalidField}
                   </p>
-                  <p className="mt-1 whitespace-pre-wrap">{msg.body}</p>
-                </div>
-              ))}
-              <form className="flex flex-col gap-2" onSubmit={handleReply}>
-                <Label htmlFor="sav-reply">{t.reply}</Label>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="sav-order">{t.order}</Label>
+                <Input
+                  className="min-h-11 text-base"
+                  id="sav-order"
+                  onChange={(e) => setOrderNumber(e.target.value)}
+                  placeholder="ZB-2026-0001"
+                  value={orderNumber}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="sav-email">{t.email}</Label>
+                <Input
+                  className="min-h-11 text-base"
+                  id="sav-email"
+                  inputMode="email"
+                  onChange={(e) => setEmail(e.target.value)}
+                  type="email"
+                  value={email}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="sav-message">{t.message}</Label>
                 <Textarea
                   className="text-base"
-                  id="sav-reply"
-                  onChange={(e) => setReplyBody(e.target.value)}
-                  value={replyBody}
+                  id="sav-message"
+                  onChange={(e) => setMessage(e.target.value)}
+                  required
+                  value={message}
                 />
-                <Button className="min-h-11" disabled={busy} type="submit">
-                  {t.answer}
-                </Button>
-              </form>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {createFieldErrors.message && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {t.invalidField}
+                  </p>
+                )}
+              </div>
+              {createError && (
+                <p className="text-sm text-destructive" role="alert">
+                  {createError}
+                </p>
+              )}
+              <Button className="min-h-11" disabled={busy} type="submit">
+                {t.send}
+              </Button>
+            </form>
+
+            {created && (
+              <div className="mt-4 rounded-sm border border-accent-ink bg-muted p-4 text-sm">
+                <p className="font-semibold">
+                  {t.recorded} {created.savNumber}
+                </p>
+                <p className="mt-1">
+                  {t.codeLabel} <strong className="font-mono">{created.trackingCode}</strong>
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className={cn(mobileTab !== "follow" && "hidden lg:flex lg:flex-col")}>
+          <CardHeader>
+            <CardTitle>{t.followTitle}</CardTitle>
+            <CardDescription>{t.followHint}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <form className="flex flex-col gap-4" onSubmit={handleLookup}>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="lookup-number">{t.number}</Label>
+                <Input
+                  className="min-h-11 text-base"
+                  id="lookup-number"
+                  onChange={(e) => setLookupNumber(e.target.value)}
+                  placeholder="SAV-2026-0001"
+                  required
+                  value={lookupNumber}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="lookup-code">{t.code}</Label>
+                <Input
+                  className="min-h-11 text-base"
+                  id="lookup-code"
+                  onChange={(e) => setLookupCode(e.target.value)}
+                  required
+                  value={lookupCode}
+                />
+              </div>
+              {lookupError && (
+                <p className="text-sm text-destructive" role="alert">
+                  {lookupError}
+                </p>
+              )}
+              <Button className="min-h-11" type="submit" variant="outline">
+                {t.view}
+              </Button>
+            </form>
+
+            {thread && (
+              <div className="flex flex-col gap-3 border-t border-border pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold">{thread.subject}</p>
+                  <Badge variant="secondary">{t.status[thread.status]}</Badge>
+                </div>
+                {thread.messages.map((msg) => (
+                  <div className="rounded-sm border border-border p-3 text-sm" key={msg.id}>
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      {msg.authorRole === "admin" ? "ZAMBIA STORE" : t.you}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap">{msg.body}</p>
+                  </div>
+                ))}
+                <form className="flex flex-col gap-2" onSubmit={handleReply}>
+                  <Label htmlFor="sav-reply">{t.reply}</Label>
+                  <Textarea
+                    className="text-base"
+                    id="sav-reply"
+                    onChange={(e) => setReplyBody(e.target.value)}
+                    value={replyBody}
+                  />
+                  <Button className="min-h-11" disabled={busy} type="submit">
+                    {t.answer}
+                  </Button>
+                </form>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

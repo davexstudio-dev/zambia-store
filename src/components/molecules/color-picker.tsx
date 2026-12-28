@@ -43,7 +43,7 @@ export function ColorPicker({
               aria-pressed={selected}
               className={cn(
                 "inline-flex min-h-11 items-center gap-2 rounded-sm border border-border bg-background px-3 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                selected && "border-accent-ink bg-accent text-accent-foreground",
+                selected && "border-2 border-accent-ink bg-accent text-accent-foreground",
               )}
               key={color.id}
               onClick={() => onChange(color.id)}

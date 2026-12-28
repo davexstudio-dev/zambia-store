@@ -269,21 +269,43 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
                     </div>
                     <PriceFcfa amount={item.unitPriceFcfa * item.quantity} />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      aria-label={`${t.quantity} ${item.productName}`}
-                      className="min-h-11 w-24 text-base tabular-nums"
-                      max={50}
-                      min={1}
-                      onChange={(e) =>
-                        updateQuantity(
-                          item.id,
-                          Math.min(50, Number.parseInt(e.target.value, 10) || 1),
-                        )
-                      }
-                      type="number"
-                      value={item.quantity}
-                    />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        aria-label={`${locale === "en" ? "Decrease" : "Diminuer"} ${item.productName}`}
+                        className="min-h-11 min-w-11 text-lg font-bold"
+                        onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        −
+                      </Button>
+                      <Input
+                        aria-label={`${t.quantity} ${item.productName}`}
+                        className="min-h-11 w-16 text-center text-base tabular-nums"
+                        max={50}
+                        min={1}
+                        onChange={(e) =>
+                          updateQuantity(
+                            item.id,
+                            Math.min(50, Math.max(1, Number.parseInt(e.target.value, 10) || 1)),
+                          )
+                        }
+                        type="number"
+                        value={item.quantity}
+                      />
+                      <Button
+                        aria-label={`${locale === "en" ? "Increase" : "Augmenter"} ${item.productName}`}
+                        className="min-h-11 min-w-11 text-lg font-bold"
+                        onClick={() => updateQuantity(item.id, Math.min(50, item.quantity + 1))}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        +
+                      </Button>
+                    </div>
                     <Button
                       className="min-h-11"
                       onClick={() => removeItem(item.id)}
@@ -302,6 +324,12 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
                   <PriceFcfa amount={totalFcfa} />
                 </span>
               </div>
+              <Link
+                className={buttonVariants({ variant: "outline", className: "min-h-11 w-fit" })}
+                href={`/${locale}/catalogue`}
+              >
+                {t.shop}
+              </Link>
             </>
           )}
         </CardContent>
