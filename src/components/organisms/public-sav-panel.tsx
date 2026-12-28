@@ -193,12 +193,7 @@ export function PublicSavPanel({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card
-          className={cn(
-            "rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]",
-            mobileTab !== "open" && "hidden lg:flex lg:flex-col",
-          )}
-        >
+        <Card className={cn(mobileTab !== "open" && "hidden lg:flex lg:flex-col")}>
           <CardHeader>
             <CardTitle>{t.openTitle}</CardTitle>
             <CardDescription>{t.openHint}</CardDescription>
@@ -273,7 +268,7 @@ export function PublicSavPanel({
             </form>
 
             {created && (
-              <div className="mt-4 rounded-none border-2 border-foreground bg-muted p-4 text-sm">
+              <div className="mt-4 rounded-sm border border-accent-ink bg-muted p-4 text-sm">
                 <p className="font-semibold">
                   {t.recorded} {created.savNumber}
                 </p>
@@ -285,12 +280,7 @@ export function PublicSavPanel({
           </CardContent>
         </Card>
 
-        <Card
-          className={cn(
-            "rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]",
-            mobileTab !== "follow" && "hidden lg:flex lg:flex-col",
-          )}
-        >
+        <Card className={cn(mobileTab !== "follow" && "hidden lg:flex lg:flex-col")}>
           <CardHeader>
             <CardTitle>{t.followTitle}</CardTitle>
             <CardDescription>{t.followHint}</CardDescription>
@@ -344,10 +334,7 @@ export function PublicSavPanel({
                   </Badge>
                 </div>
                 {thread.messages.map((msg) => (
-                  <div
-                    className="rounded-none border border-border p-3 text-sm transition-colors duration-[var(--duration-quick)] hover:border-foreground"
-                    key={msg.id}
-                  >
+                  <div className="rounded-sm border border-border p-3 text-sm" key={msg.id}>
                     <p className="text-xs font-semibold text-muted-foreground">
                       {msg.authorRole === "admin" ? "ZAMBIA STORE" : t.you}
                     </p>

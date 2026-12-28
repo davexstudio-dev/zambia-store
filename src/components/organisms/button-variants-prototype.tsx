@@ -367,7 +367,7 @@ function VariantE({ onOpenLogin }: { onOpenLogin: () => void }) {
       <p className="text-center text-sm text-muted-foreground">
         Barre d&apos;outils unifiée réunissant tous les états dans un dock éditorial.
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-2 border-2 border-foreground bg-background p-2 shadow-[6px_6px_0_0_var(--foreground)]">
+      <div className="flex flex-wrap items-center justify-center gap-2 border-2 border-foreground bg-background p-2">
         <Button className="min-h-11 px-5 font-bold">Commander</Button>
         <Button className="min-h-11 px-4" disabled variant="secondary">
           Désactivé

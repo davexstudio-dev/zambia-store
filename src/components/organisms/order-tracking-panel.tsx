@@ -212,7 +212,7 @@ export function OrderTrackingPanel({
   return (
     <div className="flex flex-col gap-6">
       {hydrated && entries.length > 0 && (
-        <Card className="rounded-none border-2 border-foreground">
+        <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">{t.saved}</CardTitle>
@@ -254,7 +254,7 @@ export function OrderTrackingPanel({
         </Card>
       )}
 
-      <Card className="rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]">
+      <Card>
         <CardHeader>
           <CardTitle>{t.search}</CardTitle>
           <CardDescription>{t.searchHint}</CardDescription>
@@ -309,7 +309,7 @@ export function OrderTrackingPanel({
       </Card>
 
       {order && (
-        <Card className="rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]">
+        <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>{order.orderNumber}</CardTitle>

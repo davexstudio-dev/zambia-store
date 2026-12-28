@@ -126,10 +126,7 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
     const isFavorite = favorites.some((entry) => entry.id === design.id)
     const variant = Number(design.id.split("-").at(-1)) + 1
     return (
-      <li
-        className="rounded-none border-2 border-border bg-background p-3 transition-[border-color,transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:-translate-y-0.5 hover:border-foreground hover:shadow-[4px_4px_0_0_var(--foreground)] motion-reduce:transition-none"
-        key={design.id}
-      >
+      <li className="rounded-sm border border-border p-3" key={design.id}>
         <Pattern design={design} />
         <p className="mt-2 text-sm font-medium">
           {design.seedText} — {t.variant} {variant}
@@ -150,7 +147,7 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-none border-2 border-foreground bg-muted/40 p-4 shadow-[4px_4px_0_0_var(--foreground)]">
+      <div className="rounded-sm border border-border bg-muted/40 p-4">
         <div className="flex items-center gap-2">
           <TransparencyBadge mode="simulated" />
           <h2 className="text-base font-semibold">{t.title}</h2>
@@ -158,7 +155,7 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
         <p className="mt-2 text-sm text-muted-foreground">{t.intro}</p>
       </div>
 
-      <Card className="rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]">
+      <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle className="text-base">{t.designs}</CardTitle>
@@ -178,7 +175,7 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-none border-2 border-foreground">
+      <Card>
         <CardHeader>
           <CardTitle className="text-base">{t.favorites}</CardTitle>
         </CardHeader>
@@ -191,7 +188,7 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]">
+      <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
             <CardTitle className="text-base">{t.photo}</CardTitle>

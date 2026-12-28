@@ -137,7 +137,7 @@ export function HomeEditorial({ locale, products, colors }: HomeEditorialProps) 
           <div className="grid gap-4 md:grid-cols-2">
             {products.slice(0, 2).map((product, index) => (
               <Link
-                className="group flex flex-col justify-between gap-4 border-2 border-foreground bg-background p-6 transition-[background-color,transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:-translate-y-0.5 hover:bg-muted/40 hover:shadow-[4px_4px_0_0_var(--foreground)] motion-reduce:transition-none"
+                className="group flex flex-col justify-between gap-4 border-2 border-foreground bg-background p-6 transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:-translate-y-0.5 hover:bg-muted/40 motion-reduce:transition-none"
                 href={`/${locale}/produits/${product.slug}`}
                 key={product.id}
               >
