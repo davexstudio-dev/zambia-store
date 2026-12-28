@@ -85,8 +85,8 @@ export function DesignSystemContent() {
       <Showcase name="Button">
         <Showcase.Title />
         <Showcase.Description>
-          Action principale (jaune-vert plein, survol noir avec bordure offset), secondaire, succès,
-          erreur, états désactivés et tailles.
+          Action principale (éditoriale : coins carrés, bordure noire, ombre offset au survol),
+          secondaire, succès, erreur, états désactivés et tailles.
         </Showcase.Description>
         <Showcase.Preview>
           <Button>Ajouter au panier</Button>
@@ -108,8 +108,8 @@ export function DesignSystemContent() {
         <Showcase.Title level="prototype" />
         <Showcase.Description>
           Cinq variantes structurelles commutables via <code>?variant=A..E</code> (ou flèches ← →),
-          incluant primaire (hover bordure offset + noir), désactivé, connexion + modal, chargement,
-          succès et erreur animés.
+          incluant primaire (bordure noire, ombre offset au survol), désactivé, connexion + modal,
+          chargement, succès et erreur animés.
         </Showcase.Description>
         <Showcase.Preview>
           <Suspense fallback={<Skeleton className="h-40 w-full" />}>

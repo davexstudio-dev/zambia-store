@@ -64,7 +64,7 @@ export function HomeEditorial({ locale, products, colors }: HomeEditorialProps) 
               <Link
                 className={buttonVariants({
                   className:
-                    "min-h-12 px-6 text-base font-bold hover:outline-primary focus-visible:outline-primary",
+                    "min-h-12 border-primary bg-primary px-6 text-base font-bold text-primary-foreground shadow-[0px_0px_0_0_var(--background)] hover:shadow-[4px_4px_0_0_var(--background)] focus-visible:shadow-[4px_4px_0_0_var(--background)]",
                 })}
                 href={`/${locale}/catalogue`}
               >

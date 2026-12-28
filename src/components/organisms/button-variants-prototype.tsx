@@ -46,7 +46,7 @@ function VariantA({ onOpenLogin }: { onOpenLogin: () => void }) {
     <div className="space-y-4 border-y-2 border-foreground py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-bold uppercase tracking-wider">Actions principales</p>
-        <Badge variant="outline">Hover primaire : bordure offset + noir</Badge>
+        <Badge variant="outline">Hover primaire : ombre offset noire</Badge>
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <Button className="min-h-11 px-6 text-sm font-bold">Ajouter au panier</Button>
@@ -203,7 +203,7 @@ function VariantC({ onOpenLogin }: { onOpenLogin: () => void }) {
   const rows: readonly { title: string; hint: string; node: React.ReactNode }[] = [
     {
       title: "Bouton primaire",
-      hint: "Au survol : fond noir et bordure extérieure décalée.",
+      hint: "Coins carrés, bordure noire nette, ombre offset noire au survol.",
       node: <Button className="min-h-12 w-full text-sm font-bold">Ajouter au panier</Button>,
     },
     {
@@ -293,11 +293,13 @@ function VariantD({ onOpenLogin }: { onOpenLogin: () => void }) {
           <p className="text-xs uppercase tracking-wider text-primary">Primaire & Connexion</p>
           <h3 className="text-lg font-bold">Surfaces à fort contraste</h3>
           <p className="text-sm text-background/80">
-            Le bouton jaune-vert passe au noir avec bordure offset au survol.
+            Coins carrés, bordure noire nette, fond clair et ombre dure offset au survol.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button className="min-h-11 px-5 font-bold hover:outline-primary">
+          <Button
+            className="min-h-11 border-background px-5 font-bold hover:shadow-[4px_4px_0_0_var(--primary)]"
+          >
             Acheter maintenant
           </Button>
           <Button
