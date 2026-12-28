@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 
+import { isDesignSystemEnabled } from "@/lib/design-system-access"
 import { isLocale, negotiateLocale } from "@/lib/i18n/config"
 
 const SKIP_PREFIXES = ["/api", "/rpc", "/_next", "/design-system", "/favicon.ico"]
@@ -18,6 +19,16 @@ function hasSupabaseSessionCookie(request: NextRequest): boolean {
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  if (pathname === "/design-system" || pathname.startsWith("/design-system/")) {
+    if (!isDesignSystemEnabled()) {
+      const notFoundUrl = request.nextUrl.clone()
+      notFoundUrl.pathname = "/_not-found"
+      notFoundUrl.search = ""
+      return NextResponse.rewrite(notFoundUrl, { status: 404 })
+    }
+    return NextResponse.next()
+  }
 
   if (pathname.startsWith("/admin")) {
     if (pathname === "/admin/login") {
