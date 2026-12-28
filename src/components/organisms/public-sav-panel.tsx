@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { Textarea } from "@/components/atoms/textarea"
+import { ActionButton, type ActionButtonStatus } from "@/components/molecules/action-button"
 import type { Locale } from "@/lib/i18n/config"
 import { readBadRequestFieldMap } from "@/lib/orpc-errors"
 import { rpc } from "@/lib/rpc-client"
@@ -89,12 +90,16 @@ export function PublicSavPanel({
   const [lookupError, setLookupError] = useState<string | null>(null)
   const [replyBody, setReplyBody] = useState("")
   const [busy, setBusy] = useState(false)
+  const [createStatus, setCreateStatus] = useState<ActionButtonStatus>("idle")
+  const [lookupStatus, setLookupStatus] = useState<ActionButtonStatus>("idle")
+  const [replyStatus, setReplyStatus] = useState<ActionButtonStatus>("idle")
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setCreateError(null)
     setCreateFieldErrors({})
     setBusy(true)
+    setCreateStatus("loading")
     try {
       const result = await rpc.sav.create({
         subject,
@@ -107,10 +112,14 @@ export function PublicSavPanel({
       setLookupCode(result.trackingCode)
       setSubject("")
       setMessage("")
+      setCreateStatus("success")
+      window.setTimeout(() => setCreateStatus("idle"), 1600)
     } catch (failure) {
       const fields = readBadRequestFieldMap(failure)
       if (Object.keys(fields).length > 0) setCreateFieldErrors(fields)
       else setCreateError(t.createError)
+      setCreateStatus("error")
+      window.setTimeout(() => setCreateStatus("idle"), 1800)
     } finally {
       setBusy(false)
     }
@@ -120,10 +129,15 @@ export function PublicSavPanel({
     event.preventDefault()
     setLookupError(null)
     setThread(null)
+    setLookupStatus("loading")
     try {
       setThread(await rpc.sav.lookup({ savNumber: lookupNumber, trackingCode: lookupCode }))
+      setLookupStatus("success")
+      window.setTimeout(() => setLookupStatus("idle"), 1200)
     } catch {
       setLookupError(t.lookupError)
+      setLookupStatus("error")
+      window.setTimeout(() => setLookupStatus("idle"), 1800)
     }
   }
 
@@ -132,6 +146,7 @@ export function PublicSavPanel({
     if (!replyBody.trim()) return
     setLookupError(null)
     setBusy(true)
+    setReplyStatus("loading")
     try {
       setThread(
         await rpc.sav.reply({
@@ -141,8 +156,12 @@ export function PublicSavPanel({
         }),
       )
       setReplyBody("")
+      setReplyStatus("success")
+      window.setTimeout(() => setReplyStatus("idle"), 1400)
     } catch {
       setLookupError(t.replyError)
+      setReplyStatus("error")
+      window.setTimeout(() => setReplyStatus("idle"), 1800)
     } finally {
       setBusy(false)
     }
@@ -174,7 +193,12 @@ export function PublicSavPanel({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className={cn(mobileTab !== "open" && "hidden lg:flex lg:flex-col")}>
+        <Card
+          className={cn(
+            "rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]",
+            mobileTab !== "open" && "hidden lg:flex lg:flex-col",
+          )}
+        >
           <CardHeader>
             <CardTitle>{t.openTitle}</CardTitle>
             <CardDescription>{t.openHint}</CardDescription>
@@ -237,13 +261,19 @@ export function PublicSavPanel({
                   {createError}
                 </p>
               )}
-              <Button className="min-h-11" disabled={busy} type="submit">
-                {t.send}
-              </Button>
+              <ActionButton
+                className="min-h-11 font-semibold"
+                errorLabel={t.send}
+                idleLabel={t.send}
+                loadingLabel={locale === "en" ? "Sending…" : "Envoi…"}
+                status={createStatus}
+                successLabel={locale === "en" ? "Sent" : "Envoyée"}
+                type="submit"
+              />
             </form>
 
             {created && (
-              <div className="mt-4 rounded-sm border border-accent-ink bg-muted p-4 text-sm">
+              <div className="mt-4 rounded-none border-2 border-foreground bg-muted p-4 text-sm">
                 <p className="font-semibold">
                   {t.recorded} {created.savNumber}
                 </p>
@@ -255,7 +285,12 @@ export function PublicSavPanel({
           </CardContent>
         </Card>
 
-        <Card className={cn(mobileTab !== "follow" && "hidden lg:flex lg:flex-col")}>
+        <Card
+          className={cn(
+            "rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]",
+            mobileTab !== "follow" && "hidden lg:flex lg:flex-col",
+          )}
+        >
           <CardHeader>
             <CardTitle>{t.followTitle}</CardTitle>
             <CardDescription>{t.followHint}</CardDescription>
@@ -288,19 +323,31 @@ export function PublicSavPanel({
                   {lookupError}
                 </p>
               )}
-              <Button className="min-h-11" type="submit" variant="outline">
-                {t.view}
-              </Button>
+              <ActionButton
+                className="min-h-11 font-semibold"
+                errorLabel={t.view}
+                idleLabel={t.view}
+                loadingLabel={locale === "en" ? "Searching…" : "Recherche…"}
+                status={lookupStatus}
+                successLabel={locale === "en" ? "Loaded" : "Trouvée"}
+                type="submit"
+                variant="outline"
+              />
             </form>
 
             {thread && (
               <div className="flex flex-col gap-3 border-t border-border pt-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold">{thread.subject}</p>
-                  <Badge variant="secondary">{t.status[thread.status]}</Badge>
+                  <Badge className="rounded-none" variant="secondary">
+                    {t.status[thread.status]}
+                  </Badge>
                 </div>
                 {thread.messages.map((msg) => (
-                  <div className="rounded-sm border border-border p-3 text-sm" key={msg.id}>
+                  <div
+                    className="rounded-none border border-border p-3 text-sm transition-colors duration-[var(--duration-quick)] hover:border-foreground"
+                    key={msg.id}
+                  >
                     <p className="text-xs font-semibold text-muted-foreground">
                       {msg.authorRole === "admin" ? "ZAMBIA STORE" : t.you}
                     </p>
@@ -315,9 +362,16 @@ export function PublicSavPanel({
                     onChange={(e) => setReplyBody(e.target.value)}
                     value={replyBody}
                   />
-                  <Button className="min-h-11" disabled={busy} type="submit">
-                    {t.answer}
-                  </Button>
+                  <ActionButton
+                    className="min-h-11 font-semibold"
+                    disabled={busy}
+                    errorLabel={t.answer}
+                    idleLabel={t.answer}
+                    loadingLabel={locale === "en" ? "Sending…" : "Envoi…"}
+                    status={replyStatus}
+                    successLabel={locale === "en" ? "Sent" : "Envoyé"}
+                    type="submit"
+                  />
                 </form>
               </div>
             )}

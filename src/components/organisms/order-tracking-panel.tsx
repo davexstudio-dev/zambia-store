@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
+import { ActionButton, type ActionButtonStatus } from "@/components/molecules/action-button"
 import { OrderTimeline } from "@/components/molecules/order-timeline"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
 import type { Locale } from "@/lib/i18n/config"
@@ -124,6 +125,8 @@ export function OrderTrackingPanel({
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploaded, setUploaded] = useState(false)
+  const [lookupStatus, setLookupStatus] = useState<ActionButtonStatus>("idle")
+  const [uploadStatus, setUploadStatus] = useState<ActionButtonStatus>("idle")
   // The pair that opened the order on screen; the form fields may change afterwards.
   const opened = useRef({ orderNumber: "", trackingCode: "" })
   const fileInput = useRef<HTMLInputElement>(null)
@@ -134,14 +137,19 @@ export function OrderTrackingPanel({
     setUploaded(false)
     setOrder(null)
     setBusy(true)
+    setLookupStatus("loading")
     try {
       const found = await rpc.orders.lookup({ orderNumber: number, trackingCode: code })
       opened.current = { orderNumber: number, trackingCode: code }
       setOrder(found)
+      setLookupStatus("success")
+      window.setTimeout(() => setLookupStatus("idle"), 1200)
     } catch (failure) {
       setError(
         (failure as { code?: string }).code === "TOO_MANY_REQUESTS" ? t.rateLimited : t.invalid,
       )
+      setLookupStatus("error")
+      window.setTimeout(() => setLookupStatus("idle"), 1800)
     } finally {
       setBusy(false)
     }
@@ -154,14 +162,19 @@ export function OrderTrackingPanel({
     const file = fileInput.current?.files?.[0]
     if (!file) {
       setUploadError(t.chooseFile)
+      setUploadStatus("error")
+      window.setTimeout(() => setUploadStatus("idle"), 1600)
       return
     }
     // The server sniffs the stored bytes again; this only avoids a useless upload.
     if (file.size > MAX_PROOF_BYTES || !ACCEPTED_PROOF.split(",").includes(file.type)) {
       setUploadError(t.badFile)
+      setUploadStatus("error")
+      window.setTimeout(() => setUploadStatus("idle"), 1600)
       return
     }
     setUploading(true)
+    setUploadStatus("loading")
     try {
       const target = await rpc.orders.requestProofUpload(opened.current)
       const response = await fetch(target.uploadUrl, {
@@ -173,6 +186,8 @@ export function OrderTrackingPanel({
       await rpc.orders.confirmProofUpload({ ...opened.current, objectKey: target.objectKey })
       setOrder(await rpc.orders.lookup(opened.current))
       setUploaded(true)
+      setUploadStatus("success")
+      window.setTimeout(() => setUploadStatus("idle"), 1800)
       if (fileInput.current) fileInput.current.value = ""
     } catch (failure) {
       const code = (failure as { code?: string }).code
@@ -183,6 +198,8 @@ export function OrderTrackingPanel({
             ? t.badFile
             : t.uploadFailed,
       )
+      setUploadStatus("error")
+      window.setTimeout(() => setUploadStatus("idle"), 1800)
     } finally {
       setUploading(false)
     }
@@ -195,7 +212,7 @@ export function OrderTrackingPanel({
   return (
     <div className="flex flex-col gap-6">
       {hydrated && entries.length > 0 && (
-        <Card>
+        <Card className="rounded-none border-2 border-foreground">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">{t.saved}</CardTitle>
@@ -214,7 +231,7 @@ export function OrderTrackingPanel({
           <CardContent className="flex flex-wrap gap-2">
             {entries.map((entry) => (
               <Button
-                className="min-h-11 flex-col items-start gap-0.5 px-3 py-1.5 text-left"
+                className="min-h-11 flex-col items-start gap-0.5 rounded-none border-foreground px-3 py-1.5 text-left transition-[transform,box-shadow,background-color] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:-translate-y-0.5 hover:shadow-[3px_3px_0_0_var(--foreground)] motion-reduce:transition-none"
                 key={entry.orderNumber}
                 onClick={() => {
                   setOrderNumber(entry.orderNumber)
@@ -237,7 +254,7 @@ export function OrderTrackingPanel({
         </Card>
       )}
 
-      <Card>
+      <Card className="rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]">
         <CardHeader>
           <CardTitle>{t.search}</CardTitle>
           <CardDescription>{t.searchHint}</CardDescription>
@@ -277,15 +294,22 @@ export function OrderTrackingPanel({
                 {error}
               </p>
             )}
-            <Button className="min-h-11 w-fit" disabled={busy} type="submit">
-              {busy ? t.loading : t.view}
-            </Button>
+            <ActionButton
+              className="min-h-11 w-fit px-5 font-semibold"
+              disabled={busy}
+              errorLabel={t.view}
+              idleLabel={t.view}
+              loadingLabel={t.loading}
+              status={lookupStatus}
+              successLabel={locale === "en" ? "Loaded" : "Trouvée"}
+              type="submit"
+            />
           </form>
         </CardContent>
       </Card>
 
       {order && (
-        <Card>
+        <Card className="rounded-none border-2 border-foreground shadow-[4px_4px_0_0_var(--foreground)]">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>{order.orderNumber}</CardTitle>
@@ -398,9 +422,16 @@ export function OrderTrackingPanel({
                       {uploadError}
                     </p>
                   )}
-                  <Button className="min-h-11 w-fit" disabled={uploading} type="submit">
-                    {uploading ? t.sending : t.send}
-                  </Button>
+                  <ActionButton
+                    className="min-h-11 w-fit px-5 font-semibold"
+                    disabled={uploading}
+                    errorLabel={t.send}
+                    idleLabel={t.send}
+                    loadingLabel={t.sending}
+                    status={uploadStatus}
+                    successLabel={locale === "en" ? "Received" : "Reçue"}
+                    type="submit"
+                  />
                 </form>
               )}
             </section>
