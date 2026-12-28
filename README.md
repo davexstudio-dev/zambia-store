@@ -1,75 +1,96 @@
 # ZAMBIA STORE
 
-Boutique en ligne de tee-shirts personnalisables (unis classiques et oversize), projet du test TECHUNIV.
-Livraison prévue le samedi 9 janvier 2027 à 10 h (Abidjan).
+Online shop for customisable plain T-shirts (classic and oversize), built for the TECHUNIV test.
 
-La boutique est en cours de construction : le socle technique, le design system et une maquette de l'administration existent ; les parcours d'achat ne sont pas encore développés (voir le tableau des fonctions).
+- Repository: https://github.com/davexstudio-dev/zambia-store
+- Target hosting: Vercel with a Supabase project. **This repository does not show that anything is deployed or configured remotely.** See "Before going live".
 
-## Technologies
+## Stack
 
-- Next.js 16 (App Router) et TypeScript, `cacheComponents` actif
-- Tailwind CSS 4 et shadcn (preset `bQrg5vGkK` : style Lyra, Base UI, icônes Hugeicons, police Montserrat)
-- pnpm, Biome (lint et format), zod (validation), varlock (variables d'environnement)
-- Supabase (clients navigateur et serveur prêts, pas encore utilisés par une fonction)
-- Playwright (parcours de bout en bout), GitHub Actions (CI), CodeQL
-- Déploiement sur Vercel
+Next.js 16 (App Router, `cacheComponents`, `src/proxy.ts` for `fr`/`en`), TypeScript, Tailwind CSS 4, shadcn on Base UI, oRPC (contract first), Drizzle ORM on Supabase Postgres, Supabase Auth and Storage, Zustand, pdf-lib, Three.js, react-email with the Resend HTTP API, varlock, Vitest, Playwright, GitHub Actions and CodeQL.
 
-## Installation et exécution
+Decisions are recorded in [`docs/adr/`](docs/adr/) (in French).
+
+## Run it locally
+
+Docker is required for the local Supabase stack.
 
 ```bash
 pnpm install
-# Créer .env.local avec les variables décrites dans .env.schema.
-# ADMIN_PASSWORD est obligatoire (8 caractères minimum).
-pnpm env:check   # valide les variables
+pnpm db:start          # local Supabase, configured by supabase/config.jsonc
+# Create .env.local from the names in .env.schema, with the local URLs and keys
+# printed by: pnpm dlx supabase@3.8.0 status -o env
+pnpm env:check
+pnpm db:migrate
+pnpm db:seed           # demo products, colours and blog articles; safe to repeat
 pnpm dev
 ```
 
-Le site tourne sur http://localhost:3000, l'administration (maquette) sur `/admin` et le design system sur `/design-system`.
+`db:migrate` and `db:seed` read `DATABASE_URL` from the shell environment.
 
-| Commande | Rôle |
+The administrator is the single Supabase Auth user whose e-mail equals `ADMIN_EMAIL`. Create it by hand (Supabase dashboard or Auth admin API); public sign-up stays disabled.
+
+## Checks
+
+| Command | What it covers |
 | --- | --- |
-| `pnpm lint`, `pnpm lint:fix` | Contrôle et correction Biome |
-| `pnpm typecheck` | Types (`next typegen && tsc --noEmit`) |
-| `pnpm check:contrast` | Contrastes WCAG des jetons de couleur |
-| `pnpm build` | Build de production |
-| `pnpm test:e2e` | Parcours Playwright (après `pnpm exec playwright install chromium` et `pnpm build`) |
+| `pnpm lint` | Biome |
+| `pnpm env:check` | Environment schema |
+| `pnpm typecheck` | Route types and TypeScript |
+| `pnpm check:contrast` | WCAG contrast of the colour tokens |
+| `pnpm test` | Unit and component tests, integration tests on in-memory Postgres (PGlite) |
+| `pnpm build` | Production build |
+| `pnpm test:e2e` | Playwright, desktop and mobile Chromium |
 
-## Tests et sécurité
+The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/integration/supabase-local.test.ts` need the local stack and its variables; without them they are skipped. `E2E_REQUIRE_SUPABASE=1` turns that skip into a failure, and CI sets it.
 
-La CI exécute : qualité (lint, types, contrastes), build, parcours E2E sur Chromium (ordinateur et mobile), audit des dépendances (`pnpm audit --audit-level=high`) et CodeQL, puis un verrou « CI OK ». Il n'existe pas encore de tests unitaires ni d'intégration (Vitest et PGlite sont prévus au ticket #3). « Testé » désigne donc aujourd'hui ces étapes de CI.
+`NEXT_PUBLIC_*` variables are read at build time: build with the same values you test with.
 
-## Fonctions
+## What is real, simulated, partial or missing
 
-| Fonction | État |
-| --- | --- |
-| Socle : Next.js, CI, variables validées (varlock), clients Supabase | Réalisé |
-| Design system : jetons de `DESIGN.md`, atomes shadcn, page `/design-system` | Réalisé |
-| Administration : tableau de bord de démonstration, sans connexion, chiffres fictifs (badge DÉMO) | Réalisé (maquette) |
-| Authentification de l'administration, base de données, API | À développer |
-| Catalogue, fiche produit, configurateur, prix total | À développer |
-| Couleurs et appellations commerciales validées dans l'administration | À développer |
-| Panier, commande, instructions de paiement, reçu PDF | À développer |
-| Preuve de paiement, suivi de commande, validation par l'administrateur | À développer |
-| Service après-vente | À développer |
-| Notifications par e-mail | À développer |
-| Multilingue, lecteur de musique, blog, étude de consommation, carte de félicitations | À développer |
-| Vue 3D | À développer |
-| Essayage, photo en vidéo, designs générés, publication sur les réseaux | Simulés et documentés (à développer) |
+### Implemented and covered by tests on a local stack
 
-Les fonctions « À développer » sont toutes prévues dans les tickets de [`docs/tickets`](docs/tickets/README.md). Les données de démonstration (chiffres du tableau de bord, produits, numéros de paiement) sont signalées « DÉMO » dans l'interface. Aucun stock n'est géré : un produit est actif ou non.
+- Catalogue in French and English with filters (category, cut, fabric, maximum price) and sorting.
+- Product page, configurator (single or grouped order), cart kept on the device, guest checkout.
+- Order confirmation with a secret tracking code, PDF receipt, payment instructions.
+- Payment proof upload (PDF, PNG, JPEG, WEBP up to 5 MB) to a private Supabase bucket, checked by content.
+- Order tracking; the administrator views the proof, accepts or rejects it, validates and ships. An order cannot be validated without an accepted proof.
+- After-sales requests and replies.
+- Administration: products, colour names and their history, settings, job queue, e-mail log with retry, survey results.
+- Job queue with retries, data retention and anonymisation, run after requests and by a daily cron.
+- Row level security on every table, with no public access through the Supabase Data API.
+- Optional survey and congratulations card, blog, muted-by-default background music.
 
-## Documentation
+### Simulated (labelled SIMULÉ in the interface)
 
-- [`docs/spec.md`](docs/spec.md) : spécification complète, avec amendements et état au 26 décembre 2026 (issue [#1](https://github.com/davexstudio-dev/zambia-store/issues/1)).
-- [`docs/tickets`](docs/tickets/README.md) : tickets enfants (#3 à #13), dans l'ordre de réalisation.
-- [`DESIGN.md`](DESIGN.md) : charte (couleurs, contrastes, registres shadcn autorisés).
-- [`docs/design-system.md`](docs/design-system.md) : niveaux d'atomic design et règles des composants.
-- [`GLOSSARY.md`](GLOSSARY.md) : vocabulaire métier.
+- Print-on-demand designs and the photo animation in the studio.
+- Social post scheduling: nothing is sent to any social network.
 
-Les croquis du client n'ont pas été fournis : le parcours est déduit de l'énoncé et de la page mobile de référence.
+### Demonstration data (labelled DÉMO)
 
-## Choix de conception
+- Seeded products, prices and colours are fictitious.
+- Payment numbers and the IBAN are fictitious until the `PAYMENT_*` variables are set.
+- The charts on the administration dashboard are placeholders, not sales data.
 
-- Une seule application Next.js, administration sous `/admin`.
-- Aucun secret dans le dépôt : les clés vont dans `.env.local` en local et dans les variables d'environnement de Vercel.
-- Chaque fonction est réelle ou simulée, et le dit dans l'interface, le code et ce README.
+### Partial or not done
+
+- No online payment: transfers are made outside the site and checked by hand.
+- E-mails are only sent when Resend is configured. In `sandbox` mode, or without a verified domain, they do not reach customers; the log says why.
+- No colour filter in the catalogue, because every colour is offered on every product.
+- No dark theme.
+- The two music tracks are short loops synthesised in the browser (author: this project, CC0 1.0). The owner has not yet listened to and approved them.
+- E-mail delivery through the real Resend service and the Vercel cron have not been exercised.
+
+## Before going live
+
+These are owner actions on remote services; none of them is done by merging code.
+
+1. Apply all migrations in `drizzle/` to the Supabase project, then run `pnpm db:seed` if demo content is wanted. Until this is done, do not treat the remote data as protected.
+2. In Supabase Auth, disable public sign-up, require e-mail confirmation, and create the confirmed administrator account.
+3. Check that the `payment-proofs` bucket exists, is private and is limited to 5 MB.
+4. Set the Vercel variables: `ADMIN_EMAIL`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `SITE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_MODE`, and the `PAYMENT_*` values.
+5. Verify the sending domain in Resend before using `EMAIL_MODE=live`.
+
+## Third-party assets
+
+The PDF receipt embeds DejaVu Sans; its licence is in [`assets/fonts/DejaVu-LICENSE.txt`](assets/fonts/DejaVu-LICENSE.txt).

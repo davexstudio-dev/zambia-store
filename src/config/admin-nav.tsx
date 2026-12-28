@@ -22,7 +22,6 @@ export type SidebarNavGroup = {
   items: SidebarNavItem[]
 }
 
-/** Liens "#" : pages d'administration pas encore construites (voir spec administration). */
 export const navGroups: SidebarNavGroup[] = [
   {
     label: "Vue d'ensemble",
@@ -33,9 +32,14 @@ export const navGroups: SidebarNavGroup[] = [
         icon: <HugeiconsIcon icon={DashboardSquare01Icon} strokeWidth={2} />,
       },
       {
-        title: "Ventes",
-        path: "#",
+        title: "Étude",
+        path: "/admin/etude",
         icon: <HugeiconsIcon icon={Analytics02Icon} strokeWidth={2} />,
+      },
+      {
+        title: "Publications",
+        path: "/admin/publications",
+        icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
       },
     ],
   },
@@ -44,23 +48,22 @@ export const navGroups: SidebarNavGroup[] = [
     items: [
       {
         title: "Commandes",
-        path: "#",
+        path: "/admin/commandes",
         icon: <HugeiconsIcon icon={ShoppingCart01Icon} strokeWidth={2} />,
-        subItems: [
-          { title: "Reçues", path: "#" },
-          { title: "Validées", path: "#" },
-          { title: "En suivi", path: "#" },
-          { title: "Annulées", path: "#" },
-        ],
       },
       {
         title: "Produits",
-        path: "#",
+        path: "/admin/produits",
+        icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
+      },
+      {
+        title: "Couleurs",
+        path: "/admin/couleurs",
         icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
       },
       {
         title: "Demandes SAV",
-        path: "#",
+        path: "/admin/sav",
         icon: <HugeiconsIcon icon={UserMultipleIcon} strokeWidth={2} />,
       },
     ],
@@ -69,8 +72,18 @@ export const navGroups: SidebarNavGroup[] = [
     label: "Administration",
     items: [
       {
+        title: "Tâches",
+        path: "/admin/taches",
+        icon: <HugeiconsIcon icon={Analytics02Icon} strokeWidth={2} />,
+      },
+      {
+        title: "E-mails",
+        path: "/admin/emails",
+        icon: <HugeiconsIcon icon={File02Icon} strokeWidth={2} />,
+      },
+      {
         title: "Paramètres",
-        path: "#",
+        path: "/admin/parametres",
         icon: <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />,
       },
     ],
@@ -79,8 +92,8 @@ export const navGroups: SidebarNavGroup[] = [
 
 export const footerNavLinks: SidebarNavItem[] = [
   {
-    title: "Aide",
-    path: "#",
+    title: "Voir la boutique",
+    path: "/fr",
     icon: <HugeiconsIcon icon={HelpCircleIcon} strokeWidth={2} />,
   },
 ]

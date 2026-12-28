@@ -17,7 +17,8 @@ export default function Admin() {
         <TransparencyBadge />
       </div>
       <p className="text-muted-foreground text-sm">
-        Chiffres fictifs. L&apos;authentification sera ajoutée à l&apos;étape suivante.
+        Tableau de bord de démonstration : les chiffres et graphiques sont fictifs. La gestion
+        réelle se fait dans les rubriques Commandes, Produits, Couleurs, SAV et Étude.
       </p>
       <Dashboard />
     </AppShell>

@@ -22,7 +22,7 @@ L'administrateur se connecte à /admin avec Supabase Auth (un seul compte, ADMIN
 - [ ] Responsivité de 360 à 1280 px sans défilement horizontal ; cibles tactiles d'au moins 44 px (tailles tactiles par défaut sur mobile) ; captures à 390 px et 768 px jointes à la PR.
 - [ ] Journal d'audit (table et module) disponible pour les tickets suivants, sans donnée personnelle ni secret.
 
-**Note du 26 décembre 2026** : `.env.schema` rend aujourd'hui `ADMIN_PASSWORD` obligatoire (varlock), ce qui contredit Supabase Auth avec `ADMIN_EMAIL`. Ce ticket remplace `ADMIN_PASSWORD` par `ADMIN_EMAIL` dans `.env.schema`, Vercel et la CI, ou garde un mot de passe unique : décision de David (voir #1). `/admin` affiche déjà un tableau de bord de démonstration (badge DÉMO) à protéger ici ; le gabarit d'administration (`AppShell`) et la barre latérale existent.
+**Note du 26 décembre 2026** : `.env.schema` et la CI ont été alignés sur Supabase Auth avec `ADMIN_EMAIL` (en remplacement de `ADMIN_PASSWORD`). `/admin` affiche déjà un tableau de bord de démonstration (badge DÉMO) à protéger ici ; le gabarit d'administration (`AppShell`) et la barre latérale existent.
 
 ## Seams
 

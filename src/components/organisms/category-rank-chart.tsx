@@ -17,11 +17,11 @@ export type CategoryMixDatum = {
 }
 
 const SLICE_PALETTE = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
+  { color: "var(--chart-1)", labelColor: "var(--background)" },
+  { color: "var(--chart-2)", labelColor: "var(--background)" },
+  { color: "var(--chart-3)", labelColor: "var(--background)" },
+  { color: "var(--chart-4)", labelColor: "var(--foreground)" },
+  { color: "var(--chart-5)", labelColor: "var(--foreground)" },
 ] as const
 
 /** At most four named slices; remaining share rolls into a fifth slice, « Autres modèles ». */
@@ -60,6 +60,7 @@ type SliceRow = {
   category: string
   share: number
   fill: string
+  labelColor: string
 }
 
 function buildSlices(data: readonly CategoryMixDatum[]): {
@@ -74,20 +75,51 @@ function buildSlices(data: readonly CategoryMixDatum[]): {
 
   const pieData: SliceRow[] = data.map((row, i) => {
     const key = `s${i}`
-    const color = SLICE_PALETTE[i % SLICE_PALETTE.length]
+    const paletteEntry = SLICE_PALETTE[i % SLICE_PALETTE.length]
     chartConfig[key] = {
       label: row.category,
-      color,
+      color: paletteEntry.color,
     }
     return {
       key,
       category: row.category,
       share: row.share,
       fill: `var(--color-${key})`,
+      labelColor: paletteEntry.labelColor,
     }
   })
 
   return { chartConfig, pieData }
+}
+
+function renderSliceLabel(props: {
+  x?: string | number
+  y?: string | number
+  value?: unknown
+  index?: number
+  pieData: readonly SliceRow[]
+}) {
+  const x = Number(props.x)
+  const y = Number(props.y)
+  const value = Number(props.value)
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(value)) {
+    return null
+  }
+  const slice = typeof props.index === "number" ? props.pieData[props.index] : undefined
+  const fill = slice?.labelColor ?? "var(--foreground)"
+  return (
+    <text
+      dominantBaseline="central"
+      fill={fill}
+      fontSize={12}
+      fontWeight={600}
+      textAnchor="middle"
+      x={x}
+      y={y}
+    >
+      {`${value}%`}
+    </text>
+  )
 }
 
 export function CategoryRankChart() {
@@ -116,16 +148,17 @@ export function CategoryRankChart() {
               strokeWidth={4}
             >
               <LabelList
-                className="fill-background font-medium"
+                content={(labelProps) =>
+                  renderSliceLabel({
+                    x: labelProps.x,
+                    y: labelProps.y,
+                    value: labelProps.value,
+                    index: labelProps.index,
+                    pieData,
+                  })
+                }
                 dataKey="share"
-                fill="currentColor"
-                fontWeight={500}
-                formatter={(label) => {
-                  const n = Number(label)
-                  return Number.isFinite(n) ? `${n}%` : String(label ?? "")
-                }}
                 position="inside"
-                stroke="none"
               />
             </Pie>
             <ChartLegend

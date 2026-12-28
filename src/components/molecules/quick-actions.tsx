@@ -1,18 +1,18 @@
 import {
   Add01Icon,
+  Analytics02Icon,
   ArrowRight01Icon,
   DeliveryTruck01Icon,
-  Download01Icon,
   Settings02Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "@/components/atoms/item"
@@ -21,26 +21,26 @@ const actions = [
   {
     title: "Ajouter un produit",
     description: "Créer un modèle.",
-    href: "#",
+    href: "/admin/produits",
     icon: <HugeiconsIcon icon={Add01Icon} strokeWidth={2} aria-hidden="true" />,
   },
   {
     title: "Traiter les commandes reçues",
     description: "À valider.",
-    href: "#",
+    href: "/admin/commandes",
     icon: <HugeiconsIcon icon={DeliveryTruck01Icon} strokeWidth={2} aria-hidden="true" />,
   },
   {
     title: "Paramètres",
     description: "Délais et paiement.",
-    href: "#",
+    href: "/admin/parametres",
     icon: <HugeiconsIcon icon={Settings02Icon} strokeWidth={2} aria-hidden="true" />,
   },
   {
-    title: "Exporter les ventes",
-    description: "Fichier CSV.",
-    href: "#",
-    icon: <HugeiconsIcon icon={Download01Icon} strokeWidth={2} aria-hidden="true" />,
+    title: "Résultats de l'étude",
+    description: "Réponses par occasion.",
+    href: "/admin/etude",
+    icon: <HugeiconsIcon icon={Analytics02Icon} strokeWidth={2} aria-hidden="true" />,
   },
 ] as const
 
@@ -52,9 +52,9 @@ export function QuickActions() {
         <CardDescription>Accès directs.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ItemGroup className="gap-0">
+        <div className="flex flex-col">
           {actions.map((a) => (
-            <Item key={a.title} size="sm" render={<a href={a.href} />}>
+            <Item key={a.title} size="sm" render={<Link href={a.href} />}>
               <ItemMedia variant="icon">{a.icon}</ItemMedia>
               <ItemContent>
                 <ItemTitle>{a.title}</ItemTitle>
@@ -70,7 +70,7 @@ export function QuickActions() {
               </ItemActions>
             </Item>
           ))}
-        </ItemGroup>
+        </div>
       </CardContent>
     </Card>
   )

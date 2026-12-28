@@ -426,7 +426,7 @@ Cette section **prévaut** sur tout le texte ci-dessus en cas de contradiction, 
 
 ### Points à trancher (David)
 
-1. **`ADMIN_PASSWORD` est obligatoire dans `.env.schema`** (décision de la migration varlock), alors que la spec veut Supabase Auth avec `ADMIN_EMAIL` et aucun mot de passe dans l'application. À l'étape #4 : remplacer `ADMIN_PASSWORD` par `ADMIN_EMAIL` (et retirer la valeur factice de la CI), ou conserver un mot de passe unique comme techuniv.
+1. **`ADMIN_EMAIL` aligné sur Supabase Auth** : `ADMIN_PASSWORD` a été remplacé par `ADMIN_EMAIL` (obligatoire dans `.env.schema`, valeur factice `admin@example.com` en CI). Aucun mot de passe applicatif n'est stocké ; la connexion réelle via Supabase Auth est livrée au ticket #4.
 2. **`/admin` est public** : il n'affiche que des chiffres fictifs, mais doit être protégé avant toute donnée réelle (#4).
 3. **Blocs de registres** : les blocs e-commerce de `@shadcnblocks` essayés sont écrits pour Radix et ne compilent pas avec Base UI (retirés) ; les blocs `@efferd` autres que `dashboard-1` à `dashboard-5` et `app-shell-3` demandent `EFFERD_REGISTRY_TOKEN`. « David valide la liste des blocs » : la liste reste à arrêter.
 4. **Temps** : il reste 14 jours pour #3 à #13 ; l'ordre de coupe de David s'applique.

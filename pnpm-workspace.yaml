@@ -3,3 +3,7 @@ packages:
 
 overrides:
   "@next/env": "npm:@varlock/nextjs-integration"
+  # domutils <4.1.0 (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr) comes in through react-email's
+  # plain-text renderer. htmlparser2 12 depends on the patched line. Drop once upstream moves.
+  htmlparser2: "^12.0.0"
+  domutils: "^4.1.0"

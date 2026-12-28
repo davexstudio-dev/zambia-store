@@ -1,0 +1,15 @@
+// Local stack used by the integration and end-to-end tests (`pnpm db:start`).
+// It does not configure the remote project.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "zambia-store",
+  "api": { "port": 54321 },
+  "db": { "port": 54322, "major_version": 17, "seed": { "enabled": false } },
+  "storage": { "enabled": true },
+  "auth": {
+    "site_url": "http://127.0.0.1:3102",
+    // The only account is the administrator, created by hand: nobody can register.
+    "enable_signup": false,
+    "email": { "enable_confirmations": true }
+  }
+}

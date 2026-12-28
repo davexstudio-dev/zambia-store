@@ -1,17 +1,26 @@
 "use client"
 
+import { useState } from "react"
+
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar"
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Checkbox } from "@/components/atoms/checkbox"
 import { Input } from "@/components/atoms/input"
+import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/atoms/item"
 import { Label } from "@/components/atoms/label"
+import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { Skeleton } from "@/components/atoms/skeleton"
 import { Textarea } from "@/components/atoms/textarea"
+import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import BlurText from "@/components/molecules/BlurText"
+import { ColorPicker } from "@/components/molecules/color-picker"
+import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
 import { Showcase } from "@/components/molecules/showcase"
+import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
+import type { PublicColor } from "@/modules/colors/domain"
 
 const TOKENS = [
   { name: "background", swatch: "bg-background", note: "Fond de page, blanc" },
@@ -25,7 +34,30 @@ const TOKENS = [
   { name: "destructive", swatch: "bg-destructive", note: "Erreur" },
 ] as const
 
+const DEMO_SWATCHES: readonly PublicColor[] = [
+  { id: "noir", hex: "var(--foreground)", label: "Noir profond" },
+  { id: "coton", hex: "var(--muted)", label: "Blanc coton" },
+  { id: "rouge", hex: "var(--destructive)", label: "Rouge latérite" },
+  { id: "citron", hex: "var(--primary)", label: "Accent studio" },
+]
+
+const CUTS = [
+  { id: "classique", label: "Classique", materialId: "coton_180", weight: "180 g/m²" },
+  { id: "col_v", label: "Col V", materialId: "coton_180", weight: "180 g/m²" },
+  { id: "oversize", label: "Oversize", materialId: "coton_280", weight: "280 g/m²" },
+  { id: "polo", label: "Polo", materialId: "pique_220", weight: "220 g/m²" },
+] as const
+
+const SIZES = ["S", "M", "L", "XL", "XXL"] as const
+
 export function DesignSystemContent() {
+  const [selectedColorId, setSelectedColorId] = useState<string>("noir")
+  const [quantity, setQuantity] = useState<number>(1)
+  const [matrix, setMatrix] = useState<Record<string, number>>({ M: 2, L: 3 })
+
+  const activeColor = DEMO_SWATCHES.find((c) => c.id === selectedColorId) ?? DEMO_SWATCHES[0]
+  const matrixTotal = Object.values(matrix).reduce((sum, q) => sum + q, 0)
+
   return (
     <DesignSystemTemplate>
       <Showcase name="Jetons">
@@ -68,16 +100,194 @@ export function DesignSystemContent() {
         <Showcase.End />
       </Showcase>
 
-      <Showcase name="Badge">
+      <Showcase name="Badge & TransparencyBadge">
         <Showcase.Title />
         <Showcase.Description>
-          Étiquette courte pour un statut ou une catégorie.
+          Étiquettes courtes, variante lien corrigée sur <code>text-accent-ink</code> (jamais{" "}
+          <code>text-primary</code> sur blanc) et badges de transparence DÉMO / SIMULÉ.
         </Showcase.Description>
         <Showcase.Preview>
           <Badge>Par défaut</Badge>
           <Badge variant="secondary">Secondaire</Badge>
           <Badge variant="outline">Contour</Badge>
           <Badge variant="destructive">Erreur</Badge>
+          <Badge variant="link">Lien contrasté</Badge>
+          <TransparencyBadge />
+          <TransparencyBadge mode="simulated" />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Item">
+        <Showcase.Title />
+        <Showcase.Description>
+          Ligne de liste réutilisable avec survol de lien sur <code>accent-ink</code> (aucun{" "}
+          <code>text-primary</code> sur fond clair).
+        </Showcase.Description>
+        <Showcase.Preview>
+          <Item className="w-full max-w-md" variant="outline">
+            <ItemContent>
+              <ItemTitle>Tee-shirt Uni Classique</ItemTitle>
+              <ItemDescription>
+                Coton 180 g/m² · <a href="#preview">Voir la coupe et les teintes validées</a>
+              </ItemDescription>
+            </ItemContent>
+          </Item>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="PriceFcfa">
+        <Showcase.Title />
+        <Showcase.Description>
+          Formatage monétaire homogène en FCFA avec chiffres tabulaires (<code>tabular-nums</code>).
+        </Showcase.Description>
+        <Showcase.Preview>
+          <span className="text-base font-medium">
+            <PriceFcfa amount={8500} />
+          </span>
+          <span className="text-xl font-bold">
+            <PriceFcfa amount={12000} />
+          </span>
+          <span className="text-2xl font-bold">
+            <PriceFcfa amount={45000} />
+          </span>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="ColorPicker">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Sélecteur de teintes validées avec pastille <code>ColorSwatch</code>, bordure active{" "}
+          <code>border-2 border-accent-ink</code> et cible tactile 44 px.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <ColorPicker
+            colors={DEMO_SWATCHES}
+            locale="fr"
+            onChange={setSelectedColorId}
+            value={selectedColorId}
+          />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="TeeSilhouetteSvg">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Silhouettes vectorielles paramétriques par coupe (Classique, Col V, Oversize, Polo) et
+          grammage (trame et coutures), teintées dynamiquement par la couleur sélectionnée.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-4">
+            {CUTS.map((cut) => (
+              <div
+                className="flex flex-col items-center gap-2 rounded-sm border border-border bg-muted/40 p-3"
+                key={cut.id}
+              >
+                <div className="h-28 w-28">
+                  <TeeSilhouetteSvg
+                    hex={activeColor?.hex ?? "var(--foreground)"}
+                    materialId={cut.materialId}
+                    styleId={cut.id}
+                  />
+                </div>
+                <p className="text-xs font-semibold">{cut.label}</p>
+                <p className="text-xs text-muted-foreground">{cut.weight}</p>
+              </div>
+            ))}
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="ProductGallery2D">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Galerie 2D multi-angles (Face, Dos, Détail textile) chargée sans Three.js.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="w-full max-w-sm">
+            <ProductGallery2D
+              hex={activeColor?.hex ?? "var(--foreground)"}
+              label={activeColor?.label ?? "Noir profond"}
+              locale="fr"
+              materialId="coton_240"
+              styleId="oversize"
+            />
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Steppers & Matrice commande groupée">
+        <Showcase.Title level="organisme" />
+        <Showcase.Description>
+          Contrôle de quantité standard (− / + et saisie directe, 44 px min.) et matrice tailles ×
+          quantités de l&apos;onglet « Commande groupée ».
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="flex w-full flex-col gap-5">
+            <div className="flex items-center gap-1">
+              <Button
+                aria-label="Diminuer la quantité"
+                className="min-h-11 min-w-11 text-lg font-bold"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                type="button"
+                variant="outline"
+              >
+                −
+              </Button>
+              <Input
+                aria-label="Quantité"
+                className="min-h-11 w-20 text-center text-base tabular-nums"
+                min={1}
+                onChange={(e) => setQuantity(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
+                type="number"
+                value={quantity}
+              />
+              <Button
+                aria-label="Augmenter la quantité"
+                className="min-h-11 min-w-11 text-lg font-bold"
+                onClick={() => setQuantity((q) => q + 1)}
+                type="button"
+                variant="outline"
+              >
+                +
+              </Button>
+            </div>
+
+            <div className="max-w-lg space-y-2">
+              <div className="grid grid-cols-5 gap-2">
+                {SIZES.map((s) => (
+                  <label
+                    className="flex flex-col items-center gap-1 rounded-sm border border-border p-2 text-xs font-bold"
+                    htmlFor={`ds-matrix-${s}`}
+                    key={s}
+                  >
+                    <span>{s}</span>
+                    <Input
+                      className="min-h-10 w-full text-center text-base tabular-nums"
+                      id={`ds-matrix-${s}`}
+                      min={0}
+                      onChange={(e) =>
+                        setMatrix((prev) => ({
+                          ...prev,
+                          [s]: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
+                        }))
+                      }
+                      type="number"
+                      value={matrix[s] ?? 0}
+                    />
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Total : {matrixTotal} pièce(s)
+              </p>
+            </div>
+          </div>
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>
@@ -110,7 +320,7 @@ export function DesignSystemContent() {
           <Card className="w-full max-w-xs">
             <CardHeader>
               <CardTitle>Tee-shirt personnalisable</CardTitle>
-              <CardDescription>Couleur, taille, matière, style</CardDescription>
+              <CardDescription>Couleur, taille, matière, coupe</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-lg font-bold tabular-nums">12 000 FCFA</p>
@@ -140,6 +350,7 @@ export function DesignSystemContent() {
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>
+
       <Showcase name="BlurText">
         <Showcase.Title level="molécule" />
         <Showcase.Description>

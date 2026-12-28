@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
+import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
+import { ProductPurchase } from "@/components/organisms/product-purchase"
+import { rpc } from "@/lib/rpc-client"
+import type { PublicProductDetail } from "@/modules/catalog/domain"
+import { resolvePaymentMethods } from "@/modules/orders/domain"
+import { useCartStore } from "@/stores/cart-store"
+
+vi.mock("@/lib/rpc-client", () => ({
+  rpc: {
+    orders: {
+      create: vi.fn(),
+      lookup: vi.fn(),
+      requestProofUpload: vi.fn(),
+      confirmProofUpload: vi.fn(),
+    },
+  },
+}))
+
+const product: PublicProductDetail = {
+  id: "p1",
+  slug: "tee",
+  name: "Tee Classique",
+  description: "Coton.",
+  category: "classique",
+  basePriceFcfa: 10_000,
+  isDemo: true,
+  materials: [{ id: "coton", labelFr: "Coton", labelEn: "Cotton", supplementFcfa: 0 }],
+  styles: [{ id: "classique", labelFr: "Classique", labelEn: "Classic", supplementFcfa: 0 }],
+  sizes: ["M"],
+  allowedCombinations: [{ materialId: "coton", styleId: "classique", size: "M" }],
+}
+
+const order = {
+  id: "o1",
+  orderNumber: "ZB-2026-0001",
+  customerName: "Awa",
+  customerPhone: "+2250700000000",
+  deliveryAddress: "Cocody, Abidjan",
+  status: "recue" as const,
+  totalFcfa: 10_000,
+  carrier: null,
+  carrierTrackingNumber: null,
+  shippingNote: null,
+  lines: [],
+  proofs: [],
+  createdAt: "2026-12-26T12:00:00.000Z",
+  updatedAt: "2026-12-26T12:00:00.000Z",
+  paymentMethods: resolvePaymentMethods({}),
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useCartStore.getState().clear()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function fill(label: RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+}
+
+describe("cart and checkout", () => {
+  it("puts the configured line in the cart and orders it by colour identifier", async () => {
+    render(
+      <ProductPurchase
+        colors={[{ id: "c1", hex: "#090909", label: "Deep black" }]}
+        locale="en"
+        product={product}
+      />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /add to cart/i }))
+    expect(useCartStore.getState().items).toMatchObject([
+      { productName: "Tee Classique", colorId: "c1", materialLabel: "Cotton", quantity: 1 },
+    ])
+    cleanup()
+
+    vi.mocked(rpc.orders.create).mockResolvedValue({
+      ...order,
+      trackingCode: "secret-code",
+    })
+    render(<CartCheckoutPanel locale="en" />)
+    fill(/full name/i, "Awa")
+    fill(/phone/i, "+2250700000000")
+    fill(/delivery/i, "Cocody, Abidjan")
+    fireEvent.click(screen.getByRole("button", { name: /place order/i }))
+
+    await screen.findByText("secret-code")
+    const sent = vi.mocked(rpc.orders.create).mock.calls[0]?.[0]
+    expect(sent?.idempotencyKey.length).toBeGreaterThanOrEqual(16)
+    expect(sent?.lines).toEqual([
+      {
+        productId: "p1",
+        colorId: "c1",
+        materialId: "coton",
+        styleId: "classique",
+        size: "M",
+        quantity: 1,
+      },
+    ])
+    expect(useCartStore.getState().items).toEqual([])
+  })
+
+  it("keeps the same key on retry and renews it when the cart changes", async () => {
+    useCartStore.getState().addItems([
+      {
+        productId: "p1",
+        productName: "Tee",
+        colorId: null,
+        colorLabel: "Standard",
+        materialId: "coton",
+        materialLabel: "Cotton",
+        styleId: "classique",
+        styleLabel: "Classic",
+        size: "M",
+        quantity: 1,
+        unitPriceFcfa: 10_000,
+      },
+    ])
+    vi.mocked(rpc.orders.create).mockRejectedValue(new Error("network"))
+    render(<CartCheckoutPanel locale="en" />)
+    fill(/full name/i, "Awa")
+    fill(/phone/i, "+2250700000000")
+    fill(/delivery/i, "Cocody, Abidjan")
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: /place order/i }))
+    const keyOf = (call: number) =>
+      vi.mocked(rpc.orders.create).mock.calls[call]?.[0].idempotencyKey
+
+    submit()
+    await screen.findByRole("alert")
+    await waitFor(() => screen.getByRole("button", { name: /place order/i }))
+    submit()
+    await waitFor(() => expect(rpc.orders.create).toHaveBeenCalledTimes(2))
+    expect(keyOf(1)).toBe(keyOf(0))
+
+    fill(/quantity/i, "3")
+    await waitFor(() => screen.getByRole("button", { name: /place order/i }))
+    submit()
+    await waitFor(() => expect(rpc.orders.create).toHaveBeenCalledTimes(3))
+    expect(keyOf(2)).not.toBe(keyOf(0))
+  })
+})
+
+describe("order tracking", () => {
+  async function openOrder(value: typeof order | Record<string, unknown>) {
+    vi.mocked(rpc.orders.lookup).mockResolvedValue(value as typeof order)
+    render(<OrderTrackingPanel locale="en" />)
+    fill(/order number/i, "ZB-2026-0001")
+    fill(/tracking code/i, "secret-code")
+    fireEvent.click(screen.getByRole("button", { name: /view my order/i }))
+    await screen.findByText(/payment proof/i)
+  }
+
+  it("uploads a proof to the signed address, then confirms it", async () => {
+    vi.mocked(rpc.orders.requestProofUpload).mockResolvedValue({
+      objectKey: "proofs/o1/x",
+      uploadUrl: "https://storage.example/upload",
+    })
+    const put = vi.fn().mockResolvedValue({ ok: true })
+    vi.stubGlobal("fetch", put)
+    await openOrder(order)
+
+    const file = new File(["%PDF-1.7"], "proof.pdf", { type: "application/pdf" })
+    fireEvent.change(screen.getByLabelText(/proof file/i), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole("button", { name: /send proof/i }))
+
+    await waitFor(() => expect(rpc.orders.confirmProofUpload).toHaveBeenCalled())
+    expect(put).toHaveBeenCalledWith(
+      "https://storage.example/upload",
+      expect.objectContaining({ method: "PUT", body: file }),
+    )
+    expect(vi.mocked(rpc.orders.confirmProofUpload).mock.calls[0]?.[0]).toEqual({
+      orderNumber: "ZB-2026-0001",
+      trackingCode: "secret-code",
+      objectKey: "proofs/o1/x",
+    })
+  })
+
+  it("refuses a file that is too large before asking for an address", async () => {
+    await openOrder(order)
+    const file = new File(["x"], "proof.pdf", { type: "application/pdf" })
+    Object.defineProperty(file, "size", { value: 6 * 1024 * 1024 })
+    fireEvent.change(screen.getByLabelText(/proof file/i), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole("button", { name: /send proof/i }))
+    expect((await screen.findByRole("alert")).textContent).toMatch(/5 MB/)
+    expect(rpc.orders.requestProofUpload).not.toHaveBeenCalled()
+  })
+
+  it("shows the rejection reason and allows a new upload", async () => {
+    await openOrder({
+      ...order,
+      proofs: [
+        {
+          id: "pr1",
+          mimeType: "application/pdf",
+          sizeBytes: 100,
+          status: "rejetee",
+          rejectionReason: "Amount does not match",
+          createdAt: order.createdAt,
+        },
+      ],
+    })
+    expect(screen.getByText(/amount does not match/i)).toBeTruthy()
+    expect(screen.getByLabelText(/proof file/i)).toBeTruthy()
+  })
+})
+
+describe("payment methods", () => {
+  it("marks the fictional numbers DEMO and uses configured ones when present", () => {
+    expect(resolvePaymentMethods({}).every((method) => method.isDemo)).toBe(true)
+    const wave = resolvePaymentMethods({ wave: "+225 01 02 03 04 05" }).find((m) => m.id === "wave")
+    expect(wave).toMatchObject({ value: "+225 01 02 03 04 05", isDemo: false })
+  })
+})

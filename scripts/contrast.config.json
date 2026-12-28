@@ -17,6 +17,11 @@
     ["secondary-foreground", "secondary", "text", "bouton secondaire"],
     ["accent-foreground", "accent", "text", "élément survolé"],
     ["destructive", "background", "text", "texte d'erreur sur fond blanc"],
-    ["destructive", "muted", "text", "texte d'erreur sur fond discret"]
+    ["destructive", "muted", "text", "texte d'erreur sur fond discret"],
+    ["background", "chart-1", "text", "étiquette sur tranche sombre chart-1"],
+    ["background", "chart-2", "text", "étiquette sur tranche sombre chart-2"],
+    ["background", "chart-3", "text", "étiquette sur tranche sombre chart-3"],
+    ["foreground", "chart-4", "text", "étiquette sur tranche claire chart-4"],
+    ["foreground", "chart-5", "text", "étiquette sur tranche claire chart-5"]
   ]
 }

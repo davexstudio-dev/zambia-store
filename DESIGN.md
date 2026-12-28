@@ -56,7 +56,12 @@
 - **Badges de transparence** (atome `TransparencyBadge`) : `DÉMO` (fonction réelle, données fictives : icône étiquette, contour pointillé) et `SIMULÉ` (fonction non connectée : icône laboratoire, plus une phrase d'explication au-dessus de la section). Les deux ne se mélangent jamais.
 - **Police** : Montserrat visée par la charte [proposé], auto-hébergée via `next/font/google` (`latin`, `latin-ext`) ; Geist reste en place d'ici là (`--font-sans`). Montserrat sert aux titres, prix, badges et boutons ; le texte long reste à 16 px minimum.
 - **Chiffres** : `tabular-nums` sur le prix FCFA, le sélecteur de quantité, les sous-totaux du panier et les numéros Mobile Money et RIB, pour que rien ne saute à la mise à jour.
-- **À relever avant d'écrire la fiche produit** : structure exacte de la fiche mobile de référence (PSG collector sur `maison-du-foot.com`) : hauteur de galerie, position du prix, sélecteurs de taille rectangulaires, barre sticky basse.
+- **Fiche produit mobile de référence** [proposé, inspiré du gabarit e-commerce mobile PSG collector, sans reprise de visuel ni de marque] :
+  - **Galerie 2D** : hauteur bornée à `min(52vh, 360px)` sur mobile (360–430 px) pour laisser le titre et le prix visibles au-dessus de la ligne de flottaison ; vignettes multi-angles (face, dos, détail) en dessous.
+  - **Position du prix** : `PriceFcfa` (`tabular-nums`, `text-2xl font-bold`) juste sous le titre produit et le badge `DÉMO`, avant les sélecteurs.
+  - **Sélecteurs de taille** : grille rectangulaire 4–5 colonnes, boutons `min-h-11` (44 px minimum), bordure `border-2 border-accent-ink` et fond `--accent` sur la taille sélectionnée ; enchaînement d'une autre taille en un tap.
+  - **Barre sticky basse** : collée en bas du viewport (`sticky bottom-0`), fond `--background` avec bordure supérieure `--border`, affichant le total « Prix total FCFA » à gauche et le bouton principal plein `--primary` / `--primary-foreground` « Ajouter au panier » à droite. Aucune bulle flottante en bas.
+  - **Commande groupée** : bouton secondaire ouvrant un `Sheet` bas permettant d'ajouter plusieurs lignes (couleur validée, taille, quantité) avec total cumulé.
 
 ## 7. Composants
 
