@@ -1,8 +1,10 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
+import { PageVariantsPrototype } from "@/components/organisms/page-variants-prototype"
+import { parseVariant } from "@/components/organisms/page-variants-prototype/variants"
+import { isDesignSystemEnabled } from "@/lib/design-system-access"
 import { isLocale } from "@/lib/i18n/config"
 
 const COPY = {
@@ -12,7 +14,7 @@ const COPY = {
 
 type Props = {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ order?: string }>
+  searchParams: Promise<{ order?: string; variant?: string }>
 }
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
@@ -26,6 +28,11 @@ async function TrackingLoader({ params, searchParams }: Props) {
     notFound()
   }
   const sp = await searchParams
+  // Prototype : remplace la page par une variante, hors production seulement.
+  const variant = locale === "fr" && isDesignSystemEnabled() ? parseVariant(sp.variant) : null
+  if (variant) {
+    return <PageVariantsPrototype page="suivi" variant={variant} />
+  }
 
   return (
     <div className="space-y-6">

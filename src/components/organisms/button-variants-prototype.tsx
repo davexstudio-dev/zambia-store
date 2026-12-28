@@ -489,7 +489,7 @@ export function ButtonVariantsPrototype() {
       {/* Commutateur flottant (prototype ui-five-variants) */}
       <nav
         aria-label="Commutateur de variantes"
-        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 border-2 border-foreground bg-background px-1.5 py-1 shadow-[4px_4px_0_0_var(--foreground)]"
+        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 border-2 border-foreground bg-background px-1.5 py-1"
       >
         <Button
           aria-label="Variante précédente"

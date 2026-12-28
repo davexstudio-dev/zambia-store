@@ -18,8 +18,10 @@ import BlurText from "@/components/molecules/BlurText"
 import { ColorPicker } from "@/components/molecules/color-picker"
 import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
 import { Showcase } from "@/components/molecules/showcase"
+import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import { ButtonVariantsPrototype } from "@/components/organisms/button-variants-prototype"
+import { PageVariantsGallery } from "@/components/organisms/page-variants-prototype"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
 
@@ -115,6 +117,33 @@ export function DesignSystemContent() {
           <Suspense fallback={<Skeleton className="h-40 w-full" />}>
             <ButtonVariantsPrototype />
           </Suspense>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="StudioLink">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Lien vers le studio sur fond noir : vignette de motif, inversion au survol. Aucune ombre
+          offset, réservée aux boutons.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="w-full bg-foreground p-6">
+            <StudioLink locale="fr" />
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Pages Suivi, SAV et Studio (prototype)">
+        <Showcase.Title level="prototype" />
+        <Showcase.Description>
+          Cinq variantes par page, aussi visibles sur la vraie route via <code>?variant=A..E</code>.
+          L&apos;ombre offset reste sur les boutons ; formulaires et cartes n&apos;en portent
+          jamais.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <PageVariantsGallery />
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>

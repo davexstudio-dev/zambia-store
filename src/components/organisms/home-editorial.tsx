@@ -7,6 +7,7 @@ import { Badge } from "@/components/atoms/badge"
 import { Button, buttonVariants } from "@/components/atoms/button"
 import { ColorSwatch } from "@/components/atoms/color-swatch"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
+import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import type { Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
@@ -27,7 +28,6 @@ const COPY = {
     blogSub: "Col rond & Classique · Oversize · Polo",
     blogCta: "Lire les guides",
     cutsTitle: "Choisir par coupe",
-    studioCta: "Studio créatif (simulé)",
   },
   en: {
     lead: "Heavy cotton, crisp cuts, colours validated one by one.",
@@ -35,7 +35,6 @@ const COPY = {
     blogSub: "Crew neck & Classic · Oversize · Polo",
     blogCta: "Read the guides",
     cutsTitle: "Shop by cut",
-    studioCta: "Creative studio (simulated)",
   },
 }
 
@@ -62,20 +61,15 @@ export function HomeEditorial({ locale, products, colors }: HomeEditorialProps) 
             <p className="max-w-lg text-lg text-background/85">{t.lead}</p>
             <div className="flex flex-wrap gap-3">
               <Link
-                className={buttonVariants({
-                  className:
-                    "min-h-12 border-primary bg-primary px-6 text-base font-bold text-primary-foreground shadow-[0px_0px_0_0_var(--background)] hover:shadow-[4px_4px_0_0_var(--background)] focus-visible:shadow-[4px_4px_0_0_var(--background)]",
-                })}
+                className={cn(
+                  buttonVariants(),
+                  "min-h-12 border-primary bg-primary px-6 text-base font-bold text-primary-foreground shadow-[0px_0px_0_0_var(--background)] hover:shadow-[4px_4px_0_0_var(--background)] focus-visible:shadow-[4px_4px_0_0_var(--background)]",
+                )}
                 href={`/${locale}/catalogue`}
               >
                 {dict.home.shop}
               </Link>
-              <Link
-                className="inline-flex min-h-12 items-center rounded-sm border border-background/40 px-5 text-sm font-semibold text-background transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:border-background hover:bg-background/10 motion-reduce:transition-none"
-                href={`/${locale}/studio`}
-              >
-                {t.studioCta}
-              </Link>
+              <StudioLink locale={locale} />
             </div>
           </div>
 

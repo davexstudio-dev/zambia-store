@@ -69,6 +69,9 @@
 - **Métier** : atomes (`PriceFcfa`, pastille de couleur, badge de statut, `TransparencyBadge`), molécules, organismes (configurateur, panier, frise de suivi), gabarits (public, administration).
 - **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un `Sheet` bas pour répartir plusieurs couleurs et tailles.
 - **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
+- **Boutons** [validé par David, 28/12/2026] : option B « Console compacte » (coins carrés, bordure noire, fond blanc). L'ombre noire offset au survol est réservée aux boutons ; formulaires, cartes et panneaux n'en portent jamais. États animés par `ActionButton`.
+- **Lien Studio** [proposé] : `StudioLink`, sur fond noir (vignette de motif, inversion au survol).
+- **Pages suivi, SAV et studio** [en attente du choix de David] : cinq variantes par page, `?variant=A` à `E` sur la vraie route, hors production. Recommandées : suivi E, SAV D, studio B.
 - **Page de démonstration** : `/design-system`, `noindex`.
 
 ## 8. Registres shadcn autorisés

@@ -89,7 +89,7 @@ export function ActionButton({
         aria-hidden="true"
         className={cn(
           "t-icon-swap shrink-0",
-          !idleIcon && status === "idle" ? "hidden" : "inline-grid size-4",
+          !idleIcon && status === "idle" ? "hidden!" : "inline-grid size-4",
         )}
         data-state={STATUS_TO_ICON_KEY[status]}
       >
