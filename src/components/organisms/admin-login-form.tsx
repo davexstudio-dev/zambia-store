@@ -175,9 +175,7 @@ export function AdminLoginForm({
         )}
       </div>
 
-      <div
-        className={cn("t-input-wrap flex flex-col gap-1.5", fieldErrors.password && "is-error")}
-      >
+      <div className={cn("t-input-wrap flex flex-col gap-1.5", fieldErrors.password && "is-error")}>
         <Label htmlFor={passwordId}>{dict.passwordLabel}</Label>
         <div className="relative flex items-center">
           <Input
@@ -210,7 +208,12 @@ export function AdminLoginForm({
           >
             <span className="t-icon-swap size-4" data-state={showPassword ? "b" : "a"}>
               <span className="t-icon" data-icon="a">
-                <HugeiconsIcon aria-hidden="true" className="size-4" icon={ViewIcon} strokeWidth={2} />
+                <HugeiconsIcon
+                  aria-hidden="true"
+                  className="size-4"
+                  icon={ViewIcon}
+                  strokeWidth={2}
+                />
               </span>
               <span className="t-icon" data-icon="b">
                 <HugeiconsIcon

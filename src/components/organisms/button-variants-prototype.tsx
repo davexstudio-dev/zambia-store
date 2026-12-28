@@ -305,13 +305,15 @@ function VariantD({ onOpenLogin }: { onOpenLogin: () => void }) {
             onClick={onOpenLogin}
             variant="outline"
           >
-            <HugeiconsIcon aria-hidden="true" className="size-4" icon={Login01Icon} strokeWidth={2} />
+            <HugeiconsIcon
+              aria-hidden="true"
+              className="size-4"
+              icon={Login01Icon}
+              strokeWidth={2}
+            />
             <span>Connexion</span>
           </Button>
-          <Button
-            className="min-h-11 bg-background/15 text-background"
-            disabled
-          >
+          <Button className="min-h-11 bg-background/15 text-background" disabled>
             Désactivé
           </Button>
         </div>
@@ -384,12 +386,7 @@ function VariantE({ onOpenLogin }: { onOpenLogin: () => void }) {
           loadingLabel="Sync…"
           status="loading"
         />
-        <ActionButton
-          className="min-h-11"
-          idleLabel="Valider"
-          status="success"
-          successLabel="OK"
-        />
+        <ActionButton className="min-h-11" idleLabel="Valider" status="success" successLabel="OK" />
         <ActionButton
           className="min-h-11"
           errorLabel="Erreur"
@@ -428,9 +425,7 @@ export function ButtonVariantsPrototype() {
       const target = event.target as HTMLElement | null
       if (
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
       ) {
         return
       }
@@ -506,7 +501,12 @@ export function ButtonVariantsPrototype() {
           type="button"
           variant="ghost"
         >
-          <HugeiconsIcon aria-hidden="true" className="size-4" icon={ArrowLeft01Icon} strokeWidth={2} />
+          <HugeiconsIcon
+            aria-hidden="true"
+            className="size-4"
+            icon={ArrowLeft01Icon}
+            strokeWidth={2}
+          />
         </Button>
         <span className="px-2 text-xs font-bold whitespace-nowrap tabular-nums">
           {current.key} ({current.name})
@@ -522,7 +522,12 @@ export function ButtonVariantsPrototype() {
           type="button"
           variant="ghost"
         >
-          <HugeiconsIcon aria-hidden="true" className="size-4" icon={ArrowRight01Icon} strokeWidth={2} />
+          <HugeiconsIcon
+            aria-hidden="true"
+            className="size-4"
+            icon={ArrowRight01Icon}
+            strokeWidth={2}
+          />
         </Button>
       </nav>
     </div>

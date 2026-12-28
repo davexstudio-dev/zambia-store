@@ -82,20 +82,23 @@ export function LoginModal({
   return createPortal(
     <div
       className={cn(
-        "t-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-[2px]",
+        "t-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4",
         stateClass,
       )}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onOpenChange(false)
-      }}
-      role="presentation"
     >
+      <button
+        aria-label="Fermer la fenêtre de connexion"
+        className="fixed inset-0 cursor-default bg-foreground/45 backdrop-blur-[2px]"
+        onClick={() => onOpenChange(false)}
+        tabIndex={-1}
+        type="button"
+      />
       <div
         aria-describedby={descId}
         aria-labelledby={titleId}
         aria-modal="true"
         className={cn(
-          "t-modal relative w-full max-w-md border border-border bg-background p-6 shadow-xl",
+          "t-modal relative z-10 w-full max-w-md border border-border bg-background p-6 shadow-xl",
           stateClass,
         )}
         role="dialog"
@@ -108,7 +111,12 @@ export function LoginModal({
           type="button"
           variant="ghost"
         >
-          <HugeiconsIcon aria-hidden="true" className="size-4" icon={Cancel01Icon} strokeWidth={2} />
+          <HugeiconsIcon
+            aria-hidden="true"
+            className="size-4"
+            icon={Cancel01Icon}
+            strokeWidth={2}
+          />
         </Button>
 
         <div className="mb-5 pr-10">

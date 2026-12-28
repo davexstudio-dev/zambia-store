@@ -1,6 +1,6 @@
 "use client"
 
-import { type VariantProps } from "class-variance-authority"
+import type { VariantProps } from "class-variance-authority"
 import { useEffect, useRef } from "react"
 
 import { Button, type buttonVariants } from "@/components/atoms/button"
@@ -65,8 +65,7 @@ export function ActionButton({
     return () => window.clearTimeout(timer)
   }, [status])
 
-  const resolvedVariant =
-    status === "success" ? "success" : status === "error" ? "error" : variant
+  const resolvedVariant = status === "success" ? "success" : status === "error" ? "error" : variant
 
   const label =
     status === "loading"
@@ -98,12 +97,7 @@ export function ActionButton({
           {idleIcon}
         </span>
         <span className="t-icon" data-icon="b">
-          <svg
-            className="t-spinner size-3.5"
-            fill="none"
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
+          <svg className="t-spinner size-3.5" fill="none" viewBox="0 0 16 16" aria-hidden="true">
             <circle
               cx="8"
               cy="8"
@@ -121,10 +115,7 @@ export function ActionButton({
           </svg>
         </span>
         <span className="t-icon" data-icon="c">
-          <span
-            className="t-success-check size-4"
-            data-state={status === "success" ? "in" : "out"}
-          >
+          <span className="t-success-check size-4" data-state={status === "success" ? "in" : "out"}>
             <svg fill="none" height="16" viewBox="0 0 16 16" width="16" aria-hidden="true">
               <path
                 d="M3 8.5L6.5 12L13 4.5"
