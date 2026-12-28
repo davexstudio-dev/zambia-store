@@ -367,7 +367,7 @@ function VariantE({ onOpenLogin }: { onOpenLogin: () => void }) {
       <p className="text-center text-sm text-muted-foreground">
         Barre d&apos;outils unifiée réunissant tous les états dans un dock éditorial.
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-2 border-2 border-foreground bg-background p-2 shadow-[6px_6px_0_0_#090909]">
+      <div className="flex flex-wrap items-center justify-center gap-2 border-2 border-foreground bg-background p-2 shadow-[6px_6px_0_0_var(--foreground)]">
         <Button className="min-h-11 px-5 font-bold">Commander</Button>
         <Button className="min-h-11 px-4" disabled variant="secondary">
           Désactivé
@@ -488,7 +488,7 @@ export function ButtonVariantsPrototype() {
       {/* Commutateur flottant (prototype ui-five-variants) */}
       <nav
         aria-label="Commutateur de variantes"
-        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 border-2 border-foreground bg-background px-1.5 py-1 shadow-[4px_4px_0_0_#090909]"
+        className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 border-2 border-foreground bg-background px-1.5 py-1 shadow-[4px_4px_0_0_var(--foreground)]"
       >
         <Button
           aria-label="Variante précédente"
