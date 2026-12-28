@@ -297,9 +297,7 @@ function VariantD({ onOpenLogin }: { onOpenLogin: () => void }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button
-            className="min-h-11 border-background px-5 font-bold hover:shadow-[4px_4px_0_0_var(--primary)]"
-          >
+          <Button className="min-h-11 border-background px-5 font-bold hover:shadow-[4px_4px_0_0_var(--primary)]">
             Acheter maintenant
           </Button>
           <Button
