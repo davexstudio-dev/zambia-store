@@ -64,14 +64,14 @@ export function HomeEditorial({ locale, products, colors }: HomeEditorialProps) 
               <Link
                 className={buttonVariants({
                   className:
-                    "min-h-12 bg-primary px-6 text-base font-bold text-primary-foreground hover:bg-primary/90",
+                    "min-h-12 px-6 text-base font-bold hover:outline-primary focus-visible:outline-primary",
                 })}
                 href={`/${locale}/catalogue`}
               >
                 {dict.home.shop}
               </Link>
               <Link
-                className="inline-flex min-h-12 items-center rounded-sm border border-background/40 px-5 text-sm font-semibold text-background hover:bg-background/10"
+                className="inline-flex min-h-12 items-center rounded-sm border border-background/40 px-5 text-sm font-semibold text-background transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:border-background hover:bg-background/10 motion-reduce:transition-none"
                 href={`/${locale}/studio`}
               >
                 {t.studioCta}
@@ -137,7 +137,7 @@ export function HomeEditorial({ locale, products, colors }: HomeEditorialProps) 
           <div className="grid gap-4 md:grid-cols-2">
             {products.slice(0, 2).map((product, index) => (
               <Link
-                className="group flex flex-col justify-between gap-4 border-2 border-foreground bg-background p-6 transition-colors hover:bg-muted/40"
+                className="group flex flex-col justify-between gap-4 border-2 border-foreground bg-background p-6 transition-[background-color,transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-smooth-out)] hover:-translate-y-0.5 hover:bg-muted/40 hover:shadow-[4px_4px_0_0_#090909] motion-reduce:transition-none"
                 href={`/${locale}/produits/${product.slug}`}
                 key={product.id}
               >

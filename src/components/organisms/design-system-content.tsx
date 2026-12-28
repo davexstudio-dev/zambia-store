@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar"
 import { Badge } from "@/components/atoms/badge"
@@ -19,6 +19,7 @@ import { ColorPicker } from "@/components/molecules/color-picker"
 import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
 import { Showcase } from "@/components/molecules/showcase"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
+import { ButtonVariantsPrototype } from "@/components/organisms/button-variants-prototype"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
 
@@ -84,18 +85,36 @@ export function DesignSystemContent() {
       <Showcase name="Button">
         <Showcase.Title />
         <Showcase.Description>
-          Action principale (jaune-vert plein), secondaire, avec états et tailles.
+          Action principale (jaune-vert plein, survol noir avec bordure offset), secondaire, succès,
+          erreur, états désactivés et tailles.
         </Showcase.Description>
         <Showcase.Preview>
           <Button>Ajouter au panier</Button>
           <Button variant="secondary">Secondaire</Button>
           <Button variant="outline">Contour</Button>
           <Button variant="ghost">Fantôme</Button>
+          <Button variant="success">Succès</Button>
+          <Button variant="error">Erreur</Button>
           <Button variant="destructive">Annuler la commande</Button>
           <Button variant="link">Suivre ma commande</Button>
           <Button size="sm">Petit</Button>
           <Button size="lg">Grand</Button>
           <Button disabled>Désactivé</Button>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Variantes de boutons animées (prototype)">
+        <Showcase.Title level="prototype" />
+        <Showcase.Description>
+          Cinq variantes structurelles commutables via <code>?variant=A..E</code> (ou flèches ← →),
+          incluant primaire (hover bordure offset + noir), désactivé, connexion + modal, chargement,
+          succès et erreur animés.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+            <ButtonVariantsPrototype />
+          </Suspense>
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>
