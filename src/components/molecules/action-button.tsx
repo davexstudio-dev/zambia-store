@@ -47,7 +47,7 @@ export function ActionButton({
 
   useEffect(() => {
     const path = checkPathRef.current
-    if (!path) return
+    if (!path || typeof path.getTotalLength !== "function") return
     const length = Math.ceil(path.getTotalLength()) + 1
     path.style.strokeDasharray = String(length)
     if (status === "success") {
