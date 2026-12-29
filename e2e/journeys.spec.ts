@@ -48,6 +48,8 @@ async function asNewVisitor(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await asNewVisitor(page)
+  // These journeys cover a visitor who accepted; the refusal is covered in navigation.spec.ts.
+  await page.addInitScript(() => window.localStorage.setItem("zambia-consent", "granted"))
 })
 
 /** No serious accessibility violation and no sideways scrolling. */

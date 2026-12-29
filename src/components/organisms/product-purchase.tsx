@@ -13,6 +13,7 @@ import {
   type ProductConfiguratorProps,
   resolveColorId,
 } from "@/components/organisms/product-configurator"
+import { readConsent } from "@/lib/consent"
 import { calculateLinePrice, calculateOrderTotal } from "@/modules/catalog/domain"
 import { useCartStore } from "@/stores/cart-store"
 
@@ -80,6 +81,8 @@ export function ProductPurchase({
   }, [bulkLines, product])
 
   function handleAdd(lines: ConfiguredCartLine[]) {
+    // Without consent nothing is added: the drawer explains why and offers to accept.
+    if (readConsent() !== "granted") return openCart(true)
     addItems(
       lines.map((line) => {
         const material = product.materials.find((m) => m.id === line.materialId)

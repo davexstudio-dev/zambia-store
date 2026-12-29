@@ -4,6 +4,7 @@ import {
   createProduct,
   getPublicProductBySlug,
   listAdminProducts,
+  listPublicProductDetails,
   listPublicProducts,
   setProductPublished,
   updateProduct,
@@ -66,9 +67,9 @@ export function rateLimited(policy: RateLimitPolicy = "default") {
 /** Middleware : vérifie la session Supabase Auth et la correspondance exacte avec ADMIN_EMAIL. */
 export const requireAdmin = os.middleware(async ({ context, next, errors }) => {
   const user = await context.auth.getSession(context.reqHeaders)
-  if (!user || !isAuthorizedAdminEmail(user.email, context.config.adminEmail)) {
-    throw errors.UNAUTHORIZED()
-  }
+  if (!user) throw errors.UNAUTHORIZED()
+  // Signed in, but not the administrator.
+  if (!isAuthorizedAdminEmail(user.email, context.config.adminEmail)) throw errors.FORBIDDEN()
   return next({ context: { admin: user } })
 })
 
@@ -221,6 +222,13 @@ const catalog = {
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
       return listPublicProducts(context.db, input)
+    }),
+
+  listDetails: os.catalog.listDetails
+    .use(rateLimited("default"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return listPublicProductDetails(context.db, input.locale)
     }),
 
   getBySlug: os.catalog.getBySlug

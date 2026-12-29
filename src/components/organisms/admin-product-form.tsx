@@ -1,12 +1,13 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { Textarea } from "@/components/atoms/textarea"
-import { rpc } from "@/lib/rpc-client"
+import { orpc } from "@/lib/query/orpc"
 import {
   type AdminProduct,
   type CatalogOption,
@@ -44,6 +45,8 @@ export function AdminProductForm({
 }) {
   const [error, setError] = useState<string | null>(null)
   const prefix = product?.id ?? "new"
+  const create = useMutation(orpc.catalog.adminCreate.mutationOptions())
+  const update = useMutation(orpc.catalog.adminUpdate.mutationOptions())
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,8 +77,8 @@ export function AdminProductForm({
       ),
     }
     try {
-      if (product) await rpc.catalog.adminUpdate({ ...input, id: product.id })
-      else await rpc.catalog.adminCreate(input)
+      if (product) await update.mutateAsync({ ...input, id: product.id })
+      else await create.mutateAsync(input)
       if (!product) form.reset()
       onSaved()
     } catch {

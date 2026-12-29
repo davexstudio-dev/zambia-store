@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/card"
-import { rpc } from "@/lib/rpc-client"
-import { SURVEY_OCCASIONS, type SurveySummary } from "@/modules/survey/domain"
+import { orpc } from "@/lib/query/orpc"
+import { SURVEY_OCCASIONS } from "@/modules/survey/domain"
 
 const LABELS = {
   quotidien: "Pour soi",
@@ -15,15 +15,7 @@ const LABELS = {
 }
 
 export function AdminSurveyPanel() {
-  const [summary, setSummary] = useState<SurveySummary | null>(null)
-  const [error, setError] = useState(false)
-
-  useEffect(() => {
-    rpc.survey
-      .adminSummary()
-      .then(setSummary)
-      .catch(() => setError(true))
-  }, [])
+  const { data: summary, isError: error } = useQuery(orpc.survey.adminSummary.queryOptions())
 
   if (error) {
     return (

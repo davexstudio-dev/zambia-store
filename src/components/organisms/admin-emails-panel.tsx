@@ -1,59 +1,34 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { EMAIL_EVENT_LABELS, EMAIL_STATUS_LABELS } from "@/components/molecules/admin-labels"
-import { rpc } from "@/lib/rpc-client"
+import { loadErrorMessage } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
 import type { EmailDeliveryItem } from "@/modules/emails/domain"
 
 export function AdminEmailsPanel() {
-  const [mode, setMode] = useState<"sandbox" | "live">("sandbox")
-  const [deliveries, setDeliveries] = useState<EmailDeliveryItem[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const loadEmails = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [modeRes, listRes] = await Promise.all([
-        fetch("/rpc/emails/adminMode", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ json: undefined }),
-        }),
-        fetch("/rpc/emails/adminList", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ json: undefined }),
-        }),
-      ])
-      if (!modeRes.ok || !listRes.ok) {
-        setError("Impossible de charger les livraisons e-mail (session ou base non configurée).")
-        return
-      }
-      const modeBody = (await modeRes.json()) as { json?: { mode: "sandbox" | "live" } }
-      const listBody = (await listRes.json()) as { json?: EmailDeliveryItem[] }
-      if (modeBody.json) setMode(modeBody.json.mode)
-      setDeliveries(listBody.json ?? [])
-    } catch {
-      setError("Erreur réseau lors du chargement des e-mails.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadEmails()
-  }, [loadEmails])
+  const [actionError, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const modeQuery = useQuery(orpc.emails.adminMode.queryOptions())
+  const list = useQuery(orpc.emails.adminList.queryOptions())
+  const mode = modeQuery.data?.mode ?? "sandbox"
+  const deliveries: EmailDeliveryItem[] = list.data ?? []
+  const loading = list.isPending
+  const error =
+    actionError ??
+    loadErrorMessage(modeQuery.error ?? list.error, "les livraisons e-mail", "des e-mails")
+  const loadEmails = () => queryClient.invalidateQueries({ queryKey: orpc.emails.key() })
+  const requeue = useMutation(orpc.emails.adminRetry.mutationOptions())
 
   async function retry(id: string) {
     setError(null)
     try {
-      await rpc.emails.adminRetry({ id })
+      await requeue.mutateAsync({ id })
       await loadEmails()
     } catch {
       setError("Impossible de relancer cet envoi.")

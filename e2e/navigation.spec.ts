@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
+
+const grantConsent = (page: Page) =>
+  page.addInitScript(() => window.localStorage.setItem("zambia-consent", "granted"))
 
 test("l'accueil négocie la langue et affiche le gabarit public", async ({ page }) => {
   await page.goto("/")
@@ -18,6 +21,7 @@ test("l'accueil négocie la langue et affiche le gabarit public", async ({ page 
 })
 
 test("le panier s'ouvre dans un tiroir et bloque la page derrière", async ({ page }) => {
+  await grantConsent(page)
   await page.goto("/fr", { waitUntil: "networkidle" })
   const opener = page.getByRole("link", { name: "Panier (0)" })
   const drawer = page.getByRole("dialog", { name: "Votre panier" })
@@ -47,6 +51,7 @@ test("/admin redirige vers /admin/login sans session Supabase", async ({ page })
 })
 
 test("le thème reste clair quand l'appareil est en mode sombre", async ({ page }) => {
+  await grantConsent(page)
   await page.emulateMedia({ colorScheme: "dark" })
   await page.goto("/fr/sav")
   for (const label of ["Message", "Objet", "Numéro de commande (facultatif)"]) {
@@ -57,4 +62,62 @@ test("le thème reste clair quand l'appareil est en mode sombre", async ({ page 
     await expect(field).toHaveCSS("outline-style", "solid")
     await expect(field).toHaveCSS("outline-width", "2px")
   }
+})
+
+test("avant consentement, seul le catalogue public est utilisable et rien n'est enregistré", async ({
+  page,
+}) => {
+  await page.goto("/fr/catalogue", { waitUntil: "networkidle" })
+  await expect(page.getByRole("heading", { name: "Catalogue", level: 1 })).toBeVisible()
+  const banner = page.getByRole("region", { name: "Consentement" })
+  await expect(banner).toBeVisible()
+  for (const path of ["/fr/panier", "/fr/suivi", "/fr/sav", "/fr/studio"]) {
+    await page.goto(path, { waitUntil: "networkidle" })
+    await expect(page.getByText("demandent votre accord")).toBeVisible()
+  }
+  expect(await page.evaluate(() => window.localStorage.length)).toBe(0)
+  await banner.getByRole("button", { name: "Accepter" }).click()
+  await expect(banner).toBeHidden()
+  await expect(page.getByText("demandent votre accord")).toBeHidden()
+  await page.reload()
+  await expect(banner).toBeHidden()
+})
+
+test("un cookie de session factice ne montre jamais le back-office", async ({ page, context }) => {
+  await context.addCookies([
+    { name: "sb-local-auth-token", value: "forged", url: "http://127.0.0.1:3102" },
+  ])
+  // What the server sends, then where the browser ends up.
+  const response = await context.request.get("/admin/commandes")
+  expect(await response.text()).not.toContain("Preuves de paiement")
+  await page.goto("/admin/commandes")
+  await expect(page).toHaveURL(/\/admin\/login$/)
+})
+
+test("les réponses portent les en-têtes de sécurité", async ({ request }) => {
+  const headers = (await request.get("/fr")).headers()
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'")
+  expect(headers["strict-transport-security"]).toContain("max-age=")
+  const refused = await request.post("/rpc/health/check", {
+    headers: { origin: "https://evil.example" },
+    data: { json: null },
+  })
+  expect(refused.status()).toBe(403)
+})
+
+test("hors ligne, le catalogue déjà consulté reste lisible avec un badge", async ({
+  page,
+  context,
+}) => {
+  await grantConsent(page)
+  await page.goto("/fr/catalogue", { waitUntil: "networkidle" })
+  // Le service worker enregistre la page puis ses fichiers : attendre qu'elle soit en cache.
+  await page.waitForFunction(async () => !!(await caches.match(`${location.origin}/fr/catalogue`)))
+  await page.waitForLoadState("networkidle")
+  await context.setOffline(true)
+  await expect(page.getByRole("status").filter({ hasText: "Hors ligne" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("heading", { name: "Catalogue", level: 1 })).toBeVisible()
+  await context.setOffline(false)
+  await expect(page.getByRole("status").filter({ hasText: "Hors ligne" })).toBeHidden()
 })

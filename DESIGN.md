@@ -43,7 +43,7 @@
 | Composants et focus | 3:1 | idem |
 | Texte courant mobile | 16 px, interligne 1,6 | revue |
 | Thème sombre | non (thème clair unique) | `globals.css` sans `.dark` ; les classes `dark:` sont neutralisées |
-| Hors ligne | non | n/a |
+| Hors ligne | consultation seule du catalogue et du coffre local déjà chargés (ADR 0007) | `e2e/navigation.spec.ts` |
 | Lighthouse mobile (accueil, fiche produit) | performance et accessibilité ≥ 90 | Lighthouse |
 | Three.js | 0 octet dans le bundle initial de la fiche | `next build` + analyse |
 
@@ -71,6 +71,9 @@
 - **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
 - **Boutons** [option B validée par David, 28/12/2026 ; finition proposée le 29/12/2026] : « Console compacte », coins carrés, bordure noire de 2 px, fond blanc. L'ombre noire offset au survol est réservée au bouton primaire ; formulaires, cartes et panneaux n'en portent jamais. Focus : contour noir de 2 px, décalé de 2 px. Tailles tactiles `touch` (48 px) et `touch-sm` (44 px). Option active d'un filtre ou d'un onglet : variante `selected` (bordure noire de 2 px et fond `--primary`), face à `outline`, avec `aria-pressed` ou `aria-selected`.
 - **Modal** [demandé par David, 29/12/2026] : `Modal`, seul composant de fenêtre et de tiroir du site public et de la connexion. En-tête commun : logo (`BrandLogo` par défaut, prop `logo`), croix de fermeture de 44 px, puis titre (`title`). Position `center`, `right`, `left` ou `bottom`. Bordure noire de 2 px, sans ombre. Échap, la croix et un clic à côté ferment ; le focus revient au bouton d'ouverture. L'atome `Sheet` reste réservé à la barre latérale de l'administration.
+- **Bandeau de consentement** [validé par David, plan P1] : `ConsentBanner`, sous l'en-tête, dans le flux de la page : jamais flottant, rien en bas du mobile. Deux boutons de même taille tactile, « Accepter » et « Seulement le catalogue ». Une fonction verrouillée affiche `ConsentPrompt` à sa place (ADR 0006).
+- **Badge réseau** [validé par David, plan P1] : `NetworkBadge`, bandeau noir d'une ligne sous l'en-tête, mot et icône, région `status` annoncée. Absent quand tout va bien.
+- **Pages d'erreur** : `ErrorView` (FR/EN), bouton « Réessayer » et retour à l'accueil, sans détail technique.
 - **Tiroir du panier** [demandé par David, 29/12/2026] : `CartDrawer`, à droite, pleine largeur sur mobile et 448 px ensuite. Il s'ouvre depuis l'en-tête et après un ajout. Lignes, quantités et total, puis « Commander » vers le formulaire de la page Panier, qui reste accessible seule.
 - **États animés** : `ActionButton` (chargement, succès, erreur). Même bordure et même largeur dans tous les états ; couleurs par les jetons `--success` et `--destructive`.
 - **Champs** : `FormField` et `FormTextarea` (libellé, 48 px, 16 px, aide et erreur reliées au champ).

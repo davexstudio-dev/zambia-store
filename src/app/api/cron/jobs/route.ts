@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 
+import { apiError, localeFrom, withApiErrors } from "@/server/http"
+import { logError } from "@/server/log"
 import { runJobsNow } from "@/server/runtime"
 
 function isAuthorized(header: string | null, secret: string | undefined): boolean {
@@ -10,14 +12,16 @@ function isAuthorized(header: string | null, secret: string | undefined): boolea
   return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
-export async function GET(request: Request) {
+export const GET = withApiErrors("cron", async (request) => {
+  const locale = localeFrom(request.headers)
   if (!isAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET)) {
-    return NextResponse.json({ error: "Non autorisé." }, { status: 401 })
+    return apiError("unauthorized", locale)
   }
 
   const result = await runJobsNow()
   if (!result) {
-    return NextResponse.json({ error: "Base de données non configurée." }, { status: 503 })
+    logError("cron", new Error("database not configured"))
+    return apiError("unavailable", locale)
   }
   return NextResponse.json(result, { status: 200 })
-}
+})

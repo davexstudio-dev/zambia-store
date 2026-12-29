@@ -128,6 +128,19 @@ export async function listCatalogFacets(
   }
 }
 
+/** Every published product with its options, in one query: what the catalogue page shows. */
+export async function listPublicProductDetails(
+  db: CatalogDatabase,
+  locale: Locale,
+): Promise<PublicProductDetail[]> {
+  const rows = await db
+    .select()
+    .from(products)
+    .where(eq(products.isPublished, true))
+    .orderBy(desc(products.createdAtMs), asc(products.slug))
+  return rows.map((row) => mapPublicDetail(row, locale))
+}
+
 export async function getPublicProductBySlug(
   db: CatalogDatabase,
   slug: string,

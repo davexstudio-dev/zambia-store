@@ -1,10 +1,11 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import type { Locale } from "@/lib/i18n/config"
-import { rpc } from "@/lib/rpc-client"
+import { orpc } from "@/lib/query/orpc"
 import { SURVEY_OCCASIONS, type SurveyOccasion } from "@/modules/survey/domain"
 
 const QUESTIONS = [
@@ -81,12 +82,13 @@ export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNum
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [chosen, setChosen] = useState<SurveyOccasion | null>(null)
   const [error, setError] = useState(false)
+  const survey = useMutation(orpc.survey.submit.mutationOptions())
 
   async function choose(occasion: SurveyOccasion) {
     setError(false)
     setChosen(occasion)
     try {
-      await rpc.survey.submit({ occasion, orderNumber, ...answers })
+      await survey.mutateAsync({ occasion, orderNumber, ...answers })
     } catch {
       setError(true)
     }

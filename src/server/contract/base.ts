@@ -14,6 +14,10 @@ export const baseErrors = {
     status: 401,
     message: "Authentification requise.",
   },
+  FORBIDDEN: {
+    status: 403,
+    message: "Accès refusé.",
+  },
   RATE_LIMITED: {
     status: 429,
     message: "Trop de requêtes, réessayez plus tard.",

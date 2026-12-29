@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
+import { ConsentGate } from "@/components/organisms/consent"
 import { isLocale } from "@/lib/i18n/config"
 
 const COPY = {
@@ -24,11 +24,13 @@ export default async function CartPage({ params }: Props) {
   const t = COPY[locale]
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{t.heading}</h1>
+    <ConsentGate locale={locale} title={t.heading}>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">{t.heading}</h1>
+        </div>
+        <CartCheckoutPanel locale={locale} />
       </div>
-      <CartCheckoutPanel locale={locale} />
-    </div>
+    </ConsentGate>
   )
 }

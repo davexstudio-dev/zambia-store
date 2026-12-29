@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
 import { CatalogueMasterDetail } from "@/components/organisms/catalogue-master-detail"
 import { HomeContent } from "@/components/organisms/home-content"
@@ -13,6 +12,7 @@ import { rpc } from "@/lib/rpc-client"
 import { formatFcfa, type PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "./render"
 
 const { pathname } = vi.hoisted(() => ({ pathname: { current: "/fr" } }))
 vi.mock("next/navigation", async (original) => ({
@@ -25,6 +25,7 @@ vi.mock("next/form", () => ({
 
 vi.mock("@/lib/rpc-client", () => ({
   rpc: {
+    survey: { submit: vi.fn() },
     orders: {
       create: vi.fn(),
       lookup: vi.fn(),
@@ -68,6 +69,7 @@ const order = {
 }
 
 beforeEach(() => {
+  window.localStorage.setItem("zambia-consent", "granted")
   vi.clearAllMocks()
   useCartStore.getState().clear()
 })

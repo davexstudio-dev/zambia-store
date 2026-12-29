@@ -6,6 +6,7 @@ import { createDatabaseHealthProbe } from "@/modules/health/server"
 import { createSupabaseAuthPort } from "@/server/auth/supabase"
 import { createServerContext } from "@/server/context"
 import { logError } from "@/server/log"
+import { forbiddenRpcResponse, isSameOrigin } from "@/server/origin"
 import { router } from "@/server/router"
 import { db, mail, proofStorage, rateLimiters, scheduleJobs } from "@/server/runtime"
 
@@ -18,6 +19,8 @@ const auth = createSupabaseAuthPort()
 const healthProbe = createDatabaseHealthProbe(db)
 
 async function handle(request: Request) {
+  // Every mutation goes through a non-safe method: refuse it when another site sent it.
+  if (request.method !== "GET" && !isSameOrigin(request.headers)) return forbiddenRpcResponse()
   const { response } = await handler.handle(request, {
     prefix: "/rpc",
     context: createServerContext(request.headers, {
