@@ -4,10 +4,13 @@ test("l'accueil négocie la langue et affiche le gabarit public", async ({ page 
   await page.goto("/")
   await expect(page).toHaveURL(/\/(fr|en)$/)
   await expect(page.getByRole("heading", { name: "ZAMBIA STORE", level: 1 })).toBeVisible()
+  // Le suivi et le SAV restent accessibles depuis le pied de page, sur mobile comme sur bureau.
+  const footer = page.getByRole("contentinfo")
+  await expect(footer.getByLabel(/Numéro de commande|Order number/i)).toBeVisible()
   await expect(
-    page.getByRole("link", { name: /Suivre ma commande|Track my order/i }).first(),
+    footer.getByRole("button", { name: /Suivre ma commande|Track my order/i }),
   ).toBeVisible()
-  await expect(page.getByRole("link", { name: /SAV|support/i }).first()).toBeVisible()
+  await expect(footer.getByRole("link", { name: /SAV|support/i })).toBeVisible()
 })
 
 test("/admin redirige vers /admin/login sans session Supabase", async ({ page }) => {
