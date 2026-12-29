@@ -21,6 +21,7 @@ test("l'accueil négocie la langue et affiche le gabarit public", async ({ page 
 })
 
 test("le SAV garde son propre suivi, sans celui du pied de page", async ({ page }) => {
+  await grantConsent(page)
   for (const { path, own } of [
     { path: "/fr/sav", own: "Vous avez déjà un numéro de demande ?" },
     { path: "/en/sav", own: "Already have a request number?" },
