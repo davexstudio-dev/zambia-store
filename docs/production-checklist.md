@@ -24,7 +24,8 @@ Aucune de ces actions n'est faite par la fusion du code. Elles touchent des serv
 - [ ] `SUPABASE_SERVICE_ROLE_KEY`
 - [ ] `ADMIN_EMAIL`
 - [ ] `CRON_SECRET`
-- [ ] `SITE_URL`
+- [ ] `SITE_URL` : l'adresse exacte que les clientes visitent (schéma, hôte, port). Une mutation venue d'une autre origine est refusée ; les adresses `VERCEL_URL`, de branche et de production sont aussi acceptées.
+- [ ] `TRUSTED_PROXY` : à laisser vide sur Vercel (détecté seul). Voir « Adresse IP et limite de débit ».
 - [ ] `EMAIL_MODE`, `EMAIL_FROM`, `RESEND_API_KEY` (`EMAIL_MODE=live` seulement après vérification du domaine dans Resend)
 - [ ] `PAYMENT_WAVE_NUMBER`, `PAYMENT_ORANGE_MONEY_NUMBER`, `PAYMENT_MTN_MOMO_NUMBER`, `PAYMENT_BANK_IBAN`
 
@@ -37,4 +38,14 @@ Aucune de ces actions n'est faite par la fusion du code. Elles touchent des serv
 
 ## Adresse IP et limite de débit
 
-Sur Vercel, l'adresse cliente vient de `x-vercel-forwarded-for` puis `x-real-ip` ; `x-forwarded-for` est ignoré. Si un autre proxy est placé devant l'application, ou si elle est hébergée ailleurs, ce proxy doit **écraser** ces en-têtes, sinon la limite de débit se contourne.
+Les en-têtes d'adresse ne sont lus que s'ils sont garantis :
+
+- sur Vercel : `x-vercel-forwarded-for` puis `x-real-ip` ;
+- hors Vercel avec `TRUSTED_PROXY=1` : `x-real-ip`, puis le **dernier** élément de `x-forwarded-for`, et `x-forwarded-host` / `x-forwarded-proto` pour l'origine. Ne l'activer que si le proxy **écrase** ces en-têtes et que l'application n'est joignable que par lui ;
+- sinon : aucun. Tous les visiteurs partagent alors la même limite (30 requêtes par minute).
+
+- [ ] Hébergement hors Vercel : `TRUSTED_PROXY=1` et proxy vérifié.
+
+Une seconde limite porte sur la cible (20 essais par quart d'heure pour le compte administrateur, une commande ou une demande SAV), quelle que soit l'adresse. Contrepartie : qui connaît l'e-mail administrateur ou un numéro de dossier peut le bloquer un quart d'heure.
+
+Si un autre proxy est placé **devant Vercel**, les clientes partagent son adresse : ce montage n'est pas pris en charge.

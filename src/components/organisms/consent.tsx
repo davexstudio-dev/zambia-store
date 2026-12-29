@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Button } from "@/components/atoms/button"
 import { setConsent, useConsent } from "@/lib/consent"
 import type { Locale } from "@/lib/i18n/config"
@@ -13,6 +14,10 @@ const COPY = {
     accept: "Accepter",
     refuse: "Seulement le catalogue",
     browse: "Voir le catalogue",
+    loading: "Chargement…",
+    withdraw: "Retirer mon consentement",
+    withdrawNote:
+      "Retirer efface de cet appareil le panier, les favoris, les codes de suivi et la copie hors ligne.",
   },
   en: {
     label: "Consent",
@@ -22,6 +27,10 @@ const COPY = {
     accept: "Accept",
     refuse: "Catalogue only",
     browse: "See the catalogue",
+    loading: "Loading…",
+    withdraw: "Withdraw my consent",
+    withdrawNote:
+      "Withdrawing erases the cart, favourites, tracking codes and offline copy from this device.",
   },
 } satisfies Record<Locale, unknown>
 
@@ -65,6 +74,34 @@ export function ConsentPrompt({ locale }: { locale: Locale }) {
       <Button onClick={() => setConsent("granted")} size="touch" type="button">
         {t.accept}
       </Button>
+      <Link
+        className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+        href={`/${locale}/catalogue`}
+      >
+        {t.browse}
+      </Link>
+    </div>
+  )
+}
+
+/** Way back from "Accept", on every public page. */
+export function ConsentWithdraw({ locale }: { locale: Locale }) {
+  const t = COPY[locale]
+  if (useConsent() !== "granted") return null
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-2 px-4 pb-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+      <p className="text-sm text-muted-foreground" id="consent-withdraw-note">
+        {t.withdrawNote}
+      </p>
+      <Button
+        aria-describedby="consent-withdraw-note"
+        onClick={() => setConsent("refused")}
+        size="touch-sm"
+        type="button"
+        variant="outline"
+      >
+        {t.withdraw}
+      </Button>
     </div>
   )
 }
@@ -86,7 +123,9 @@ export function ConsentGate({
     <div className="space-y-6">
       <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
       {consent === undefined ? (
-        <p className="text-sm text-muted-foreground">…</p>
+        <output aria-busy="true" className="block text-sm text-muted-foreground">
+          {COPY[locale].loading}
+        </output>
       ) : (
         <ConsentPrompt locale={locale} />
       )}

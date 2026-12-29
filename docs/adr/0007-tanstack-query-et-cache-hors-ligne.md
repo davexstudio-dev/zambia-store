@@ -18,3 +18,4 @@ Les panneaux appelaient l'API avec `useEffect` et `fetch`, sans cache ni invalid
 - Hors ligne, les prix affichés peuvent dater ; le serveur recalcule toujours le total à la commande.
 - Une page jamais consultée en ligne affiche une page de repli.
 - Changer la stratégie de cache demande de renommer le cache dans `public/sw.js`.
+- Un worker désinscrit peut encore servir les pages ouvertes : il n'écrit que si son cache existe, pour qu'un retrait du consentement (ADR 0006) reste effectif.

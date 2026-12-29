@@ -52,9 +52,10 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 
 - Catalogue in French and English with a category filter.
 - Visitor consent: before it, only the public catalogue (home, catalogue, product, blog) is usable and nothing is stored on the device ([ADR 0006](docs/adr/0006-consentement-visiteur-catalogue-public.md)).
+- Consent can be withdrawn from any public page; this erases the cart, favourites, tracking codes and offline copy, in every open tab.
 - Offline reading of already loaded public pages and saved orders, with an "Offline" / "Connection lost" badge and a minimal web app manifest ([ADR 0007](docs/adr/0007-tanstack-query-et-cache-hors-ligne.md)).
 - Client data through TanStack Query and oRPC; French/English error pages.
-- Content Security Policy, HSTS, same-origin check on `/rpc` mutations, server-side session check on every back-office page.
+- Content Security Policy, HSTS, canonical-origin check on every mutation, rate limits per client and per account or file number, bounded request bodies, server-side session check on every back-office page.
 - Product page, configurator (single or grouped order), cart kept on the device, guest checkout.
 - Order confirmation with a secret tracking code, bilingual PDF receipt, payment instructions.
 - Payment proof upload (PDF, PNG, JPEG, WEBP up to 5 MB) to a private Supabase bucket, checked by content.
@@ -81,9 +82,9 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 - No online payment: transfers are made outside the site and checked by hand.
 - E-mails are only sent when Resend is configured. In `sandbox` mode, or without a verified domain, they do not reach customers; the log says why.
 - The catalogue has no cut, fabric or price filter and no sorting in the interface, although the API offers them; no colour filter, because every colour is offered on every product.
-- Consent cannot be withdrawn from the interface: clearing the site data resets it.
 - Offline, nothing can be ordered or sent, and prices may be out of date.
-- The CSP keeps `'unsafe-inline'` for scripts, which Next.js needs on prerendered pages.
+- The CSP keeps `'unsafe-inline'` for scripts, which Next.js needs on prerendered pages ([ADR 0008](docs/adr/0008-csp-sans-nonce.md)).
+- Outside Vercel, client addresses are read only with `TRUSTED_PROXY=1`, behind a proxy that overwrites them; otherwise every visitor shares one rate limit.
 - No dark theme.
 - The two music tracks are short loops synthesised in the browser (author: this project, CC0 1.0). The owner has not yet listened to and approved them.
 - E-mail delivery through the real Resend service and the Vercel cron have not been exercised.
@@ -95,7 +96,7 @@ These are owner actions on remote services; none of them is done by merging code
 1. Apply all migrations in `drizzle/` to the Supabase project, then run `pnpm db:seed` if demo content is wanted. Until this is done, do not treat the remote data as protected.
 2. In Supabase Auth, disable public sign-up, require e-mail confirmation, and create the confirmed administrator account.
 3. Check that the `payment-proofs` bucket exists, is private and is limited to 5 MB.
-4. Set the Vercel variables: `ADMIN_EMAIL`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `SITE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_MODE`, and the `PAYMENT_*` values.
+4. Set the Vercel variables: `ADMIN_EMAIL`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `SITE_URL` (the exact address visitors use), `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_MODE`, and the `PAYMENT_*` values.
 5. Verify the sending domain in Resend before using `EMAIL_MODE=live`.
 
 ## Third-party assets

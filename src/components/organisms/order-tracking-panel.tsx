@@ -551,13 +551,14 @@ export function OrderTrackingPanel({
                   <ProofSection
                     key={order.orderNumber}
                     locale={locale}
-                    onUpdated={(updated) =>
+                    onUpdated={(updated) => {
+                      rememberState(updated)
                       setOpened((current) =>
                         current?.order.orderNumber === updated.orderNumber
                           ? { ...current, order: updated }
                           : current,
                       )
-                    }
+                    }}
                     order={order}
                     orderKey={opened.key}
                   />

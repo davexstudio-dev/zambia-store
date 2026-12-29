@@ -34,6 +34,10 @@ const STATUS: Record<ApiErrorKind, number> = {
   internal: 500,
 }
 
+export function apiErrorMessage(kind: ApiErrorKind, locale: Locale): string {
+  return MESSAGES[kind][locale]
+}
+
 export function localeFrom(headers: Headers): Locale {
   return headers.get("accept-language")?.trim().toLowerCase().startsWith("en") ? "en" : "fr"
 }
@@ -42,14 +46,43 @@ export function apiError(kind: ApiErrorKind, locale: Locale, headers?: HeadersIn
   const merged = new Headers(headers)
   merged.set("cache-control", "no-store")
   return NextResponse.json(
-    { error: MESSAGES[kind][locale] },
+    { error: apiErrorMessage(kind, locale) },
     { status: STATUS[kind], headers: merged },
   )
 }
 
-/** JSON body checked against a schema; `null` when it is absent or does not match. */
+/** The few JSON bodies of these routes are a handful of short fields. */
+const MAX_BODY_BYTES = 16 * 1024
+
+/**
+ * Reads at most `MAX_BODY_BYTES`, counting what actually arrives: `Content-Length` is only
+ * what the sender claims. `null` when the body is larger or is not JSON.
+ */
+async function readJson(request: Request): Promise<unknown> {
+  if (!request.body) return null
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"))
+  } catch {
+    return null
+  }
+}
+
+/** JSON body checked against a schema; `null` when it is absent, too large or does not match. */
 export async function parseBody<T>(request: Request, schema: z.ZodType<T>): Promise<T | null> {
-  const result = schema.safeParse(await request.json().catch(() => null))
+  const result = schema.safeParse(await readJson(request).catch(() => null))
   return result.success ? result.data : null
 }
 

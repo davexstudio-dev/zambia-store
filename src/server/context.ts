@@ -27,14 +27,16 @@ import {
 } from "./storage/proof-memory"
 import type { ProofStoragePort } from "./storage/proof-port"
 import type { StoragePort } from "./storage/types"
+import { forwardedValues, type ProxyTrust, proxyTrust } from "./trusted-proxy"
+
+export { proxyTrust } from "./trusted-proxy"
 
 export type AppDatabase = Db
 
 export type Context = ResponseHeadersPluginContext & {
   /**
-   * Identifiant du client pour la limitation de débit (adresse IP si connue).
-   * Sans en-tête d'adresse (dev/local), les clients partagent le compartiment "anonymous".
-   * Sur Vercel, `x-vercel-forwarded-for` est injecté par l'infrastructure.
+   * Identifiant du client pour la limitation de débit (adresse IP si elle est garantie).
+   * Sans proxy de confiance, tous les clients partagent le compartiment "anonymous".
    */
   clientKey: string
   reqHeaders?: Headers
@@ -62,26 +64,21 @@ export type MemoryContext = Context & {
 const MAX_CLIENT_KEY = 64
 
 /**
- * Extrait la clé client depuis les en-têtes HTTP :
- * 1. `x-vercel-forwarded-for` (réécrit par l'infrastructure Vercel)
- * 2. `x-real-ip`
- * 3. premier élément de `x-forwarded-for`, hors Vercel seulement : il est forgeable
- * 4. `"anonymous"` si aucun en-tête n'est présent.
- *
- * Hors Vercel, ces en-têtes ne valent que derrière un proxy inverse qui les réécrit.
+ * Extrait la clé client depuis les en-têtes que l'infrastructure garantit :
+ * - sur Vercel, `x-vercel-forwarded-for` puis `x-real-ip`, réécrits par la plateforme ;
+ * - derrière un proxy déclaré (`TRUSTED_PROXY=1`), `x-real-ip` puis le dernier élément de
+ *   `x-forwarded-for`, le seul que ce proxy a ajouté lui-même ;
+ * - sinon aucun en-tête : ils sont tous forgeables, la clé est `"anonymous"`.
  */
-export function clientKeyFrom(
-  headers: Headers,
-  onVercel: boolean = process.env.VERCEL === "1",
-): string {
-  const first = (name: string) =>
-    headers.get(name)?.split(",")[0]?.trim().slice(0, MAX_CLIENT_KEY) || undefined
-  return (
-    first("x-vercel-forwarded-for") ??
-    first("x-real-ip") ??
-    (onVercel ? undefined : first("x-forwarded-for")) ??
-    "anonymous"
-  )
+export function clientKeyFrom(headers: Headers, trust: ProxyTrust = proxyTrust()): string {
+  const first = (name: string) => forwardedValues(headers, name)[0]
+  const address =
+    trust === "vercel"
+      ? (first("x-vercel-forwarded-for") ?? first("x-real-ip"))
+      : trust === "proxy"
+        ? (first("x-real-ip") ?? forwardedValues(headers, "x-forwarded-for").at(-1))
+        : undefined
+  return address?.slice(0, MAX_CLIENT_KEY) ?? "anonymous"
 }
 
 export type CreateMemoryContextOptions = {

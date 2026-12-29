@@ -13,7 +13,7 @@ import { Modal } from "@/components/molecules/modal"
 import { NetworkBadge } from "@/components/molecules/network-badge"
 import { CartDrawer } from "@/components/organisms/cart-drawer"
 import { useCart } from "@/components/organisms/cart-lines"
-import { ConsentBanner } from "@/components/organisms/consent"
+import { ConsentBanner, ConsentWithdraw } from "@/components/organisms/consent"
 import { SiteFooter } from "@/components/organisms/site-footer"
 import type { Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
@@ -214,6 +214,8 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
       <ConsentBanner locale={locale} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+
+      <ConsentWithdraw locale={locale} />
 
       <Suspense fallback={null}>
         <SiteFooter locale={locale} />
