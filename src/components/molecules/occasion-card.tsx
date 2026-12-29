@@ -96,8 +96,7 @@ export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNum
   const [chosen, setChosen] = useState<SurveyOccasion | null>(null)
   const survey = useMutation(orpc.survey.submit.mutationOptions())
 
-  const send = () =>
-    survey.mutate({ orderNumber, ...answers, ...(chosen && { occasion: chosen }) })
+  const send = () => survey.mutate({ orderNumber, ...answers, ...(chosen && { occasion: chosen }) })
 
   const cardUrl = `/api/og/card?locale=${locale}${chosen ? `&occasion=${chosen}` : ""}`
   const empty = !chosen && Object.keys(answers).length === 0

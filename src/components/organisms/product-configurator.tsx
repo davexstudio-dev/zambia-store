@@ -33,8 +33,7 @@ const COPY = {
     size: "Taille",
     quantity: "Quantité",
     bulk: "Commande groupée",
-    bulkHint:
-      "Chaque ligne a sa couleur, sa matière, sa coupe, sa taille et sa quantité validées.",
+    bulkHint: "Chaque ligne a sa couleur, sa matière, sa coupe, sa taille et sa quantité validées.",
     line: "Ligne",
     colorLine: "Couleur ligne",
     materialLine: "Matière ligne",

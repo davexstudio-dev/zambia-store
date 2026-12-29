@@ -37,7 +37,9 @@ function parseOptions(text: string): CatalogOption[] {
 function printOptions(options: readonly CatalogOption[]): string {
   return options
     .map((o) =>
-      [o.id, o.labelFr, o.labelEn, o.supplementFcfa, o.gsm].filter((v) => v !== undefined).join(" ; "),
+      [o.id, o.labelFr, o.labelEn, o.supplementFcfa, o.gsm]
+        .filter((v) => v !== undefined)
+        .join(" ; "),
     )
     .join("\n")
 }

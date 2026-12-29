@@ -71,8 +71,7 @@ function getSideGeometry(styleId: string) {
       ? "M92 40 Q112 30 130 44 L136 116 Q114 124 90 116 Z"
       : "M96 38 Q112 30 126 42 L130 96 Q112 104 94 96 Z",
     hemLine: wide ? "M77 190 L146 190" : "M86 184 L136 184",
-    collar:
-      styleId === "polo" ? "M94 30 L108 46 L126 32 L122 24 Z" : "M94 29 Q110 40 126 33",
+    collar: styleId === "polo" ? "M94 30 L108 46 L126 32 L122 24 Z" : "M94 29 Q110 40 126 33",
   }
 }
 

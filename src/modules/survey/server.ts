@@ -10,7 +10,7 @@ import {
   SURVEY_UNSPECIFIED,
   type SurveyOccasion,
   type SurveySummary,
- } from "./domain"
+} from "./domain"
 
 export type SurveyDatabase = Pick<PgDatabase<PgQueryResultHKT, typeof schema>, "insert" | "select">
 

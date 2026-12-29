@@ -106,10 +106,7 @@
       "compositePrimaryKeys": {
         "blog_posts_slug_locale_pk": {
           "name": "blog_posts_slug_locale_pk",
-          "columns": [
-            "slug",
-            "locale"
-          ]
+          "columns": ["slug", "locale"]
         }
       },
       "uniqueConstraints": {},
@@ -170,12 +167,8 @@
           "name": "color_label_history_color_id_colors_id_fk",
           "tableFrom": "color_label_history",
           "tableTo": "colors",
-          "columnsFrom": [
-            "color_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["color_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -234,12 +227,8 @@
           "name": "color_labels_color_id_colors_id_fk",
           "tableFrom": "color_labels",
           "tableTo": "colors",
-          "columnsFrom": [
-            "color_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["color_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -247,10 +236,7 @@
       "compositePrimaryKeys": {
         "color_labels_color_id_locale_pk": {
           "name": "color_labels_color_id_locale_pk",
-          "columns": [
-            "color_id",
-            "locale"
-          ]
+          "columns": ["color_id", "locale"]
         }
       },
       "uniqueConstraints": {},
@@ -363,9 +349,7 @@
         "email_deliveries_dedupe_key_unique": {
           "name": "email_deliveries_dedupe_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "dedupe_key"
-          ]
+          "columns": ["dedupe_key"]
         }
       },
       "policies": {},
@@ -459,9 +443,7 @@
         "jobs_idempotency_key_unique": {
           "name": "jobs_idempotency_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "idempotency_key"
-          ]
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -545,12 +527,8 @@
           "name": "order_lines_order_id_orders_id_fk",
           "tableFrom": "order_lines",
           "tableTo": "orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -614,12 +592,8 @@
           "name": "order_status_history_order_id_orders_id_fk",
           "tableFrom": "order_status_history",
           "tableTo": "orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -758,16 +732,12 @@
         "orders_order_number_unique": {
           "name": "orders_order_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "order_number"
-          ]
+          "columns": ["order_number"]
         },
         "orders_idempotency_key_unique": {
           "name": "orders_idempotency_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "idempotency_key"
-          ]
+          "columns": ["idempotency_key"]
         }
       },
       "policies": {},
@@ -840,12 +810,8 @@
           "name": "payment_proofs_order_id_orders_id_fk",
           "tableFrom": "payment_proofs",
           "tableTo": "orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -855,9 +821,7 @@
         "payment_proofs_object_key_unique": {
           "name": "payment_proofs_object_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "object_key"
-          ]
+          "columns": ["object_key"]
         }
       },
       "policies": {},
@@ -981,9 +945,7 @@
         "products_slug_unique": {
           "name": "products_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -1063,12 +1025,8 @@
           "name": "sav_messages_request_id_sav_requests_id_fk",
           "tableFrom": "sav_messages",
           "tableTo": "sav_requests",
-          "columnsFrom": [
-            "request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["request_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1146,9 +1104,7 @@
         "sav_requests_sav_number_unique": {
           "name": "sav_requests_sav_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sav_number"
-          ]
+          "columns": ["sav_number"]
         }
       },
       "policies": {},
