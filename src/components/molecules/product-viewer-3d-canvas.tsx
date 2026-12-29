@@ -2,23 +2,30 @@
 
 import { useEffect, useRef } from "react"
 import * as THREE from "three"
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+
+import { createTeeModel } from "./tee-model-3d"
 
 export type ProductViewer3DCanvasProps = {
   hex: string
   styleId: string
-  materialWeight: string
+  gsm: number | null
   reducedMotion: boolean
+  locale?: "fr" | "en"
 }
 
-/**
- * Rendu 3D simplifié (Three.js uniquement dans ce chunk chargé à la demande via next/dynamic).
- * Représente un tee-shirt géométrique paramétré par couleur, coupe et grammage.
- */
+const LABEL = {
+  fr: "Modèle 3D simplifié, orientable avec les flèches, zoom avec plus et moins",
+  en: "Simplified 3D model, turn with the arrow keys, zoom with plus and minus",
+}
+
+/** Rendu 3D simplifié : Three.js ne vit que dans ce chunk, chargé à la demande. */
 export default function ProductViewer3DCanvas({
   hex,
   styleId,
-  materialWeight,
+  gsm,
   reducedMotion,
+  locale = "fr",
 }: ProductViewer3DCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
 
@@ -31,86 +38,75 @@ export default function ProductViewer3DCanvas({
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100)
-    camera.position.set(0, 0.2, 4.2)
+    camera.position.set(0, 0.2, 4.6)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     renderer.setSize(width, height)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    container.innerHTML = ""
-    container.appendChild(renderer.domElement)
+    container.replaceChildren(renderer.domElement)
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9)
-    scene.add(ambientLight)
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.1)
-    directionalLight.position.set(2, 4, 3)
-    scene.add(directionalLight)
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.3)
+    sun.position.set(2, 4, 3)
+    scene.add(sun)
+    const back = new THREE.DirectionalLight(0xffffff, 0.5)
+    back.position.set(-3, 1, -3)
+    scene.add(back)
 
-    const isOversize = styleId === "oversize"
-    const isHeavy = materialWeight.includes("240") || materialWeight.includes("280")
-    const shirtGroup = new THREE.Group()
+    const model = createTeeModel({ hex, styleId, gsm })
+    scene.add(model.group)
 
-    const fabricMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(hex),
-      roughness: isHeavy ? 0.92 : 0.78,
-      metalness: 0.04,
-    })
+    const render = () => renderer.render(scene, camera)
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enablePan = false
+    controls.minDistance = 3
+    controls.maxDistance = 7
+    controls.addEventListener("change", render)
 
-    // Torse simplifié
-    const torsoGeometry = new THREE.BoxGeometry(
-      isOversize ? 1.85 : 1.5,
-      isOversize ? 2.1 : 1.95,
-      isHeavy ? 0.42 : 0.34,
-    )
-    const torso = new THREE.Mesh(torsoGeometry, fabricMaterial)
-    shirtGroup.add(torso)
-
-    // Manches simplifiées
-    const sleeveGeometry = new THREE.BoxGeometry(
-      isOversize ? 0.72 : 0.55,
-      isOversize ? 0.95 : 0.72,
-      isHeavy ? 0.36 : 0.28,
-    )
-    const leftSleeve = new THREE.Mesh(sleeveGeometry, fabricMaterial)
-    leftSleeve.position.set(isOversize ? -1.16 : -0.96, 0.55, 0)
-    leftSleeve.rotation.z = isOversize ? 0.45 : 0.38
-    shirtGroup.add(leftSleeve)
-
-    const rightSleeve = new THREE.Mesh(sleeveGeometry, fabricMaterial)
-    rightSleeve.position.set(isOversize ? 1.16 : 0.96, 0.55, 0)
-    rightSleeve.rotation.z = isOversize ? -0.45 : -0.38
-    shirtGroup.add(rightSleeve)
-
-    scene.add(shirtGroup)
-
+    // Rotation de présentation, arrêtée au premier geste ; aucune si les animations sont réduites.
     let frameId = 0
-    const renderFrame = () => {
-      if (!reducedMotion) {
-        shirtGroup.rotation.y += 0.008
-      }
-      renderer.render(scene, camera)
-      if (!reducedMotion) {
-        frameId = window.requestAnimationFrame(renderFrame)
-      }
+    const stop = () => window.cancelAnimationFrame(frameId)
+    const spin = () => {
+      model.group.rotation.y += 0.008
+      render()
+      frameId = window.requestAnimationFrame(spin)
     }
-    renderFrame()
+    controls.addEventListener("start", stop)
+    render()
+    if (!reducedMotion) spin()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const turn = { ArrowLeft: -0.2, ArrowRight: 0.2 }[event.key]
+      const zoom = { "+": 0.9, "-": 1.1 }[event.key]
+      if (!turn && !zoom) return
+      event.preventDefault()
+      stop()
+      if (turn) model.group.rotation.y += turn
+      if (zoom) camera.position.multiplyScalar(zoom)
+      controls.update()
+      render()
+    }
+    container.addEventListener("keydown", onKeyDown)
 
     return () => {
-      if (frameId) window.cancelAnimationFrame(frameId)
-      torsoGeometry.dispose()
-      sleeveGeometry.dispose()
-      fabricMaterial.dispose()
+      stop()
+      container.removeEventListener("keydown", onKeyDown)
+      controls.dispose()
+      model.dispose()
       renderer.dispose()
-      container.innerHTML = ""
+      container.replaceChildren()
     }
-  }, [hex, styleId, materialWeight, reducedMotion])
+  }, [hex, styleId, gsm, reducedMotion])
 
   return (
     <div
-      aria-label={`Modèle 3D simplifié (${materialWeight})`}
-      className="h-[min(52vh,360px)] w-full overflow-hidden rounded-sm border border-border bg-muted/40"
+      aria-label={`${LABEL[locale]}${gsm ? ` (${gsm} g/m²)` : ""}`}
+      className="h-[min(52vh,360px)] w-full cursor-grab overflow-hidden rounded-sm border border-border bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
       data-testid="three-d-canvas"
       ref={containerRef}
-      role="img"
+      role="application"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the 3D view is turned with the keyboard
+      tabIndex={0}
     />
   )
 }

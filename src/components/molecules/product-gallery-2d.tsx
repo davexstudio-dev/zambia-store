@@ -1,17 +1,31 @@
 "use client"
 
+import Image from "next/image"
 import { useState } from "react"
 
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import { cn } from "@/lib/utils"
-
-export type GalleryAngle = "front" | "back" | "detail"
-
-const ANGLES: readonly GalleryAngle[] = ["front", "back", "detail"]
+import { PRODUCT_VIEWS, type ProductPhotos, type ProductView } from "@/modules/catalog/domain"
 
 const COPY = {
-  fr: { preview: "Aperçu 2D", front: "Face", back: "Dos", detail: "Détail" },
-  en: { preview: "2D preview", front: "Front", back: "Back", detail: "Detail" },
+  fr: {
+    preview: "Aperçu 2D",
+    front: "Face",
+    back: "Dos",
+    side: "Côté",
+    detail: "Détail",
+    photo: "Photo du produit ; sa couleur peut différer de votre choix.",
+    drawing: "Modèle simplifié (dessin), en attendant les photos.",
+  },
+  en: {
+    preview: "2D preview",
+    front: "Front",
+    back: "Back",
+    side: "Side",
+    detail: "Detail",
+    photo: "Product photo; its colour may differ from your choice.",
+    drawing: "Simplified drawing until photos are available.",
+  },
 }
 
 export type ProductGallery2DProps = {
@@ -19,6 +33,7 @@ export type ProductGallery2DProps = {
   label: string
   styleId: string
   materialId?: string
+  photos?: ProductPhotos
   locale?: "fr" | "en"
   className?: string
 }
@@ -32,30 +47,43 @@ export function ProductGallery2D({
   label,
   styleId,
   materialId,
+  photos,
   locale = "fr",
   className,
 }: ProductGallery2DProps) {
   const t = COPY[locale]
-  const [angle, setAngle] = useState<GalleryAngle>("front")
+  const [angle, setAngle] = useState<ProductView>("front")
+  const photo = photos?.[angle]
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div
         aria-label={`${t.preview} ${t[angle]} — ${label}`}
-        className="flex h-[min(52vh,360px)] w-full items-center justify-center rounded-sm border border-border bg-muted/40 p-6"
+        className="relative flex h-[min(52vh,360px)] w-full items-center justify-center overflow-hidden rounded-sm border border-border bg-muted/40 p-6"
         role="img"
       >
-        <TeeSilhouetteSvg
-          angle={angle}
-          className="max-h-64"
-          hex={hex}
-          materialId={materialId}
-          styleId={styleId}
-        />
+        {photo ? (
+          <Image
+            alt=""
+            className="object-contain"
+            fill
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            src={photo}
+          />
+        ) : (
+          <TeeSilhouetteSvg
+            angle={angle}
+            className="max-h-64"
+            hex={hex}
+            materialId={materialId}
+            styleId={styleId}
+          />
+        )}
       </div>
+      <p className="text-xs text-muted-foreground">{photo ? t.photo : t.drawing}</p>
 
       <div className="flex gap-2">
-        {ANGLES.map((item) => {
+        {PRODUCT_VIEWS.map((item) => {
           const active = item === angle
           return (
             <button

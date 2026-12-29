@@ -12,26 +12,32 @@ import {
   type CatalogOption,
   PRODUCT_CATEGORIES,
   PRODUCT_SIZES,
+  PRODUCT_VIEWS,
   type ProductCategory,
 } from "@/modules/catalog/domain"
 
-/** One option per line: identifier ; French label ; English label ; extra price in FCFA. */
+const VIEW_LABELS = { front: "Face", back: "Dos", side: "Côté", detail: "Détail" }
+
+/** One option per line: id ; French label ; English label ; extra price in FCFA ; g/m² (fabrics). */
 function parseOptions(text: string): CatalogOption[] {
   return text
     .split("\n")
     .map((line) => line.split(";").map((part) => part.trim()))
     .filter(([id]) => id)
-    .map(([id = "", labelFr = "", labelEn = "", price = "0"]) => ({
+    .map(([id = "", labelFr = "", labelEn = "", price = "0", gsm = ""]) => ({
       id,
       labelFr,
       labelEn,
       supplementFcfa: Number.parseInt(price, 10) || 0,
+      ...(Number.parseInt(gsm, 10) ? { gsm: Number.parseInt(gsm, 10) } : {}),
     }))
 }
 
 function printOptions(options: readonly CatalogOption[]): string {
   return options
-    .map((o) => `${o.id} ; ${o.labelFr} ; ${o.labelEn} ; ${o.supplementFcfa}`)
+    .map((o) =>
+      [o.id, o.labelFr, o.labelEn, o.supplementFcfa, o.gsm].filter((v) => v !== undefined).join(" ; "),
+    )
     .join("\n")
 }
 
@@ -66,6 +72,9 @@ export function AdminProductForm({
       materials,
       styles,
       sizes,
+      photos: Object.fromEntries(
+        PRODUCT_VIEWS.map((view) => [view, text(`photo-${view}`)]).filter(([, path]) => path),
+      ),
       // Every combination of the listed fabrics, cuts and sizes is offered.
       allowedCombinations: materials.flatMap((material) =>
         styles.flatMap((style) =>
@@ -137,7 +146,7 @@ export function AdminProductForm({
       {field("price", "Prix de base (FCFA)", String(product?.basePriceFcfa ?? ""), "number")}
       {area(
         "materials",
-        "Matières (une par ligne : id ; nom FR ; nom EN ; supplément)",
+        "Matières (une par ligne : id ; nom FR ; nom EN ; supplément ; grammage g/m²)",
         printOptions(product?.materials ?? []),
       )}
       {area(
@@ -145,6 +154,22 @@ export function AdminProductForm({
         "Coupes (une par ligne : id ; nom FR ; nom EN ; supplément)",
         printOptions(product?.styles ?? []),
       )}
+      <fieldset className="grid gap-3">
+        <legend className="text-sm font-medium">
+          Photos (facultatif, fichiers du dossier public, ex. /produits/tee-face.webp)
+        </legend>
+        {PRODUCT_VIEWS.map((view) => (
+          <div className="flex flex-col gap-1.5" key={view}>
+            <Label htmlFor={`${prefix}-photo-${view}`}>{VIEW_LABELS[view]}</Label>
+            <Input
+              className="min-h-11 text-base"
+              defaultValue={product?.photos?.[view] ?? ""}
+              id={`${prefix}-photo-${view}`}
+              name={`photo-${view}`}
+            />
+          </div>
+        ))}
+      </fieldset>
       <fieldset className="flex flex-wrap gap-3">
         <legend className="text-sm font-medium">Tailles</legend>
         {PRODUCT_SIZES.map((size) => (

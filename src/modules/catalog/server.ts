@@ -13,6 +13,7 @@ import type {
   AllowedCombination,
   CatalogOption,
   ProductCategory,
+  ProductPhotos,
   PublicProductDetail,
   PublicProductSummary,
 } from "./domain"
@@ -40,6 +41,7 @@ function mapAdminProduct(row: ProductRow): AdminProduct {
     styles: JSON.parse(row.stylesJson) as CatalogOption[],
     sizes: JSON.parse(row.sizesJson) as string[],
     allowedCombinations: JSON.parse(row.allowedCombinationsJson) as AllowedCombination[],
+    photos: JSON.parse(row.photosJson) as ProductPhotos,
     createdAt: new Date(row.createdAtMs).toISOString(),
     updatedAt: new Date(row.updatedAtMs).toISOString(),
   }
@@ -64,6 +66,7 @@ function mapPublicDetail(row: ProductRow, locale: Locale): PublicProductDetail {
     styles: JSON.parse(row.stylesJson) as CatalogOption[],
     sizes: JSON.parse(row.sizesJson) as string[],
     allowedCombinations: JSON.parse(row.allowedCombinationsJson) as AllowedCombination[],
+    photos: JSON.parse(row.photosJson) as ProductPhotos,
   }
 }
 
@@ -183,6 +186,7 @@ export async function createProduct(
       stylesJson: JSON.stringify(input.styles),
       sizesJson: JSON.stringify(input.sizes),
       allowedCombinationsJson: JSON.stringify(input.allowedCombinations),
+      photosJson: JSON.stringify(input.photos ?? {}),
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
     })
@@ -226,6 +230,7 @@ export async function updateProduct(
       stylesJson: JSON.stringify(input.styles),
       sizesJson: JSON.stringify(input.sizes),
       allowedCombinationsJson: JSON.stringify(input.allowedCombinations),
+      ...(input.photos === undefined ? {} : { photosJson: JSON.stringify(input.photos) }),
       updatedAtMs: nowMs,
     })
     .where(eq(products.id, input.id))
@@ -289,14 +294,20 @@ const option = (id: string, labelFr: string, labelEn: string, supplementFcfa = 0
   supplementFcfa,
 })
 
+/** Matière : le grammage est aussi enregistré comme nombre. */
+const fabric = (id: string, labelFr: string, labelEn: string, gsm: number, supplementFcfa = 0) => ({
+  ...option(id, labelFr, labelEn, supplementFcfa),
+  gsm,
+})
+
 const PLAIN_MATERIALS = [
-  option("coton_180", "Coton 180 g/m²", "Cotton 180 gsm"),
-  option("polyester_160", "Polyester 160 g/m²", "Polyester 160 gsm", 500),
-  option("lin_170", "Lin 170 g/m²", "Linen 170 gsm", 2_500),
-  option("stretch_200", "Coton stretch 200 g/m²", "Stretch cotton 200 gsm", 1_500),
+  fabric("coton_180", "Coton 180 g/m²", "Cotton 180 gsm", 180),
+  fabric("polyester_160", "Polyester 160 g/m²", "Polyester 160 gsm", 160, 500),
+  fabric("lin_170", "Lin 170 g/m²", "Linen 170 gsm", 170, 2_500),
+  fabric("stretch_200", "Coton stretch 200 g/m²", "Stretch cotton 200 gsm", 200, 1_500),
 ]
 const NECKS = [option("col_rond", "Col rond", "Crew neck"), option("col_v", "Col V", "V-neck", 500)]
-const POLO_MATERIALS = [option("pique_220", "Maille piquée 220 g/m²", "Piqué knit 220 gsm")]
+const POLO_MATERIALS = [fabric("pique_220", "Maille piquée 220 g/m²", "Piqué knit 220 gsm", 220)]
 const POLO_STYLES = [option("polo", "Polo", "Polo")]
 
 const DEMO_PRODUCTS: readonly CreateProductInput[] = [
@@ -341,13 +352,8 @@ const DEMO_PRODUCTS: readonly CreateProductInput[] = [
     isPublished: true,
     isDemo: true,
     materials: [
-      { id: "coton_180", labelFr: "Coton 180 g/m²", labelEn: "Cotton 180 gsm", supplementFcfa: 0 },
-      {
-        id: "coton_240",
-        labelFr: "Coton épais 240 g/m²",
-        labelEn: "Heavy cotton 240 gsm",
-        supplementFcfa: 2_000,
-      },
+      fabric("coton_180", "Coton 180 g/m²", "Cotton 180 gsm", 180),
+      fabric("coton_240", "Coton épais 240 g/m²", "Heavy cotton 240 gsm", 240, 2_000),
     ],
     styles: [
       { id: "classique", labelFr: "Classique", labelEn: "Classic", supplementFcfa: 0 },
@@ -371,18 +377,8 @@ const DEMO_PRODUCTS: readonly CreateProductInput[] = [
     isPublished: true,
     isDemo: true,
     materials: [
-      {
-        id: "coton_240",
-        labelFr: "Coton épais 240 g/m²",
-        labelEn: "Heavy cotton 240 gsm",
-        supplementFcfa: 0,
-      },
-      {
-        id: "coton_280",
-        labelFr: "Coton premium 280 g/m²",
-        labelEn: "Premium cotton 280 gsm",
-        supplementFcfa: 3_000,
-      },
+      fabric("coton_240", "Coton épais 240 g/m²", "Heavy cotton 240 gsm", 240),
+      fabric("coton_280", "Coton premium 280 g/m²", "Premium cotton 280 gsm", 280, 3_000),
     ],
     styles: [{ id: "oversize", labelFr: "Oversize", labelEn: "Oversize", supplementFcfa: 0 }],
     sizes: ["M", "L", "XL", "XXL"],

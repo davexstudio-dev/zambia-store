@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import {
   calculateLinePrice,
   calculateOrderTotal,
+  materialGsm,
   PricingError,
   type PublicProductDetail,
 } from "@/modules/catalog/domain"
@@ -222,10 +223,12 @@ export function ProductConfigurator({
     <div className="flex flex-col gap-6 pb-24">
       <div className="grid gap-6 lg:grid-cols-2">
         <ProductViewerToggle
+          gsm={materialGsm(product.materials.find((m) => m.id === selectedMaterialId))}
           hex={selectedColor?.hex ?? "gray"}
           label={selectedColor?.label ?? product.name}
           locale={locale}
           materialId={selectedMaterialId}
+          photos={product.photos}
           styleId={selectedStyleId}
         />
 

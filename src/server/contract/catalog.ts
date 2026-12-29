@@ -13,6 +13,16 @@ const optionSchema = z.object({
   labelFr: z.string().min(1),
   labelEn: z.string().min(1),
   supplementFcfa: z.number().int().nonnegative(),
+  gsm: z.number().int().min(50).max(999).optional(),
+})
+
+// Chemin d'un fichier du site : aucune image distante.
+const photoPathSchema = z.string().regex(/^\/(?!\/)[\w./-]+\.(jpe?g|png|webp|avif)$/i)
+const photosSchema = z.object({
+  front: photoPathSchema.optional(),
+  back: photoPathSchema.optional(),
+  side: photoPathSchema.optional(),
+  detail: photoPathSchema.optional(),
 })
 
 const comboSchema = z.object({
@@ -36,6 +46,7 @@ const publicDetailSchema = publicSummarySchema.extend({
   styles: z.array(optionSchema),
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
+  photos: photosSchema,
 })
 
 const adminProductSchema = z.object({
@@ -53,6 +64,7 @@ const adminProductSchema = z.object({
   styles: z.array(optionSchema),
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
+  photos: photosSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -71,6 +83,7 @@ const productInputSchema = z.object({
   styles: z.array(optionSchema).min(1),
   sizes: z.array(z.string().min(1)).min(1),
   allowedCombinations: z.array(comboSchema).min(1),
+  photos: photosSchema.optional(),
 })
 
 export const catalogContract = {

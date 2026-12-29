@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "photos_json" text DEFAULT '{}' NOT NULL;

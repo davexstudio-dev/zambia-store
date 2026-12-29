@@ -59,6 +59,30 @@ describe("PriceFcfa et ProductGallery2D", () => {
   })
 })
 
+describe("Galerie 2D : angle latéral et photos", () => {
+  it("propose face, dos, côté et détail", () => {
+    render(<ProductGallery2D hex="#090909" label="Noir profond" styleId="oversize" />)
+    for (const name of ["Face", "Dos", "Côté", "Détail"]) {
+      fireEvent.click(screen.getByRole("button", { name }))
+      expect(screen.getByRole("img", { name: new RegExp(name) })).toBeTruthy()
+    }
+  })
+
+  it("montre la photo du produit quand elle existe, sinon la silhouette", () => {
+    const { container } = render(
+      <ProductGallery2D
+        hex="#090909"
+        label="Noir profond"
+        photos={{ side: "/produits/tee-cote.webp" }}
+        styleId="classique"
+      />,
+    )
+    expect(container.querySelector("img")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Côté" }))
+    expect(container.querySelector("img")?.getAttribute("src")).toContain("tee-cote.webp")
+  })
+})
+
 describe("ProductConfigurator (standard et commande groupée)", () => {
   it("met à jour le prix total en mode standard et signale une combinaison invalide", () => {
     const onAdd = vi.fn()

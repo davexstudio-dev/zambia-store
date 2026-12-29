@@ -51,7 +51,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 ### Implemented and covered by tests on a local stack
 
 - Catalogue in French and English with filters (category, cut, fabric, maximum price) and sorting.
-- Product page, configurator (single or grouped order), cart kept on the device, guest checkout.
+- Product page, configurator (single order, or a group order with its own colour, fabric, cut, size and quantity on each line), cart kept on the device, guest checkout.\n- Product views from front, back, side and detail, and an on-demand 3D view (simplified model) that turns and zooms; its thickness follows the fabric weight.
 - Order confirmation with a secret tracking code, PDF receipt, payment instructions.
 - Payment proof upload (PDF, PNG, JPEG, WEBP up to 5 MB) to a private Supabase bucket, checked by content.
 - Order tracking; the administrator views the proof, accepts or rejects it, validates and ships. An order cannot be validated without an accepted proof.
@@ -59,7 +59,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 - Administration: products, colour names and their history, settings, job queue, e-mail log with retry, survey results.
 - Job queue with retries, data retention and anonymisation, run after requests and by a daily cron.
 - Row level security on every table, with no public access through the Supabase Data API.
-- Optional survey and congratulations card, blog, muted-by-default background music.
+- Congratulations card after every order (personalised when an occasion is chosen) and an optional survey that needs no occasion, blog, muted-by-default background music.
 
 ### Simulated (labelled SIMULÉ in the interface)
 
@@ -77,7 +77,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 - No online payment: transfers are made outside the site and checked by hand.
 - E-mails are only sent when Resend is configured. In `sandbox` mode, or without a verified domain, they do not reach customers; the log says why.
 - No colour filter in the catalogue, because every colour is offered on every product.
-- No dark theme.
+- No dark theme.\n- No product photos are supplied: the views are drawings. To add one, put the file in `public/` and enter its path (for example `/produits/tee-face.webp`) in the product form; remote image addresses are refused.
 - The two music tracks are short loops synthesised in the browser (author: this project, CC0 1.0). The owner has not yet listened to and approved them.
 - E-mail delivery through the real Resend service and the Vercel cron have not been exercised.
 

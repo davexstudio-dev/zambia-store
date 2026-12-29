@@ -248,6 +248,31 @@ test("a customer opens a support request and reads the answer", async ({
   await expect(page.getByText("Oui, rapportez-le au point de retrait.")).toBeVisible()
 })
 
+test("the product is shown from four angles and in a 3D view that turns", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/fr/produits/tee-uni-classique")
+  await page.getByRole("button", { name: "Côté" }).click()
+  await expect(page.getByRole("img", { name: /Aperçu 2D Côté/ })).toBeVisible()
+
+  await page.getByRole("button", { name: "Activer la vue 3D" }).click()
+  const viewer = page.getByTestId("three-d-canvas")
+  await expect(viewer.locator("canvas")).toBeVisible()
+  await expect(viewer).toHaveAccessibleName(/180 g\/m²/)
+  await viewer.scrollIntoViewIfNeeded()
+  const before = await viewer.screenshot()
+  const box = await viewer.boundingBox()
+  if (!box) throw new Error("no 3D viewer box")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 8 })
+  await page.mouse.up()
+  expect((await viewer.screenshot()).equals(before)).toBe(false)
+  await checkPage(page)
+
+  await page.getByRole("button", { name: "Revenir à la vue 2D" }).click()
+  await expect(page.getByRole("button", { name: "Côté" })).toBeVisible()
+})
+
 test("the colour picked on the home page opens the product page", async ({ page }) => {
   for (const { path, color, cta } of [
     { path: "/fr", color: "Rouge latérite", cta: "Choisir ma taille" },

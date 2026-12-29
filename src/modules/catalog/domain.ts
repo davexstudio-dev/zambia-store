@@ -4,11 +4,25 @@ export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]
 export const PRODUCT_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const
 export type ProductSize = (typeof PRODUCT_SIZES)[number]
 
+export const PRODUCT_VIEWS = ["front", "back", "side", "detail"] as const
+export type ProductView = (typeof PRODUCT_VIEWS)[number]
+
+/** Vraies photos d'un produit, servies par le site ; la silhouette remplace celles qui manquent. */
+export type ProductPhotos = Partial<Record<ProductView, string>>
+
 export type CatalogOption = {
   id: string
   labelFr: string
   labelEn: string
   supplementFcfa: number
+  /** Grammage en g/m², pour les matières. */
+  gsm?: number
+}
+
+/** Grammage d'une matière ; les données antérieures au champ `gsm` le portent dans le libellé. */
+export function materialGsm(material: CatalogOption | undefined): number | null {
+  if (!material) return null
+  return material.gsm ?? (Number(/(\d{2,3})\s*g/.exec(material.labelFr)?.[1]) || null)
 }
 
 export type AllowedCombination = {
@@ -122,6 +136,7 @@ export type PublicProductDetail = PublicProductSummary & {
   styles: CatalogOption[]
   sizes: string[]
   allowedCombinations: AllowedCombination[]
+  photos?: ProductPhotos
 }
 
 export type AdminProduct = {
@@ -139,6 +154,7 @@ export type AdminProduct = {
   styles: CatalogOption[]
   sizes: string[]
   allowedCombinations: AllowedCombination[]
+  photos?: ProductPhotos
   createdAt: string
   updatedAt: string
 }
