@@ -22,7 +22,7 @@ async function TrackingLoader({ params, searchParams }: Props) {
     notFound()
   }
   const { order = "" } = await searchParams
-  return <OrderTrackingPanel initialOrderNumber={order} locale={locale} />
+  return <OrderTrackingPanel key={order} initialOrderNumber={order} locale={locale} />
 }
 
 export default function TrackingPage(props: Props) {

@@ -2,7 +2,6 @@
 
 import { Menu01Icon, ShoppingCart01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import dynamic from "next/dynamic"
 import Link from "next/link"
 import { Suspense, useState } from "react"
 import { Badge } from "@/components/atoms/badge"
@@ -22,15 +21,9 @@ import { getDictionary } from "@/lib/i18n/dictionaries"
 import { useHydrated } from "@/lib/use-hydrated"
 import { useCartStore } from "@/stores/cart-store"
 
-const FooterPrototype = dynamic(() =>
-  import("@/components/organisms/footer-prototype").then((module) => module.FooterPrototype),
-)
-
 export type PublicTemplateProps = {
   locale: Locale
   children: React.ReactNode
-  /** Prototype : autorise `?variant=A` à `E` sur le pied de page, jamais en production. */
-  footerPrototype?: boolean
 }
 
 /**
@@ -38,7 +31,7 @@ export type PublicTemplateProps = {
  * En-tête compact avec marque graphique, lecteur audio, sélecteur FR | EN,
  * accès direct 1-tap Catalogue / Suivi / SAV sur mobile, et panier.
  */
-export function PublicTemplate({ locale, children, footerPrototype = false }: PublicTemplateProps) {
+export function PublicTemplate({ locale, children }: PublicTemplateProps) {
   const dict = getDictionary(locale)
   const hydrated = useHydrated()
   const cartItems = useCartStore((state) => state.items)
@@ -228,13 +221,9 @@ export function PublicTemplate({ locale, children, footerPrototype = false }: Pu
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
 
-      {footerPrototype && locale === "fr" ? (
-        <Suspense fallback={<SiteFooter locale={locale} />}>
-          <FooterPrototype fallback={<SiteFooter locale={locale} />} />
-        </Suspense>
-      ) : (
+      <Suspense fallback={null}>
         <SiteFooter locale={locale} />
-      )}
+      </Suspense>
     </div>
   )
 }

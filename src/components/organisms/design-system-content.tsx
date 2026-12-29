@@ -23,7 +23,7 @@ import { Showcase } from "@/components/molecules/showcase"
 import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import { ButtonShowcase } from "@/components/organisms/button-showcase"
-import { FooterPrototypeGallery } from "@/components/organisms/footer-prototype"
+import { SiteFooter } from "@/components/organisms/site-footer"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
 
@@ -208,14 +208,16 @@ export function DesignSystemContent() {
         <Showcase.End />
       </Showcase>
 
-      <Showcase name="Pied de page (prototype)">
-        <Showcase.Title level="prototype" />
+      <Showcase name="SiteFooter">
+        <Showcase.Title level="organisme" />
         <Showcase.Description>
-          Cinq variantes à départager, aussi visibles sur les pages /fr via{" "}
-          <code>?variant=A..E</code>. Coordonnées fictives.
+          Pied de page public « Suivi d&apos;abord », en français et en anglais. Le champ ouvre la
+          page de suivi avec le numéro prérempli ; ce bloc est absent de la page de suivi.
         </Showcase.Description>
         <Showcase.Preview>
-          <FooterPrototypeGallery />
+          <div className="w-full min-w-0">
+            <SiteFooter locale="fr" />
+          </div>
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>

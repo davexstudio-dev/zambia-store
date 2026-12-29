@@ -23,7 +23,7 @@ async function SavLoader({ params, searchParams }: Props) {
     notFound()
   }
   const { order = "" } = await searchParams
-  return <PublicSavPanel initialOrderNumber={order} locale={locale} />
+  return <PublicSavPanel key={order} initialOrderNumber={order} locale={locale} />
 }
 
 export default function SavPage(props: Props) {

@@ -77,7 +77,7 @@
 - **SAV** [validé par David, 28/12/2026] : message d'abord ; objet, numéro de commande et e-mail tiennent sous le message, dans le même cadre.
 - **Studio** [validé par David, 28/12/2026] : établi, réglages à côté d'un grand aperçu.
 - **Connexion** [proposé, 29/12/2026] : deux volets, panneau noir avec le Z de la marque, puis formulaire sans carte. Il n'existe pas de connexion cliente : la commande se fait sans compte.
-- **Pied de page** [en attente du choix de David] : cinq variantes, `?variant=A` à `E` sur les pages /fr, hors production. A Plan du site, B Suivi d'abord (recommandée), C Enseigne, D Infos pratiques, E Parcours.
+- **Pied de page** [option B validée par David, 29/12/2026] : `SiteFooter`, « Suivi d'abord ». Fond noir, un champ « Numéro de commande » qui ouvre `/suivi` prérempli, puis une ligne de liens. Le champ est absent de la page de suivi, où il ferait doublon.
 - **Page de démonstration** : `/design-system`, `noindex`.
 
 ## 8. Registres shadcn autorisés

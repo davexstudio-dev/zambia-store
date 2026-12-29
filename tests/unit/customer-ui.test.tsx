@@ -6,10 +6,20 @@ import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
 import { ProductPurchase } from "@/components/organisms/product-purchase"
 import { PublicSavPanel } from "@/components/organisms/public-sav-panel"
+import { SiteFooter } from "@/components/organisms/site-footer"
 import { rpc } from "@/lib/rpc-client"
 import type { PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
+
+const { pathname } = vi.hoisted(() => ({ pathname: { current: "/fr" } }))
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => pathname.current,
+}))
+vi.mock("next/form", () => ({
+  default: (props: React.ComponentProps<"form">) => <form {...props} />,
+}))
 
 vi.mock("@/lib/rpc-client", () => ({
   rpc: {
@@ -293,5 +303,26 @@ describe("payment methods", () => {
     expect(resolvePaymentMethods({}).every((method) => method.isDemo)).toBe(true)
     const wave = resolvePaymentMethods({ wave: "+225 01 02 03 04 05" }).find((m) => m.id === "wave")
     expect(wave).toMatchObject({ value: "+225 01 02 03 04 05", isDemo: false })
+  })
+})
+
+describe("Pied de page", () => {
+  it.each([
+    ["fr", "Numéro de commande", "Service après-vente (SAV)"],
+    ["en", "Order number", "After-sales support"],
+  ] as const)("mène au suivi et aux vraies pages (%s)", (locale, field, support) => {
+    pathname.current = `/${locale}`
+    render(<SiteFooter locale={locale} />)
+    const input = screen.getByLabelText(field) as HTMLInputElement
+    expect(input.name).toBe("order")
+    expect(input.form?.getAttribute("action")).toBe(`/${locale}/suivi`)
+    expect(screen.getByRole("link", { name: support }).getAttribute("href")).toBe(`/${locale}/sav`)
+  })
+
+  it("ne répète pas le champ sur la page de suivi", () => {
+    pathname.current = "/fr/suivi"
+    render(<SiteFooter locale="fr" />)
+    expect(screen.queryByLabelText("Numéro de commande")).toBeNull()
+    expect(screen.getByRole("link", { name: "Catalogue" })).toBeTruthy()
   })
 })
