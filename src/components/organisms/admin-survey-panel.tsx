@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/card"
 import { orpc } from "@/lib/query/orpc"
-import { SURVEY_OCCASIONS, SURVEY_UNSPECIFIED } from "@/modules/survey/domain"
+import { SURVEY_OCCASIONS, SURVEY_UNSPECIFIED, type SurveySummary } from "@/modules/survey/domain"
 
-const LABELS = {
+const LABELS: Record<keyof SurveySummary["byOccasion"], string> = {
   quotidien: "Pour soi",
   cadeau: "Cadeau",
   evenement: "Événement",

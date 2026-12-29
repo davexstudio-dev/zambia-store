@@ -308,6 +308,7 @@ test("the studio draws new designs on each load and a keyword brings them back",
   await keyword.fill("lagune")
   const wanted = (await drawing()).replaceAll(/id="[^"]*"|url\([^)]*\)/g, "")
   await page.reload()
+  await seed()
   await keyword.fill("lagune")
   expect((await drawing()).replaceAll(/id="[^"]*"|url\([^)]*\)/g, "")).toBe(wanted)
   await page.getByRole("button", { name: "Régénérer" }).click()

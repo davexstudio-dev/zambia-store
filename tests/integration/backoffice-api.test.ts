@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import * as schema from "@/db/schema"
 import { listAuditLogs } from "@/modules/audit/server"
+import { seedDemoColors } from "@/modules/colors/seed"
 import { router } from "@/server/router"
 import { setupWorld } from "./helpers"
 
@@ -29,7 +30,7 @@ describe("coordonnées de paiement configurées au backoffice", () => {
       ]) {
         await expect(
           call(router.settings.adminPaymentSet, input, { context: world.adminCtx }),
-        ).rejects.toMatchObject({ code: "BAD_REQUEST" })
+        ).rejects.toMatchObject({ code: "CONFLICT" })
       }
     } finally {
       await world.client.close()
@@ -156,7 +157,7 @@ describe("filtres du catalogue", () => {
           )
         ).map((p) => p.slug)
       const all = await list()
-      expect((await list({ styleId: "polo" }))).toEqual(["polo-uni"])
+      expect(await list({ styleId: "polo" })).toEqual(["polo-uni"])
       expect(await list({ materialId: "coton_280" })).toEqual(["tee-oversize-epais"])
       expect(await list({ maxPriceFcfa: 9_000 })).toHaveLength(2)
       expect(await list({ sort: "price_asc" })).toEqual([
@@ -167,6 +168,7 @@ describe("filtres du catalogue", () => {
       ])
 
       // Une couleur réservée à un modèle : le filtre ne garde que ceux qui la proposent.
+      await seedDemoColors(world.db)
       const colors = await call(
         router.colors.listPublic,
         { locale: "fr" },
@@ -199,7 +201,7 @@ describe("filtres du catalogue", () => {
             },
           ],
         }),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" })
+      ).rejects.toMatchObject({ code: "CONFLICT" })
     } finally {
       await world.client.close()
     }

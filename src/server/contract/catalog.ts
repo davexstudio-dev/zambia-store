@@ -49,8 +49,8 @@ const publicDetailSchema = publicSummarySchema.extend({
   styles: z.array(optionSchema),
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
-  photos: photosSchema,
-  colorIds: colorIdsSchema,
+  photos: photosSchema.optional(),
+  colorIds: colorIdsSchema.optional(),
 })
 
 const adminProductSchema = z.object({
@@ -68,8 +68,8 @@ const adminProductSchema = z.object({
   styles: z.array(optionSchema),
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
-  photos: photosSchema,
-  colorIds: colorIdsSchema,
+  photos: photosSchema.optional(),
+  colorIds: colorIdsSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

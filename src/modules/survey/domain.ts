@@ -2,7 +2,7 @@ export const SURVEY_OCCASIONS = ["quotidien", "cadeau", "evenement", "equipe", "
 export type SurveyOccasion = (typeof SURVEY_OCCASIONS)[number]
 
 /** Ligne de synthèse des réponses envoyées sans occasion. */
-export const SURVEY_UNSPECIFIED = "non_specifie"
+export const SURVEY_UNSPECIFIED = "non_specifie" as const
 
 export type SurveySummary = {
   total: number

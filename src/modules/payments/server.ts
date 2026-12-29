@@ -39,10 +39,7 @@ export async function loadPaymentMethods(db: Db, key: string | undefined) {
   return resolvePaymentMethods(overrides)
 }
 
-export async function listPaymentSettingsAdmin(
-  db: Db,
-  key: string,
-): Promise<AdminPaymentMethod[]> {
+export async function listPaymentSettingsAdmin(db: Db, key: string): Promise<AdminPaymentMethod[]> {
   const rows = await db.select().from(paymentSettings)
   return PAYMENT_METHOD_IDS.map((id) => {
     const row = rows.find((entry) => entry.method === id)

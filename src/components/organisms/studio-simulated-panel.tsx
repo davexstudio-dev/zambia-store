@@ -94,7 +94,12 @@ function Motif({ design, className }: { design: ProceduralDesign; className?: st
       <clipPath id={clip}>
         <rect height="100" width="100" />
       </clipPath>
-      <g clipPath={`url(#${clip})`} fill="none" stroke="currentColor" strokeWidth={design.stroke ?? 5}>
+      <g
+        clipPath={`url(#${clip})`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={design.stroke ?? 5}
+      >
         <g transform={`rotate(${design.angle} 50 50)`}>
           {design.pattern === "rings"
             ? lines.map((step) => <circle cx="50" cy="50" key={step} r={step / 2} />)

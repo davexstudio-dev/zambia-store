@@ -10,14 +10,14 @@ import type { Locale } from "@/lib/i18n/config"
 import { recordAuditLog } from "@/modules/audit/server"
 import {
   type AdminProduct,
+  type AllowedCombination,
+  type CatalogOption,
   type CatalogSort,
   filterProducts,
-  AllowedCombination,
-  CatalogOption,
-  ProductCategory,
-  ProductPhotos,
-  PublicProductDetail,
-  PublicProductSummary,
+  type ProductCategory,
+  type ProductPhotos,
+  type PublicProductDetail,
+  type PublicProductSummary,
 } from "./domain"
 
 export type CatalogDatabase = Pick<
@@ -179,6 +179,8 @@ export type CreateProductInput = {
   styles: CatalogOption[]
   sizes: string[]
   allowedCombinations: AllowedCombination[]
+  photos?: ProductPhotos
+  colorIds?: string[]
 }
 
 export async function createProduct(

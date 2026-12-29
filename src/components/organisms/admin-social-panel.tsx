@@ -41,8 +41,8 @@ export function AdminSocialPanel() {
       <div className="space-y-2">
         <TransparencyBadge mode="simulated" />
         <p className="text-sm text-muted-foreground">
-          Aucun réseau social n&apos;est contacté : rien n&apos;est envoyé ni publié en dehors de
-          ce site.
+          Aucun réseau social n&apos;est contacté : rien n&apos;est envoyé ni publié en dehors de ce
+          site.
         </p>
       </div>
       <form className="flex max-w-lg flex-col gap-3" onSubmit={schedule}>

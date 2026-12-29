@@ -16,6 +16,7 @@ import {
   setColorLabelStatus,
   updateColorLabel,
 } from "@/modules/colors/server"
+import { getDashboardSummary } from "@/modules/dashboard/server"
 import { listEmailDeliveriesAdmin } from "@/modules/emails/server"
 import { checkHealth } from "@/modules/health/server"
 import { requeueEmail } from "@/modules/jobs/requeue-email"
@@ -36,7 +37,6 @@ import {
   loadPaymentMethods,
   setPaymentSetting,
 } from "@/modules/payments/server"
-import { getDashboardSummary } from "@/modules/dashboard/server"
 import {
   createSavRequest,
   listSavRequestsAdmin,
