@@ -383,11 +383,24 @@ describe("Pied de page", () => {
     expect(screen.getByRole("link", { name: support }).getAttribute("href")).toBe(`/${locale}/sav`)
   })
 
-  it("ne répète pas le champ sur la page de suivi", () => {
-    pathname.current = "/fr/suivi"
+  it.each([
+    ["/fr/suivi", "fr"],
+    ["/en/suivi", "en"],
+    ["/fr/sav", "fr"],
+    ["/en/sav", "en"],
+  ] as const)("n'affiche ni champ ni bouton de suivi sur %s", (path, locale) => {
+    pathname.current = path
+    render(<SiteFooter locale={locale} />)
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.queryByRole("button")).toBeNull()
+    expect(screen.getAllByRole("link")).toHaveLength(5)
+  })
+
+  it.each(["/fr/catalogue", "/fr/panier", "/fr/blog"])("garde le champ sur %s", (path) => {
+    pathname.current = path
     render(<SiteFooter locale="fr" />)
-    expect(screen.queryByLabelText("Numéro de commande")).toBeNull()
-    expect(screen.getByRole("link", { name: "Catalogue" })).toBeTruthy()
+    expect(screen.getByLabelText("Numéro de commande")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Suivre ma commande" })).toBeTruthy()
   })
 })
 

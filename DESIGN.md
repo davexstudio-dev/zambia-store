@@ -79,7 +79,7 @@
 - **SAV** [message d'abord validé par David le 28/12/2026 ; champs séparés demandés le 29/12/2026] : le message, puis l'objet sur toute la largeur, puis numéro de commande et e-mail côte à côte dès 640 px. Chaque champ a sa bordure, 16 px de marge intérieure et un contour de focus de 2 px.
 - **Studio** [validé par David, 28/12/2026] : établi, réglages à côté d'un grand aperçu.
 - **Connexion** [proposé, 29/12/2026] : deux volets, panneau noir avec le Z de la marque, puis formulaire sans carte. Il n'existe pas de connexion cliente : la commande se fait sans compte.
-- **Pied de page** [option B validée par David, 29/12/2026] : `SiteFooter`, « Suivi d'abord ». Fond noir, un champ « Numéro de commande » qui ouvre `/suivi` prérempli, puis une ligne de liens. Le champ est absent de la page de suivi, où il ferait doublon.
+- **Pied de page** [option B validée par David, 29/12/2026] : `SiteFooter`, « Suivi d'abord ». Fond noir, un champ « Numéro de commande » qui ouvre `/suivi` prérempli, puis une ligne de liens. Le champ est absent des pages de suivi et de SAV, qui ont déjà le leur.
 - **Accueil** [composition Cabine + Rayon choisie par David, 29/12/2026] : `HomeContent`. D'abord la « Cabine » : une grande pièce, le choix de la coupe et de la couleur, le prix et le lien vers la fiche produit. Ensuite le « Rayon » : les coupes côte à côte. Une seule couleur choisie teinte les deux et passe à la fiche produit (`?color=`). Sans produit publié, le Rayon montre les quatre coupes du glossaire, sans prix ni lien. Le Rayon montre huit produits au plus, puis un lien vers le catalogue ; deux produits de même coupe y portent leur nom. Coupe et prix affichés sont ceux présélectionnés sur la fiche.
 - **Page de démonstration** : `/design-system`, `noindex`.
 

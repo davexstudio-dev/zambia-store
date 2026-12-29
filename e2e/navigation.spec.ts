@@ -17,6 +17,20 @@ test("l'accueil négocie la langue et affiche le gabarit public", async ({ page 
   await expect(footer.getByRole("link", { name: /SAV|support/i })).toBeVisible()
 })
 
+test("le SAV garde son propre suivi, sans celui du pied de page", async ({ page }) => {
+  for (const { path, own } of [
+    { path: "/fr/sav", own: "Vous avez déjà un numéro de demande ?" },
+    { path: "/en/sav", own: "Already have a request number?" },
+  ]) {
+    await page.goto(path)
+    await expect(page.getByText(own)).toBeVisible()
+    const footer = page.getByRole("contentinfo")
+    await expect(footer.getByRole("link", { name: "Blog" })).toBeVisible()
+    await expect(footer.getByRole("textbox")).toHaveCount(0)
+    await expect(footer.getByRole("button")).toHaveCount(0)
+  }
+})
+
 test("le panier s'ouvre dans un tiroir et bloque la page derrière", async ({ page }) => {
   await page.goto("/fr", { waitUntil: "networkidle" })
   const opener = page.getByRole("link", { name: "Panier (0)" })
