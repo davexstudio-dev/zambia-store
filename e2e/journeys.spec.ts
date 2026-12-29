@@ -94,7 +94,17 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
   await page.getByRole("button", { name: "L", exact: true }).click()
   await checkPage(page)
   await page.getByRole("button", { name: "Ajouter au panier" }).click()
-  await page.getByRole("link", { name: "Voir mon panier" }).click()
+  // L'ajout ouvre le tiroir du panier, avec le logo et le titre.
+  const drawer = page.getByRole("dialog", { name: "Votre panier" })
+  await expect(drawer.getByText("1 article", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("ZAMBIA STORE")).toBeVisible()
+  await checkPage(page)
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await page.getByRole("link", { name: "Panier (1)" }).click()
+  await drawer.getByRole("link", { name: "Commander" }).click()
+  await expect(page).toHaveURL(/\/fr\/panier#commande$/)
+  await expect(drawer).toBeHidden()
 
   await page.getByLabel("Nom complet").fill(customer)
   await page.getByLabel("Téléphone").fill("+2250700000000")
@@ -152,7 +162,10 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
 test("an English visitor orders without an account", async ({ page }) => {
   await page.goto("/en/produits/tee-uni-classique")
   await page.getByRole("button", { name: "Add to cart" }).click()
-  await page.getByRole("link", { name: "View my cart" }).click()
+  await page
+    .getByRole("dialog", { name: "Your cart" })
+    .getByRole("link", { name: "Checkout" })
+    .click()
   await page.getByLabel("Full name").fill("Dummy Visitor")
   await page.getByLabel("Phone").fill("+2250500000000")
   await page.getByLabel("Delivery address or pickup point").fill("Plateau")

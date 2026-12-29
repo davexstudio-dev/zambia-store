@@ -216,6 +216,23 @@
   transition-duration: var(--modal-close-dur);
 }
 
+/* Tiroir : même rythme que le modal, glissé depuis son bord */
+.t-drawer {
+  transition: transform var(--modal-open-dur) var(--modal-ease);
+}
+.t-drawer[data-ending-style] {
+  transition-duration: var(--modal-close-dur);
+}
+.t-drawer[data-side="right"]:is([data-starting-style], [data-ending-style]) {
+  transform: translateX(100%);
+}
+.t-drawer[data-side="left"]:is([data-starting-style], [data-ending-style]) {
+  transform: translateX(-100%);
+}
+.t-drawer[data-side="bottom"]:is([data-starting-style], [data-ending-style]) {
+  transform: translateY(100%);
+}
+
 /* Icon swap */
 .t-icon-swap {
   position: relative;
@@ -402,6 +419,7 @@
 /* Reduced motion guard */
 @media (prefers-reduced-motion: reduce) {
   .t-modal,
+  .t-drawer,
   .t-modal-backdrop,
   .t-icon-swap .t-icon,
   .t-text-swap {

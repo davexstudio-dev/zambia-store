@@ -20,7 +20,7 @@
 
 - **Direction** : éditoriale et contrastée, thème clair [proposé] : surfaces blanches, texte `#090909`, bandeaux noirs, aplats jaune-vert `#DAFB56`, angles presque droits (0 à 3 px). Boutons à fond blanc et bordure noire (option B, section 7) ; le jaune-vert plein marque l'option active, l'ajout au panier et l'action du pied de page noir.
 - **Personnalité** : franche, jeune, directe ; à éviter : luxe froid, bavarde, criarde.
-- **Nom, logo, mascotte** : nom ZAMBIA STORE ; logo à définir.
+- **Nom, logo, mascotte** : nom ZAMBIA STORE. Logo en usage : le Z jaune-vert sur carré noir, suivi du nom (`BrandLogo`, dans l'en-tête et les modals) [à confirmer par David].
 - **Autres directions écartées** : thème sombre automatique (`prefers-color-scheme`), retiré : il n'était pas vérifié.
 
 ## 4. Modes de design (skill `impeccable`)
@@ -61,15 +61,17 @@
   - **Position du prix** : `PriceFcfa` (`tabular-nums`, `text-2xl font-bold`) juste sous le titre produit et le badge `DÉMO`, avant les sélecteurs.
   - **Sélecteurs de taille** : grille rectangulaire 4–5 colonnes, boutons `min-h-11` (44 px minimum), bordure `border-2 border-accent-ink` et fond `--accent` sur la taille sélectionnée ; enchaînement d'une autre taille en un tap.
   - **Barre sticky basse** : collée en bas du viewport (`sticky bottom-0`), fond `--background` avec bordure supérieure `--border`, affichant le total « Prix total FCFA » à gauche et le bouton principal plein `--primary` / `--primary-foreground` « Ajouter au panier » à droite. Aucune bulle flottante en bas.
-  - **Commande groupée** : bouton secondaire ouvrant un `Sheet` bas permettant d'ajouter plusieurs lignes (couleur validée, taille, quantité) avec total cumulé.
+  - **Commande groupée** : bouton secondaire ouvrant un tiroir bas (`Modal`) permettant d'ajouter plusieurs lignes (couleur validée, taille, quantité) avec total cumulé.
 
 ## 7. Composants
 
 - **Génériques** : `src/components/atoms` (shadcn, famille Base UI comme techuniv ; installés par `pnpm dlx shadcn@latest add <nom>`).
 - **Métier** : atomes (`PriceFcfa`, pastille de couleur, badge de statut, `TransparencyBadge`), molécules, organismes (configurateur, panier, frise de suivi), gabarits (public, administration).
-- **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un `Sheet` bas pour répartir plusieurs couleurs et tailles.
+- **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un tiroir bas (`Modal`) pour répartir plusieurs couleurs et tailles.
 - **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
 - **Boutons** [option B validée par David, 28/12/2026 ; finition proposée le 29/12/2026] : « Console compacte », coins carrés, bordure noire de 2 px, fond blanc. L'ombre noire offset au survol est réservée au bouton primaire ; formulaires, cartes et panneaux n'en portent jamais. Focus : contour noir de 2 px, décalé de 2 px. Tailles tactiles `touch` (48 px) et `touch-sm` (44 px). Option active d'un filtre ou d'un onglet : variante `selected` (bordure noire de 2 px et fond `--primary`), face à `outline`, avec `aria-pressed` ou `aria-selected`.
+- **Modal** [demandé par David, 29/12/2026] : `Modal`, seul composant de fenêtre et de tiroir du site public et de la connexion. En-tête commun : logo (`BrandLogo` par défaut, prop `logo`), croix de fermeture de 44 px, puis titre (`title`). Position `center`, `right`, `left` ou `bottom`. Bordure noire de 2 px, sans ombre. Échap, la croix et un clic à côté ferment ; le focus revient au bouton d'ouverture. L'atome `Sheet` reste réservé à la barre latérale de l'administration.
+- **Tiroir du panier** [demandé par David, 29/12/2026] : `CartDrawer`, à droite, pleine largeur sur mobile et 448 px ensuite. Il s'ouvre depuis l'en-tête et après un ajout. Lignes, quantités et total, puis « Commander » vers le formulaire de la page Panier, qui reste accessible seule.
 - **États animés** : `ActionButton` (chargement, succès, erreur). Même bordure et même largeur dans tous les états ; couleurs par les jetons `--success` et `--destructive`.
 - **Champs** : `FormField` et `FormTextarea` (libellé, 48 px, 16 px, aide et erreur reliées au champ).
 - **Lien Studio** [proposé] : `StudioLink`, sur fond noir (vignette de motif, inversion au survol).
@@ -112,6 +114,6 @@ npm run dev
 
 ## 11. Questions ouvertes
 
-- Confirmer Montserrat et le vouvoiement ; fournir un logo.
+- Confirmer Montserrat et le vouvoiement ; confirmer le logo Z ou en fournir un autre.
 - Valider la règle `--primary` / `--accent-ink` avec David.
 - Analyser la fiche mobile de référence avant le ticket « Catalogue ».

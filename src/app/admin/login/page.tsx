@@ -3,15 +3,13 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import type { Metadata } from "next"
 import Link from "next/link"
 
+import { BRAND_MARK_PATH } from "@/components/molecules/brand"
 import { AdminLoginForm } from "@/components/organisms/admin-login-form"
 
 export const metadata: Metadata = {
   title: "Connexion — Administration",
   robots: { index: false, follow: false },
 }
-
-/** Tracé du Z de la marque, partagé par le sigle et le grand motif du panneau. */
-const MARK_PATH = "M6.5 7.5 H17.5 L7.5 16.5 H17.5"
 
 export default function AdminLoginPage() {
   return (
@@ -23,7 +21,12 @@ export default function AdminLoginPage() {
           fill="none"
           viewBox="5 6 14 12"
         >
-          <path d={MARK_PATH} stroke="currentColor" strokeLinecap="square" strokeWidth="2.4" />
+          <path
+            d={BRAND_MARK_PATH}
+            stroke="currentColor"
+            strokeLinecap="square"
+            strokeWidth="2.4"
+          />
         </svg>
         <p className="relative text-lg font-bold tracking-tight">ZAMBIA STORE</p>
         <Link

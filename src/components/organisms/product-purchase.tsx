@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
@@ -27,8 +26,6 @@ const COPY = {
     matrixHint: "Indiquez la quantité souhaitée par taille pour la couleur sélectionnée :",
     pieces: "pièce(s)",
     addBatch: "Ajouter la commande groupée",
-    added: "Ajouté au panier.",
-    viewCart: "Voir mon panier",
   },
   en: {
     standardTab: "Standard",
@@ -39,8 +36,6 @@ const COPY = {
     matrixHint: "Enter the quantity for each size in the selected colour:",
     pieces: "piece(s)",
     addBatch: "Add group order",
-    added: "Added to cart.",
-    viewCart: "View my cart",
   },
 }
 
@@ -56,8 +51,8 @@ export function ProductPurchase({
 }: Omit<ProductConfiguratorProps, "onAddLines">) {
   const t = COPY[locale]
   const addItems = useCartStore((state) => state.addItems)
+  const openCart = useCartStore((state) => state.setDrawerOpen)
   const [tab, setTab] = useState<"standard" | "bulk">("standard")
-  const [added, setAdded] = useState(false)
 
   // Bulk matrix state
   const [colorId, setColorId] = useState<string | null>(resolveColorId(colors, initialColorId))
@@ -97,7 +92,7 @@ export function ProductPurchase({
         }
       }),
     )
-    setAdded(true)
+    openCart(true)
   }
 
   function handleAddMatrix() {
@@ -247,21 +242,6 @@ export function ProductPurchase({
               </Button>
             </div>
           </div>
-        </div>
-      )}
-
-      {added && (
-        <div
-          className="fixed bottom-16 left-4 right-4 z-30 flex items-center justify-between gap-3 rounded-sm border-2 border-accent-ink bg-background px-4 py-2 text-sm shadow-md sm:left-auto sm:right-6 sm:w-auto"
-          role="status"
-        >
-          <span className="font-medium text-foreground">{t.added}</span>
-          <Link
-            className="inline-flex min-h-11 items-center font-semibold text-accent-ink underline underline-offset-4"
-            href={`/${locale}/panier`}
-          >
-            {t.viewCart}
-          </Link>
         </div>
       )}
     </div>

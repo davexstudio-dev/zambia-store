@@ -17,6 +17,28 @@ test("l'accueil négocie la langue et affiche le gabarit public", async ({ page 
   await expect(footer.getByRole("link", { name: /SAV|support/i })).toBeVisible()
 })
 
+test("le panier s'ouvre dans un tiroir et bloque la page derrière", async ({ page }) => {
+  await page.goto("/fr", { waitUntil: "networkidle" })
+  const opener = page.getByRole("link", { name: "Panier (0)" })
+  const drawer = page.getByRole("dialog", { name: "Votre panier" })
+  await opener.click()
+  await expect(drawer).toBeVisible()
+  await expect(drawer).toHaveAttribute("aria-modal", "true")
+  const width = page.viewportSize()?.width ?? 0
+  await expect.poll(async () => (await drawer.boundingBox())?.width).toBe(Math.min(width, 448))
+  await page.mouse.wheel(0, 600)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await drawer.getByRole("button", { name: "Fermer" }).click()
+  await expect(drawer).toBeHidden()
+  await expect(opener).toBeFocused()
+  if (width > 448) {
+    await opener.click()
+    await expect(drawer).toBeVisible()
+    await page.mouse.click(10, 300)
+    await expect(drawer).toBeHidden()
+  }
+})
+
 test("/admin redirige vers /admin/login sans session Supabase", async ({ page }) => {
   await page.goto("/admin")
   await expect(page).toHaveURL(/\/admin\/login$/)

@@ -5,14 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { useState } from "react"
 
 import { Button } from "@/components/atoms/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/atoms/sheet"
+import { Modal } from "@/components/molecules/modal"
 import { playAudio, setAudioVolume, stopAudio } from "@/lib/audio-engine"
 import { AUDIO_TRACKS, type AudioTrack } from "@/lib/audio-tracks"
 import type { Locale } from "@/lib/i18n/config"
@@ -51,71 +44,68 @@ export function AudioPlayer({ label, locale }: { label: string; locale: Locale }
   }
 
   return (
-    <Sheet>
-      <SheetTrigger
-        render={
-          <Button aria-label={label} className="min-h-11 min-w-11" size="icon" variant="ghost" />
-        }
-      >
-        <HugeiconsIcon
-          aria-hidden="true"
-          icon={playing ? MusicNote01Icon : VolumeMute01Icon}
-          strokeWidth={2}
-        />
-      </SheetTrigger>
-      <SheetContent side="right">
-        <SheetHeader>
-          <SheetTitle>{t.title}</SheetTitle>
-          <SheetDescription>{t.hint}</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-col gap-4 px-4 pb-6">
-          <Button
-            aria-pressed={playing}
+    <Modal
+      description={t.hint}
+      locale={locale}
+      side="right"
+      title={t.title}
+      trigger={
+        <Button aria-label={label} className="min-h-11 min-w-11" size="icon" variant="ghost">
+          <HugeiconsIcon
+            aria-hidden="true"
+            icon={playing ? MusicNote01Icon : VolumeMute01Icon}
+            strokeWidth={2}
+          />
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Button
+          aria-pressed={playing}
+          className="min-h-11"
+          onClick={() => {
+            if (playing) stopAudio()
+            else start(selected, volume)
+            setPlaying(!playing)
+          }}
+          type="button"
+        >
+          {playing ? t.pause : t.play}
+        </Button>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-sm font-medium">{t.track}</legend>
+          {AUDIO_TRACKS.map((track) => (
+            <label className="flex min-h-11 items-center gap-2 text-sm" key={track.id}>
+              <input
+                checked={selected === track.id}
+                name="audio-track"
+                onChange={() => {
+                  setTrack(track.id)
+                  if (playing) start(track.id, volume)
+                }}
+                type="radio"
+              />
+              {track.title}
+            </label>
+          ))}
+        </fieldset>
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          {t.volume}
+          <input
             className="min-h-11"
-            onClick={() => {
-              if (playing) stopAudio()
-              else start(selected, volume)
-              setPlaying(!playing)
+            max={1}
+            min={0}
+            onChange={(event) => {
+              const level = Number(event.target.value)
+              setVolume(level)
+              setAudioVolume(level)
             }}
-            type="button"
-          >
-            {playing ? t.pause : t.play}
-          </Button>
-          <fieldset className="flex flex-col gap-1">
-            <legend className="text-sm font-medium">{t.track}</legend>
-            {AUDIO_TRACKS.map((track) => (
-              <label className="flex min-h-11 items-center gap-2 text-sm" key={track.id}>
-                <input
-                  checked={selected === track.id}
-                  name="audio-track"
-                  onChange={() => {
-                    setTrack(track.id)
-                    if (playing) start(track.id, volume)
-                  }}
-                  type="radio"
-                />
-                {track.title}
-              </label>
-            ))}
-          </fieldset>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            {t.volume}
-            <input
-              className="min-h-11"
-              max={1}
-              min={0}
-              onChange={(event) => {
-                const level = Number(event.target.value)
-                setVolume(level)
-                setAudioVolume(level)
-              }}
-              step={0.05}
-              type="range"
-              value={hydrated ? volume : 0.25}
-            />
-          </label>
-        </div>
-      </SheetContent>
-    </Sheet>
+            step={0.05}
+            type="range"
+            value={hydrated ? volume : 0.25}
+          />
+        </label>
+      </div>
+    </Modal>
   )
 }

@@ -21,6 +21,9 @@ export type CartItem = {
 
 type CartState = {
   items: CartItem[]
+  /** Tiroir du panier ; état d'affichage, jamais enregistré. */
+  drawerOpen: boolean
+  setDrawerOpen: (open: boolean) => void
   addItems: (items: readonly Omit<CartItem, "id">[]) => void
   updateQuantity: (id: string, quantity: number) => void
   removeItem: (id: string) => void
@@ -31,6 +34,8 @@ export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       items: [],
+      drawerOpen: false,
+      setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
       addItems: (newItems) =>
         set((state) => {
           const next = [...state.items]
@@ -61,6 +66,7 @@ export const useCartStore = create<CartState>()(
       name: "zambia-cart",
       // Version 0 lines carry no colour identifier and can no longer be ordered.
       version: 1,
+      partialize: ({ items }) => ({ items }),
       migrate: () => ({ items: [] }),
     },
   ),
