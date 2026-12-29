@@ -140,7 +140,7 @@ describe("Studio", () => {
     render(<StudioSimulatedPanel locale="en" />)
     fireEvent.click(screen.getByRole("button", { name: "Add to favourites" }))
     expect(useFavoritesStore.getState().designs).toHaveLength(1)
-    fireEvent.click(screen.getByRole("button", { name: /^Remove ZAMBIA/ }))
+    fireEvent.click(screen.getByRole("button", { name: /^Remove [A-Z0-9]+, / }))
     expect(screen.getByText(/No favourite yet/)).toBeTruthy()
   })
 
