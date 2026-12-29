@@ -59,13 +59,31 @@ export function useConsent(): Consent | null | undefined {
   )
 }
 
-/** Storage of the persisted stores: reads freely, writes only once consent is granted. */
-export const consentStorage: StateStorage = {
-  getItem: (name) => (typeof window === "undefined" ? null : window.localStorage.getItem(name)),
-  setItem: (name, value) => {
-    if (readConsent() === "granted") window.localStorage.setItem(name, value)
+/**
+ * Storage of the persisted stores and of the query cache: reads freely, writes only once consent
+ * is granted. A browser that blocks or fills localStorage keeps nothing, without an error.
+ */
+export const consentStorage = {
+  getItem: (name: string) => {
+    try {
+      return window.localStorage.getItem(name)
+    } catch {
+      return null
+    }
   },
-  removeItem: (name) => {
-    if (typeof window !== "undefined") window.localStorage.removeItem(name)
+  setItem: (name: string, value: string) => {
+    if (readConsent() !== "granted") return
+    try {
+      window.localStorage.setItem(name, value)
+    } catch {
+      // Blocked or full: the data lives for this visit only.
+    }
   },
-}
+  removeItem: (name: string) => {
+    try {
+      window.localStorage.removeItem(name)
+    } catch {
+      // Blocked: nothing was stored.
+    }
+  },
+} satisfies StateStorage

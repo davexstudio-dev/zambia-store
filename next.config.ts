@@ -5,7 +5,8 @@ const withVarlock = varlockNextConfigPlugin()
 
 /**
  * Next inlines its bootstrap scripts, and a per-request nonce would forbid prerendering, hence
- * `unsafe-inline`. Everything else is same-origin, plus Supabase for the proof upload.
+ * `unsafe-inline` (exception recorded in ADR 0008). Inline event handlers stay refused.
+ * Everything else is same-origin, plus Supabase for the proof upload.
  */
 function contentSecurityPolicy() {
   const dev = process.env.NODE_ENV === "development"
@@ -14,6 +15,7 @@ function contentSecurityPolicy() {
   const directives = {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : [])],
+    "script-src-attr": ["'none'"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'"],

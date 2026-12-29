@@ -21,6 +21,7 @@ export async function downloadReceipt(
   link.href = url
   link.download = receiptFileName(order.orderNumber, locale)
   link.click()
-  URL.revokeObjectURL(url)
+  // Some mobile browsers start the download after the click returns.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
   return true
 }

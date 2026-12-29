@@ -30,7 +30,7 @@ describe("coordonnées de paiement configurées au backoffice", () => {
       ]) {
         await expect(
           call(router.settings.adminPaymentSet, input, { context: world.adminCtx }),
-        ).rejects.toMatchObject({ code: "CONFLICT" })
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" })
       }
     } finally {
       await world.client.close()

@@ -11,7 +11,8 @@ const OFFLINE_PAGE = `<!doctype html><html lang="fr"><meta charset="utf-8">
 <body style="font-family:sans-serif;padding:2rem;color:#090909">
 <h1>Hors ligne</h1><p>Cette page n'a pas encore été consultée sur cet appareil.</p>
 <p lang="en">Offline. This page has not been viewed on this device yet.</p>
-<p><a href="/fr/catalogue">Catalogue</a></p></body></html>`
+<p><a href="/fr/catalogue">Catalogue</a></p>
+<p><a href="/en/catalogue" lang="en">Catalogue (EN)</a></p></body></html>`
 
 function isAsset(url) {
   return url.pathname.startsWith("/_next/static/") || url.pathname === "/icon.svg"
@@ -23,14 +24,18 @@ function pageKey(url) {
 }
 
 async function store(key, response) {
-  if (!response.ok || response.redirected) return
+  // No cache means consent was withdrawn while this worker was still running: keep nothing.
+  if (!response.ok || response.redirected || !(await caches.has(CACHE))) return
   const cache = await caches.open(CACHE)
   await cache.put(key, response)
   const keys = await cache.keys()
   for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await cache.delete(old)
 }
 
-self.addEventListener("install", () => self.skipWaiting())
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE))
+  self.skipWaiting()
+})
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -87,17 +92,24 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type !== "cache") return
+  // The page only asks with consent: a worker registered again needs its cache back.
   event.waitUntil(
-    Promise.all(
-      event.data.urls.map(async (raw) => {
-        const url = new URL(raw)
-        if (url.origin !== self.location.origin) return
-        const page = PAGE.test(url.pathname)
-        if (!page && !isAsset(url)) return
-        const key = page ? pageKey(url) : url.href
-        if (!page && (await caches.match(key))) return
-        await store(key, await fetch(key))
-      }),
-    ).catch(() => {}),
+    caches
+      .open(CACHE)
+      .then(() =>
+        Promise.all(
+          event.data.urls.map(async (raw) => {
+            if (!URL.canParse(raw)) return
+            const url = new URL(raw)
+            if (url.origin !== self.location.origin) return
+            const page = PAGE.test(url.pathname)
+            if (!page && !isAsset(url)) return
+            const key = page ? pageKey(url) : url.href
+            if (!page && (await caches.match(key))) return
+            await store(key, await fetch(key))
+          }),
+        ),
+      )
+      .catch(() => {}),
   )
 })

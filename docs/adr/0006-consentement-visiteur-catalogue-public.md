@@ -14,4 +14,5 @@ Le site gardait sur l'appareil le panier, les favoris et le code de suivi (secre
 ## Conséquences
 
 - Le verrou protège la mémoire de l'appareil, pas le serveur : les opérations `/rpc` gardent leurs propres contrôles (code secret, limite de débit, origine).
-- Aucune interface de retrait de l'accord n'est fournie : effacer les données du site dans le navigateur la remet à zéro.
+- Après accord, chaque page publique propose « Retirer mon consentement ». Le retrait enregistre le refus (seule donnée conservée), puis efface panier, favoris, coffre local (les codes de suivi sont perdus), préférences audio, copie du catalogue, cookie de langue, Cache Storage et service worker.
+- Les autres onglets ouverts apprennent le retrait par l'évènement `storage` et effacent de même. Si `localStorage` est bloqué, la réponse ne vit que dans le cookie et les autres onglets ne la voient qu'au rechargement.

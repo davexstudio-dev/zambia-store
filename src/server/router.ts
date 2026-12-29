@@ -52,7 +52,7 @@ import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
 import { jobDepsFrom } from "./job-deps"
-import type { RateLimitPolicy } from "./rate-limit"
+import { type RateLimitPolicy, targetKey } from "./rate-limit"
 
 export const os = implement(contract).$context<Context>()
 
@@ -67,6 +67,19 @@ export function rateLimited(policy: RateLimitPolicy = "default") {
     }
     return next()
   })
+}
+
+/**
+ * Second limit, keyed by what is being guessed: a password for an account, a tracking code for a
+ * file number. It holds even when the attacker changes address between attempts.
+ */
+async function limitTarget(
+  context: Context,
+  target: string,
+  rateLimited: (options: { data: { retryAfterSeconds: number } }) => Error,
+): Promise<void> {
+  const { success, retryAfterSeconds } = await context.rateLimiters.target.limit(target)
+  if (!success) throw rateLimited({ data: { retryAfterSeconds } })
 }
 
 /** Middleware : vérifie la session Supabase Auth et la correspondance exacte avec ADMIN_EMAIL. */
@@ -103,6 +116,7 @@ const auth = {
     if (!isAuthorizedAdminEmail(input.email, context.config.adminEmail)) {
       throw errors.UNAUTHORIZED()
     }
+    await limitTarget(context, targetKey("account", input.email), errors.RATE_LIMITED)
     const result = await context.auth.signIn(input.email, input.password)
     if (!result.ok || !isAuthorizedAdminEmail(result.user.email, context.config.adminEmail)) {
       if (result.ok) {
@@ -173,6 +187,7 @@ const sav = {
 
   lookup: os.sav.lookup.use(rateLimited("default")).handler(async ({ input, context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
+    await limitTarget(context, targetKey("sav", input.savNumber), errors.RATE_LIMITED)
     const thread = await lookupSavRequest(context.db, input.savNumber, input.trackingCode)
     if (!thread) throw errors.UNAUTHORIZED()
     return thread
@@ -183,6 +198,7 @@ const sav = {
     .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("sav", input.savNumber), errors.RATE_LIMITED)
       const thread = await replyToSavAsClient(context.db, input, context.now())
       if (!thread) throw errors.UNAUTHORIZED()
       return thread
@@ -308,6 +324,7 @@ const orders = {
     .use(rateLimited("default"))
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
       if (!order) throw errors.UNAUTHORIZED()
       const paymentMethods = await loadPaymentMethods(
@@ -321,6 +338,7 @@ const orders = {
     .use(rateLimited("submission"))
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const result = await requestProofUpload(
         context.db,
         context.proofStorage,
@@ -339,6 +357,7 @@ const orders = {
     .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const result = await confirmProofUpload(
         context.db,
         context.proofStorage,

@@ -24,39 +24,83 @@ describe("garde /admin", () => {
 })
 
 describe("origine des mutations", () => {
-  const headers = (values: Record<string, string>) =>
-    new Headers({ host: "shop.example", ...values })
+  const request = (values: Record<string, string>, url = "https://shop.example/rpc/x") =>
+    new Request(url, { method: "POST", headers: { host: "shop.example", ...values } })
+  const site = { SITE_URL: "https://shop.example" }
 
-  it("accepte la même origine et les appels hors navigateur", () => {
-    expect(isSameOrigin(headers({ origin: "https://shop.example" }))).toBe(true)
-    expect(isSameOrigin(headers({ "sec-fetch-site": "same-origin" }))).toBe(true)
-    expect(isSameOrigin(headers({}))).toBe(true)
+  it("accepte l'origine canonique et le même site annoncé sans Origin", () => {
+    expect(isSameOrigin(request({ origin: "https://shop.example" }), site)).toBe(true)
+    expect(isSameOrigin(request({ "sec-fetch-site": "same-origin" }), site)).toBe(true)
   })
 
-  it("refuse une autre origine, un sous-domaine voisin et l'origine null", () => {
-    expect(isSameOrigin(headers({ origin: "https://evil.example" }))).toBe(false)
-    expect(isSameOrigin(headers({ origin: "null" }))).toBe(false)
-    expect(isSameOrigin(headers({ "sec-fetch-site": "same-site" }))).toBe(false)
-    expect(isSameOrigin(headers({ "sec-fetch-site": "cross-site" }))).toBe(false)
+  it("compare schéma, hôte et port", () => {
+    for (const origin of [
+      "http://shop.example",
+      "https://shop.example:8443",
+      "https://evil.example",
+      "null",
+    ]) {
+      expect(isSameOrigin(request({ origin }), site), origin).toBe(false)
+    }
   })
 
-  it("répond FORBIDDEN dans le format du client oRPC", async () => {
-    const response = forbiddenRpcResponse()
+  it("refuse une mutation sans Origin ni Sec-Fetch-Site same-origin", () => {
+    expect(isSameOrigin(request({}), site)).toBe(false)
+    expect(isSameOrigin(request({ "sec-fetch-site": "none" }), site)).toBe(false)
+    expect(isSameOrigin(request({ "sec-fetch-site": "same-site" }), site)).toBe(false)
+    expect(
+      isSameOrigin(
+        request({ origin: "https://shop.example", "sec-fetch-site": "cross-site" }),
+        site,
+      ),
+    ).toBe(false)
+  })
+
+  it("accepte aussi les adresses du déploiement Vercel", () => {
+    const env = { ...site, VERCEL_URL: "shop-abc.vercel.app" }
+    expect(isSameOrigin(request({ origin: "https://shop-abc.vercel.app" }), env)).toBe(true)
+  })
+
+  it("ignore un x-forwarded-host forgé sans proxy de confiance", () => {
+    const forged = request({ origin: "https://evil.example", "x-forwarded-host": "evil.example" })
+    expect(isSameOrigin(forged, {})).toBe(false)
+    expect(isSameOrigin(request({ origin: "https://shop.example" }), {})).toBe(true)
+  })
+
+  it("derrière un proxy de confiance, lit la première valeur transmise", () => {
+    const proxied = request(
+      {
+        origin: "https://public.example",
+        "x-forwarded-host": "public.example, internal:3000",
+        "x-forwarded-proto": "https, http",
+      },
+      "http://internal:3000/rpc/x",
+    )
+    expect(isSameOrigin(proxied, { TRUSTED_PROXY: "1" })).toBe(true)
+  })
+
+  it("répond FORBIDDEN dans le format du client oRPC, dans la langue demandée", async () => {
+    const response = forbiddenRpcResponse("fr")
     expect(response.status).toBe(403)
-    expect(await response.json()).toMatchObject({ json: { code: "FORBIDDEN" } })
+    expect(await response.json()).toMatchObject({
+      json: { code: "FORBIDDEN", message: "Accès refusé." },
+    })
+    expect(await forbiddenRpcResponse("en").json()).toMatchObject({
+      json: { message: "Access denied." },
+    })
   })
 })
 
 describe("adresse IP de confiance", () => {
-  it("ignore x-forwarded-for sur Vercel, où le client peut le forger", () => {
+  it("ignore un x-forwarded-for que rien ne garantit", () => {
     const forged = new Headers({ "x-forwarded-for": "192.0.2.1" })
-    expect(clientKeyFrom(forged, true)).toBe("anonymous")
-    expect(clientKeyFrom(forged, false)).toBe("192.0.2.1")
+    expect(clientKeyFrom(forged, "vercel")).toBe("anonymous")
+    expect(clientKeyFrom(forged, "none")).toBe("anonymous")
   })
 
   it("borne la longueur de la clé", () => {
     const long = new Headers({ "x-real-ip": "a".repeat(500) })
-    expect(clientKeyFrom(long)).toHaveLength(64)
+    expect(clientKeyFrom(long, "proxy")).toHaveLength(64)
   })
 })
 
