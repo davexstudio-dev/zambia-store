@@ -25,13 +25,16 @@ const MESSAGES: Record<SurveyOccasion, { fr: string; en: string }> = {
   },
 }
 
+/** Carte sans occasion : la félicitation seule. */
+const GENERIC = { fr: "Félicitations pour votre commande.", en: "Congratulations on your order." }
+
 export async function GET(request: Request) {
   const url = new URL(request.url)
   // Only listed occasions are printed: the address must not let anyone write on the card.
   const requested = url.searchParams.get("occasion")
-  const occasion = SURVEY_OCCASIONS.find((entry) => entry === requested) ?? "quotidien"
+  const occasion = SURVEY_OCCASIONS.find((entry) => entry === requested)
   const locale = url.searchParams.get("locale") === "en" ? "en" : "fr"
-  const line = MESSAGES[occasion][locale]
+  const line = (occasion ? MESSAGES[occasion] : GENERIC)[locale]
 
   return new ImageResponse(
     <div
@@ -64,7 +67,7 @@ export async function GET(request: Request) {
           {locale === "en" ? "Thank you for your trust." : "Merci pour votre confiance."}
         </div>
       </div>
-      <div style={{ fontSize: 18, color: "#b3b3ad" }}>{occasion.toUpperCase()}</div>
+      <div style={{ fontSize: 18, color: "#b3b3ad" }}>{occasion?.toUpperCase() ?? ""}</div>
     </div>,
     {
       width: 1200,

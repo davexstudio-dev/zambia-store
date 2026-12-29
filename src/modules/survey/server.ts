@@ -5,14 +5,19 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core"
 
 import type * as schema from "@/db/schema"
 import { surveyResponses } from "@/db/schema"
-import { emptySurveySummary, type SurveyOccasion, type SurveySummary } from "./domain"
+import {
+  emptySurveySummary,
+  SURVEY_UNSPECIFIED,
+  type SurveyOccasion,
+  type SurveySummary,
+ } from "./domain"
 
 export type SurveyDatabase = Pick<PgDatabase<PgQueryResultHKT, typeof schema>, "insert" | "select">
 
 export async function submitSurveyResponse(
   db: SurveyDatabase,
   input: {
-    occasion: SurveyOccasion
+    occasion?: SurveyOccasion
     orderNumber?: string
     preferredCut?: string
     budgetBand?: string
@@ -23,7 +28,7 @@ export async function submitSurveyResponse(
   const id = randomUUID()
   await db.insert(surveyResponses).values({
     id,
-    occasion: input.occasion,
+    occasion: input.occasion ?? SURVEY_UNSPECIFIED,
     orderNumber: input.orderNumber ?? null,
     preferredCut: input.preferredCut?.trim() || null,
     budgetBand: input.budgetBand?.trim() || null,
@@ -38,7 +43,7 @@ export async function getSurveySummaryAdmin(db: SurveyDatabase): Promise<SurveyS
   const summary = emptySurveySummary()
   summary.total = rows.length
   for (const row of rows) {
-    const key = row.occasion as SurveyOccasion
+    const key = row.occasion as keyof SurveySummary["byOccasion"]
     if (key in summary.byOccasion) {
       summary.byOccasion[key] += 1
     }

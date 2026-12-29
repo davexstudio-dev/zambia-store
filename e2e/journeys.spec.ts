@@ -121,9 +121,22 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
   await page.getByRole("button", { name: "Télécharger le reçu PDF" }).click()
   expect((await download).suggestedFilename()).toBe(`recu-${orderNumber}.pdf`)
 
-  // The optional occasion question produces the matching card.
-  await page.getByRole("button", { name: "Un cadeau" }).click()
+  // The generic card is there before any answer, and can be downloaded.
   await expect(page.getByRole("img", { name: /carte de félicitations/i })).toBeVisible()
+  const cardDownload = page.waitForEvent("download")
+  await page.getByRole("link", { name: "Télécharger la carte" }).click()
+  expect((await cardDownload).suggestedFilename()).toBe("zambia-store-card.png")
+
+  // The study needs no occasion; a failed send keeps the answers and offers a retry.
+  await page.getByText("Trois questions de plus (facultatif)").click()
+  await page.getByLabel("Coupe préférée").selectOption("oversize")
+  await page.route("**/rpc/survey/submit", (route) => route.abort())
+  await page.getByRole("button", { name: "Envoyer mes réponses" }).click()
+  await expect(page.getByText("Votre réponse n'a pas pu être enregistrée.")).toBeVisible()
+  await expect(page.getByLabel("Coupe préférée")).toHaveValue("oversize")
+  await page.unroute("**/rpc/survey/submit")
+  await page.getByRole("button", { name: "Réessayer" }).click()
+  await expect(page.getByText("Merci, votre réponse est enregistrée.")).toBeVisible()
 
   await page.getByRole("link", { name: /Suivre ma commande et déposer ma preuve/ }).click()
   await page.getByRole("button", { name: orderNumber }).click()
@@ -171,7 +184,40 @@ test("an English visitor orders without an account", async ({ page }) => {
   await page.getByLabel("Delivery address or pickup point").fill("Plateau")
   await page.getByRole("button", { name: "Place order" }).click()
   await expect(page.getByText(/Order recorded: ZB-/)).toBeVisible()
+  // Choosing an occasion personalises the card.
+  await page.getByRole("button", { name: "A gift" }).click()
+  await expect(page.getByRole("img", { name: /congratulations card — A gift/i })).toHaveAttribute(
+    "src",
+    /occasion=cadeau/,
+  )
+  await page.getByRole("button", { name: "Send my answers" }).click()
+  await expect(page.getByText("Thank you, your answer is saved.")).toBeVisible()
   await checkPage(page)
+})
+
+test("a group order is priced line by line, from the sheet to the server", async ({ page }) => {
+  await page.goto("/fr/produits/tee-uni-classique")
+  await page.getByRole("button", { name: "Commande groupée" }).click()
+  const sheet = page.getByRole("dialog", { name: "Commande groupée" })
+  await sheet.getByRole("button", { name: "Ajouter une ligne" }).click()
+  await sheet.getByLabel("Matière ligne 2").selectOption("coton_240")
+  await sheet.getByLabel("Coupe ligne 2").selectOption("oversize")
+  await sheet.getByRole("button", { name: "Ajouter une ligne" }).click()
+  await sheet.getByRole("button", { name: "Supprimer la ligne 3" }).click()
+  await expect(sheet.getByLabel(/^Quantité ligne/)).toHaveCount(2)
+  await checkPage(page)
+  await sheet.getByRole("button", { name: "Ajouter le lot au panier" }).click()
+
+  // 8 500 + (8 500 + 2 000 + 1 500)
+  await page.goto("/fr/panier")
+  await expect(page.getByText(/20.500.FCFA/).first()).toBeVisible()
+  await page.getByLabel("Nom complet").fill("Équipe Test")
+  await page.getByLabel("Téléphone").fill("+2250700000000")
+  await page.getByLabel("Adresse ou point de livraison").fill("Cocody, Abidjan")
+  await page.getByRole("button", { name: "Commander" }).click()
+  await expect(page.getByText(/Commande enregistrée : ZB-/)).toBeVisible()
+  // The total shown now comes from the server.
+  await expect(page.getByText(/20.500.FCFA/).first()).toBeVisible()
 })
 
 test("a customer opens a support request and reads the answer", async ({

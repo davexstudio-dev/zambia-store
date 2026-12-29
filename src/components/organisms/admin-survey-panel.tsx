@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/card"
 import { rpc } from "@/lib/rpc-client"
-import { SURVEY_OCCASIONS, type SurveySummary } from "@/modules/survey/domain"
+import { SURVEY_OCCASIONS, SURVEY_UNSPECIFIED, type SurveySummary } from "@/modules/survey/domain"
 
 const LABELS = {
   quotidien: "Pour soi",
@@ -12,6 +12,7 @@ const LABELS = {
   evenement: "Événement",
   equipe: "Groupe",
   autre: "Autre",
+  non_specifie: "Sans occasion",
 }
 
 export function AdminSurveyPanel() {
@@ -48,7 +49,7 @@ export function AdminSurveyPanel() {
             </tr>
           </thead>
           <tbody>
-            {SURVEY_OCCASIONS.map((occasion) => (
+            {[...SURVEY_OCCASIONS, SURVEY_UNSPECIFIED].map((occasion) => (
               <tr className="border-t border-border" key={occasion}>
                 <th className="py-2 text-left font-normal" scope="row">
                   {LABELS[occasion]}
