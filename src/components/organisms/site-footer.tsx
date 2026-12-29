@@ -13,16 +13,18 @@ const WRAP = "mx-auto max-w-6xl px-4 sm:px-6"
 
 /**
  * Pied de page public « Suivi d'abord » : un champ mène à /suivi avec le numéro prérempli.
- * Le bloc disparaît sur /suivi, où le même champ est déjà dans la page.
+ * Le bloc disparaît sur /suivi et /sav, qui ont déjà leur propre champ de suivi.
  */
 export function SiteFooter({ locale }: { locale: Locale }) {
   const { footer, nav } = getDictionary(locale)
   const trackingPath = `/${locale}/suivi`
-  const showTracking = usePathname() !== trackingPath
+  const supportPath = `/${locale}/sav`
+  const pathname = usePathname()
+  const showTracking = pathname !== trackingPath && pathname !== supportPath
   const links = [
     { href: `/${locale}/catalogue`, label: nav.catalogue },
     { href: `/${locale}/studio`, label: footer.studio },
-    { href: `/${locale}/sav`, label: footer.support },
+    { href: supportPath, label: footer.support },
     { href: `/${locale}/blog`, label: "Blog" },
     { href: "/admin", label: nav.admin },
   ]
