@@ -58,24 +58,30 @@ export type MemoryContext = Context & {
   proofStorage: MemoryProofStoragePort
 }
 
+/** Longest textual IPv6 address, zone included; also bounds a forged key. */
+const MAX_CLIENT_KEY = 64
+
 /**
  * Extrait la clé client depuis les en-têtes HTTP :
- * 1. `x-vercel-forwarded-for` (fiable sur Vercel)
+ * 1. `x-vercel-forwarded-for` (réécrit par l'infrastructure Vercel)
  * 2. `x-real-ip`
- * 3. premier élément de `x-forwarded-for` (dernier recours, forgeable hors Vercel)
+ * 3. premier élément de `x-forwarded-for`, hors Vercel seulement : il est forgeable
  * 4. `"anonymous"` si aucun en-tête n'est présent.
+ *
+ * Hors Vercel, ces en-têtes ne valent que derrière un proxy inverse qui les réécrit.
  */
-export function clientKeyFrom(headers: Headers): string {
-  const vercelIp = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
-  if (vercelIp) return vercelIp
-
-  const realIp = headers.get("x-real-ip")?.trim()
-  if (realIp) return realIp
-
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-  if (forwarded) return forwarded
-
-  return "anonymous"
+export function clientKeyFrom(
+  headers: Headers,
+  onVercel: boolean = process.env.VERCEL === "1",
+): string {
+  const first = (name: string) =>
+    headers.get(name)?.split(",")[0]?.trim().slice(0, MAX_CLIENT_KEY) || undefined
+  return (
+    first("x-vercel-forwarded-for") ??
+    first("x-real-ip") ??
+    (onVercel ? undefined : first("x-forwarded-for")) ??
+    "anonymous"
+  )
 }
 
 export type CreateMemoryContextOptions = {

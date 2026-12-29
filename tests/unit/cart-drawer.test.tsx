@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Modal } from "@/components/molecules/modal"
 import { LoginModal } from "@/components/organisms/login-modal"
 import { ProductPurchase } from "@/components/organisms/product-purchase"
@@ -9,6 +8,7 @@ import { PublicTemplate } from "@/components/templates/public-template"
 import type { Locale } from "@/lib/i18n/config"
 import type { PublicProductDetail } from "@/modules/catalog/domain"
 import { useCartStore } from "@/stores/cart-store"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "./render"
 
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -60,6 +60,10 @@ function shop(locale: Locale = "fr") {
 }
 
 const digits = (element: HTMLElement) => element.textContent?.replace(/\s/g, "") ?? ""
+
+beforeEach(() => {
+  window.localStorage.setItem("zambia-consent", "granted")
+})
 
 describe("tiroir du panier", () => {
   it.each([

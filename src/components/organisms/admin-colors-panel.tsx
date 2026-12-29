@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
@@ -8,7 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ColorSwatch } from "@/components/atoms/color-swatch"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
-import { rpc } from "@/lib/rpc-client"
+import { loadErrorMessage } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
 import type { AdminColor, ColorLabelStatus } from "@/modules/colors/domain"
 
 const LABEL_STATUS: Record<ColorLabelStatus, string> = {
@@ -18,82 +20,51 @@ const LABEL_STATUS: Record<ColorLabelStatus, string> = {
 }
 
 export function AdminColorsPanel() {
-  const [colors, setColors] = useState<AdminColor[]>([])
   const [hex, setHex] = useState("")
   const [labelFr, setLabelFr] = useState("")
   const [labelEn, setLabelEn] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const loadColors = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch("/rpc/colors/adminList", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: undefined }),
-      })
-      if (!response.ok) {
-        setError("Impossible de charger les couleurs (session ou base non configurée).")
-        return
-      }
-      const data = (await response.json()) as { json?: AdminColor[] }
-      setColors(data.json ?? [])
-    } catch {
-      setError("Erreur réseau lors du chargement des couleurs.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadColors()
-  }, [loadColors])
+  const [actionError, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const list = useQuery(orpc.colors.adminList.queryOptions())
+  const colors: AdminColor[] = list.data ?? []
+  const loading = list.isPending
+  const error = actionError ?? loadErrorMessage(list.error, "les couleurs", "des couleurs")
+  // The public colours change too: invalidate the whole domain.
+  const loadColors = () => queryClient.invalidateQueries({ queryKey: orpc.colors.key() })
+  const create = useMutation(orpc.colors.adminCreate.mutationOptions())
+  const setStatus = useMutation(orpc.colors.adminSetLabelStatus.mutationOptions())
+  const rename = useMutation(orpc.colors.adminUpdateLabel.mutationOptions())
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
-    const response = await fetch("/rpc/colors/adminCreate", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        json: {
-          hex,
-          labels: {
-            fr: labelFr.trim() || undefined,
-            en: labelEn.trim() || undefined,
-          },
-        },
-      }),
-    })
-    if (!response.ok) {
+    try {
+      await create.mutateAsync({
+        hex,
+        labels: { fr: labelFr.trim() || undefined, en: labelEn.trim() || undefined },
+      })
+      setLabelFr("")
+      setLabelEn("")
+      await loadColors()
+    } catch {
       setError("Création refusée. Vérifiez le code hexadécimal (#RRGGBB) et votre session.")
-      return
     }
-    setLabelFr("")
-    setLabelEn("")
-    await loadColors()
   }
 
   async function handleSetStatus(colorId: string, locale: "fr" | "en", status: ColorLabelStatus) {
     setError(null)
-    const response = await fetch("/rpc/colors/adminSetLabelStatus", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { colorId, locale, status } }),
-    })
-    if (!response.ok) {
+    try {
+      await setStatus.mutateAsync({ colorId, locale, status })
+      await loadColors()
+    } catch {
       setError("Impossible de mettre à jour le statut de l'appellation.")
-      return
     }
-    await loadColors()
   }
 
   async function handleRename(colorId: string, locale: "fr" | "en", label: string) {
     setError(null)
     try {
-      await rpc.colors.adminUpdateLabel({ colorId, locale, label })
+      await rename.mutateAsync({ colorId, locale, label })
       await loadColors()
     } catch {
       setError("Impossible de modifier l'appellation.")

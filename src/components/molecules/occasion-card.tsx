@@ -1,10 +1,11 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import type { Locale } from "@/lib/i18n/config"
-import { rpc } from "@/lib/rpc-client"
+import { orpc } from "@/lib/query/orpc"
 import { SURVEY_OCCASIONS, type SurveyOccasion } from "@/modules/survey/domain"
 
 const QUESTIONS = [
@@ -93,17 +94,10 @@ export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNum
   const t = COPY[locale]
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [chosen, setChosen] = useState<SurveyOccasion | null>(null)
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle")
+  const survey = useMutation(orpc.survey.submit.mutationOptions())
 
-  async function send() {
-    setStatus("sending")
-    try {
-      await rpc.survey.submit({ orderNumber, ...answers, ...(chosen && { occasion: chosen }) })
-      setStatus("sent")
-    } catch {
-      setStatus("error")
-    }
-  }
+  const send = () =>
+    survey.mutate({ orderNumber, ...answers, ...(chosen && { occasion: chosen }) })
 
   const cardUrl = `/api/og/card?locale=${locale}${chosen ? `&occasion=${chosen}` : ""}`
   const empty = !chosen && Object.keys(answers).length === 0
@@ -128,7 +122,7 @@ export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNum
       </a>
 
       <h3 className="border-t border-border pt-3 text-base font-semibold">{t.study}</h3>
-      {status === "sent" ? (
+      {survey.isSuccess ? (
         <p className="text-sm font-medium" role="status">
           {t.thanks}
         </p>
@@ -182,18 +176,18 @@ export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNum
               ))}
             </div>
           </details>
-          {status === "error" && (
+          {survey.isError && (
             <p className="text-sm text-destructive" role="alert">
               {t.error}
             </p>
           )}
           <Button
             className="min-h-11 w-fit"
-            disabled={empty || status === "sending"}
-            onClick={() => void send()}
+            disabled={empty || survey.isPending}
+            onClick={send}
             type="button"
           >
-            {status === "sending" ? t.sending : status === "error" ? t.retry : t.send}
+            {survey.isPending ? t.sending : survey.isError ? t.retry : t.send}
           </Button>
         </>
       )}

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+
 import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-
 import { ActionButton, type ActionButtonStatus } from "@/components/molecules/action-button"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
 import { AdminLoginForm } from "@/components/organisms/admin-login-form"
@@ -10,11 +9,13 @@ import { LoginModal } from "@/components/organisms/login-modal"
 import { StudioSimulatedPanel } from "@/components/organisms/studio-simulated-panel"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useFavoritesStore } from "@/stores/favorites-store"
+import { cleanup, fireEvent, render, screen, waitFor } from "./render"
 
 const { router } = vi.hoisted(() => ({ router: { push: vi.fn(), refresh: vi.fn() } }))
 vi.mock("next/navigation", () => ({ useRouter: () => router }))
 
 beforeEach(() => {
+  window.localStorage.setItem("zambia-consent", "granted")
   vi.clearAllMocks()
   useFavoritesStore.setState({ designs: [] })
 })

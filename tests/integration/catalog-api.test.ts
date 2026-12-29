@@ -92,6 +92,34 @@ describe("API oRPC catalogue et produits (PGlite)", () => {
     }
   })
 
+  it("liste en une fois les produits publiés avec leurs options, sans les brouillons", async () => {
+    const { client, db, publicCtx } = await setup()
+    try {
+      await seedDemoCatalog(db)
+      const all = await call(router.catalog.listDetails, { locale: "en" }, { context: publicCtx })
+      expect(all.length).toBeGreaterThan(0)
+      expect(all.every((product) => product.sizes.length > 0)).toBe(true)
+      await db.update(schema.products).set({ isPublished: false })
+      expect(
+        await call(router.catalog.listDetails, { locale: "en" }, { context: publicCtx }),
+      ).toEqual([])
+    } finally {
+      await client.close()
+    }
+  })
+
+  it("distingue un compte connecté non administrateur (FORBIDDEN)", async () => {
+    const { client, auth, publicCtx } = await setup()
+    try {
+      auth.setSession({ id: "u1", email: "client@example.com" })
+      await expect(
+        call(router.catalog.adminList, undefined, { context: { ...publicCtx, auth } }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 })
+    } finally {
+      await client.close()
+    }
+  })
+
   it("refuse les opérations admin sans session", async () => {
     const { client, publicCtx } = await setup()
     try {

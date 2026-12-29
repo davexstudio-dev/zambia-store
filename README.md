@@ -51,8 +51,13 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 ### Implemented and covered by tests on a local stack
 
 - Catalogue in French and English with filters (category, cut, fabric, maximum price) and sorting.
-- Product page, configurator (single order, or a group order with its own colour, fabric, cut, size and quantity on each line), cart kept on the device, guest checkout.\n- Product views from front, back, side and detail, and an on-demand 3D view (simplified model) that turns and zooms; its thickness follows the fabric weight.
-- Order confirmation with a secret tracking code, PDF receipt, payment instructions.
+- Visitor consent: before it, only the public catalogue (home, catalogue, product, blog) is usable and nothing is stored on the device ([ADR 0006](docs/adr/0006-consentement-visiteur-catalogue-public.md)).
+- Offline reading of already loaded public pages and saved orders, with an "Offline" / "Connection lost" badge and a minimal web app manifest ([ADR 0007](docs/adr/0007-tanstack-query-et-cache-hors-ligne.md)).
+- Client data through TanStack Query and oRPC; French/English error pages.
+- Content Security Policy, HSTS, same-origin check on `/rpc` mutations, server-side session check on every back-office page.
+- Product page, configurator (single order, or a group order with its own colour, fabric, cut, size and quantity on each line), cart kept on the device, guest checkout.
+- Product views from front, back, side and detail, and an on-demand 3D view (simplified model) that turns and zooms; its thickness follows the fabric weight.
+- Order confirmation with a secret tracking code, bilingual PDF receipt, payment instructions.
 - Payment proof upload (PDF, PNG, JPEG, WEBP up to 5 MB) to a private Supabase bucket, checked by content.
 - Order tracking; the administrator views the proof, accepts or rejects it, validates and ships. An order cannot be validated without an accepted proof.
 - After-sales requests and replies.
@@ -76,14 +81,18 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 
 - No online payment: transfers are made outside the site and checked by hand.
 - E-mails are only sent when Resend is configured. In `sandbox` mode, or without a verified domain, they do not reach customers; the log says why.
-- No colour filter in the catalogue, because every colour is offered on every product.
-- No dark theme.\n- No product photos are supplied: the views are drawings. To add one, put the file in `public/` and enter its path (for example `/produits/tee-face.webp`) in the product form; remote image addresses are refused.
+- The catalogue has no cut, fabric or price filter and no sorting in the interface, although the API offers them; no colour filter, because every colour is offered on every product.
+- Consent cannot be withdrawn from the interface: clearing the site data resets it.
+- Offline, nothing can be ordered or sent, and prices may be out of date.
+- The CSP keeps `'unsafe-inline'` for scripts, which Next.js needs on prerendered pages.
+- No dark theme.
+- No product photos are supplied: the views are drawings. To add one, put the file in `public/` and enter its path (for example `/produits/tee-face.webp`) in the product form; remote image addresses are refused.
 - The two music tracks are short loops synthesised in the browser (author: this project, CC0 1.0). The owner has not yet listened to and approved them.
 - E-mail delivery through the real Resend service and the Vercel cron have not been exercised.
 
 ## Before going live
 
-These are owner actions on remote services; none of them is done by merging code.
+These are owner actions on remote services; none of them is done by merging code. The full list (in French) is [`docs/production-checklist.md`](docs/production-checklist.md).
 
 1. Apply all migrations in `drizzle/` to the Supabase project, then run `pnpm db:seed` if demo content is wanted. Until this is done, do not treat the remote data as protected.
 2. In Supabase Auth, disable public sign-up, require e-mail confirmation, and create the confirmed administrator account.

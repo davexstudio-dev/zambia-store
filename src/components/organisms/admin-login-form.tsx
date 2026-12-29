@@ -2,6 +2,7 @@
 
 import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 
@@ -9,7 +10,8 @@ import { Button } from "@/components/atoms/button"
 import { ActionButton, type ActionButtonStatus } from "@/components/molecules/action-button"
 import { FormField } from "@/components/molecules/form-field"
 import { getDictionary } from "@/lib/i18n/dictionaries"
-import { readBadRequestFieldMap } from "@/lib/orpc-errors"
+import { readBadRequestFieldMap, readErrorCode } from "@/lib/orpc-errors"
+import { orpc } from "@/lib/query/orpc"
 import { cn } from "@/lib/utils"
 
 export type AdminLoginFormProps = {
@@ -38,6 +40,8 @@ export function AdminLoginForm({
   idPrefix = "admin",
 }: AdminLoginFormProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const login = useMutation(orpc.auth.login.mutationOptions())
   const dict = getDictionary("fr").auth
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -82,30 +86,20 @@ export function AdminLoginForm({
     }
 
     try {
-      const response = await fetch("/rpc/auth/login", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: { email, password } }),
-      })
-
-      if (response.ok) {
-        setSubmitStatus("success")
-        window.setTimeout(() => {
-          if (onSuccess) {
-            onSuccess()
-          } else {
-            router.push("/admin")
-            router.refresh()
-          }
-        }, 420)
-        return
-      }
-
-      const body = (await response.json().catch(() => null)) as {
-        json?: { code?: string }
-      } | null
-
-      if (response.status === 429 || body?.json?.code === "RATE_LIMITED") {
+      await login.mutateAsync({ email, password })
+      // Nothing read before signing in stays cached.
+      queryClient.clear()
+      setSubmitStatus("success")
+      window.setTimeout(() => {
+        if (onSuccess) {
+          onSuccess()
+        } else {
+          router.push("/admin")
+          router.refresh()
+        }
+      }, 420)
+    } catch (failure) {
+      if (readErrorCode(failure) === "RATE_LIMITED") {
         setErrorMessage(dict.rateLimited)
         setSubmitStatus("error")
         replayShake(emailRef.current)
@@ -113,7 +107,7 @@ export function AdminLoginForm({
         return
       }
 
-      const mapped = readBadRequestFieldMap(body?.json)
+      const mapped = readBadRequestFieldMap(failure)
       if (Object.keys(mapped).length > 0) {
         setFieldErrors(mapped)
         setSubmitStatus("error")
@@ -122,10 +116,6 @@ export function AdminLoginForm({
         return
       }
 
-      setErrorMessage(dict.invalidCredentials)
-      setSubmitStatus("error")
-      replayShake(passwordRef.current)
-    } catch {
       setErrorMessage(dict.invalidCredentials)
       setSubmitStatus("error")
       replayShake(passwordRef.current)

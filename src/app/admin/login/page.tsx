@@ -31,7 +31,7 @@ export default function AdminLoginPage() {
         <p className="relative text-lg font-bold tracking-tight">ZAMBIA STORE</p>
         <Link
           className="relative -ml-2 inline-flex min-h-11 w-fit items-center gap-2 px-2 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-          href="/fr"
+          href="/"
         >
           <HugeiconsIcon
             aria-hidden="true"

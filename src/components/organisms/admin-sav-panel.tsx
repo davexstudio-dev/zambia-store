@@ -1,75 +1,49 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Textarea } from "@/components/atoms/textarea"
 import { SAV_STATUS_LABELS } from "@/components/molecules/admin-labels"
+import { loadErrorMessage } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
 import { canTransitionSavStatus, type SavStatus, type SavThread } from "@/modules/sav/domain"
 
 export function AdminSavPanel() {
-  const [threads, setThreads] = useState<SavThread[]>([])
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const loadThreads = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch("/rpc/sav/adminList", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: undefined }),
-      })
-      if (!response.ok) {
-        setError("Impossible de charger les demandes SAV (session ou base non configurée).")
-        return
-      }
-      const data = (await response.json()) as { json?: SavThread[] }
-      setThreads(data.json ?? [])
-    } catch {
-      setError("Erreur réseau lors du chargement des demandes SAV.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadThreads()
-  }, [loadThreads])
+  const [actionError, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const list = useQuery(orpc.sav.adminList.queryOptions())
+  const threads: SavThread[] = list.data ?? []
+  const loading = list.isPending
+  const error = actionError ?? loadErrorMessage(list.error, "les demandes SAV", "des demandes SAV")
+  const loadThreads = () => queryClient.invalidateQueries({ queryKey: orpc.sav.adminList.key() })
+  const reply = useMutation(orpc.sav.adminReply.mutationOptions())
+  const transition = useMutation(orpc.sav.adminTransition.mutationOptions())
 
   async function handleReply(id: string) {
     const body = drafts[id]?.trim()
     if (!body) return
     setError(null)
-    const response = await fetch("/rpc/sav/adminReply", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { id, body } }),
-    })
-    if (!response.ok) {
+    try {
+      await reply.mutateAsync({ id, body })
+      setDrafts((prev) => ({ ...prev, [id]: "" }))
+      await loadThreads()
+    } catch {
       setError("Impossible d'envoyer la réponse.")
-      return
     }
-    setDrafts((prev) => ({ ...prev, [id]: "" }))
-    await loadThreads()
   }
 
   async function handleTransition(id: string, status: SavStatus) {
     setError(null)
-    const response = await fetch("/rpc/sav/adminTransition", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { id, status } }),
-    })
-    if (!response.ok) {
+    try {
+      await transition.mutateAsync({ id, status })
+      await loadThreads()
+    } catch {
       setError("Transition d'état refusée.")
-      return
     }
-    await loadThreads()
   }
 
   return (

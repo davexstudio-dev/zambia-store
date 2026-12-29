@@ -1,7 +1,9 @@
 "use client"
 
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { createJSONStorage, persist } from "zustand/middleware"
+
+import { consentStorage } from "@/lib/consent"
 
 import type { ProceduralDesign } from "@/modules/studio/domain"
 
@@ -22,6 +24,6 @@ export const useFavoritesStore = create<FavoritesState>()(
             : [...state.designs, design],
         })),
     }),
-    { name: "zambia-favorites" },
+    { name: "zambia-favorites", storage: createJSONStorage(() => consentStorage) },
   ),
 )

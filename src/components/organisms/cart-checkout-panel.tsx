@@ -1,5 +1,6 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import Link from "next/link"
 import { useRef, useState } from "react"
 
@@ -12,8 +13,9 @@ import { PaymentInstructions } from "@/components/molecules/payment-instructions
 import { CartLines, CartTotal, useCart } from "@/components/organisms/cart-lines"
 import type { Locale } from "@/lib/i18n/config"
 import { readErrorCode } from "@/lib/orpc-errors"
+import { orpc } from "@/lib/query/orpc"
 import { randomKey } from "@/lib/random-key"
-import { rpc } from "@/lib/rpc-client"
+import { downloadReceipt } from "@/lib/receipt"
 import type { PaymentMethodInstruction } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
@@ -89,38 +91,21 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
   const [deliveryAddress, setDeliveryAddress] = useState("")
   const [customerEmail, setCustomerEmail] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const order = useMutation(orpc.orders.create.mutationOptions())
+  const submitting = order.isPending
   const [codeCopied, setCodeCopied] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   // One key per distinct request: a retry reuses it, any change to the request renews it.
   const attempt = useRef<{ request: string; key: string } | null>(null)
 
-  async function downloadReceipt(current: Confirmation) {
+  async function handleReceipt(current: Confirmation) {
     setError(null)
-    const response = await fetch("/api/orders/receipt", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        orderNumber: current.orderNumber,
-        trackingCode: current.trackingCode,
-      }),
-    }).catch(() => null)
-    if (!response?.ok) {
-      setError(t.receiptError)
-      return
-    }
-    const url = URL.createObjectURL(await response.blob())
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `recu-${current.orderNumber}.pdf`
-    link.click()
-    URL.revokeObjectURL(url)
+    if (!(await downloadReceipt(locale, current))) setError(t.receiptError)
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (items.length === 0) return
-    setSubmitting(true)
     setError(null)
     const request = {
       customerName,
@@ -142,7 +127,7 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
       attempt.current = { request: serialized, key: randomKey() }
     }
     try {
-      const created = await rpc.orders.create({ ...request, idempotencyKey: attempt.current.key })
+      const created = await order.mutateAsync({ ...request, idempotencyKey: attempt.current.key })
       if (created.trackingCode) {
         saveOrder({ orderNumber: created.orderNumber, trackingCode: created.trackingCode })
       }
@@ -154,8 +139,6 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
       setError(
         code === "RATE_LIMITED" ? t.rateLimited : code === "NOT_FOUND" ? t.unavailable : t.error,
       )
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -190,7 +173,7 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
               </Button>
               <Button
                 className="min-h-11"
-                onClick={() => void downloadReceipt(confirmation)}
+                onClick={() => void handleReceipt(confirmation)}
                 type="button"
               >
                 {t.receipt}

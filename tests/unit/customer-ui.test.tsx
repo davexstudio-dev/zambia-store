@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
 import { CatalogueMasterDetail } from "@/components/organisms/catalogue-master-detail"
 import { HomeContent } from "@/components/organisms/home-content"
@@ -13,6 +12,7 @@ import { rpc } from "@/lib/rpc-client"
 import { formatFcfa, type PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "./render"
 
 const { pathname } = vi.hoisted(() => ({ pathname: { current: "/fr" } }))
 vi.mock("next/navigation", async (original) => ({
@@ -25,6 +25,7 @@ vi.mock("next/form", () => ({
 
 vi.mock("@/lib/rpc-client", () => ({
   rpc: {
+    survey: { submit: vi.fn() },
     orders: {
       create: vi.fn(),
       lookup: vi.fn(),
@@ -68,6 +69,7 @@ const order = {
 }
 
 beforeEach(() => {
+  window.localStorage.setItem("zambia-consent", "granted")
   vi.clearAllMocks()
   useCartStore.getState().clear()
 })
@@ -383,11 +385,24 @@ describe("Pied de page", () => {
     expect(screen.getByRole("link", { name: support }).getAttribute("href")).toBe(`/${locale}/sav`)
   })
 
-  it("ne répète pas le champ sur la page de suivi", () => {
-    pathname.current = "/fr/suivi"
+  it.each([
+    ["/fr/suivi", "fr"],
+    ["/en/suivi", "en"],
+    ["/fr/sav", "fr"],
+    ["/en/sav", "en"],
+  ] as const)("n'affiche ni champ ni bouton de suivi sur %s", (path, locale) => {
+    pathname.current = path
+    render(<SiteFooter locale={locale} />)
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.queryByRole("button")).toBeNull()
+    expect(screen.getAllByRole("link")).toHaveLength(5)
+  })
+
+  it.each(["/fr/catalogue", "/fr/panier", "/fr/blog"])("garde le champ sur %s", (path) => {
+    pathname.current = path
     render(<SiteFooter locale="fr" />)
-    expect(screen.queryByLabelText("Numéro de commande")).toBeNull()
-    expect(screen.getByRole("link", { name: "Catalogue" })).toBeTruthy()
+    expect(screen.getByLabelText("Numéro de commande")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Suivre ma commande" })).toBeTruthy()
   })
 })
 

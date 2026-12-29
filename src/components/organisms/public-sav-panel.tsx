@@ -1,5 +1,6 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
@@ -7,7 +8,7 @@ import { ActionButton } from "@/components/molecules/action-button"
 import { FieldError, FormField, FormTextarea } from "@/components/molecules/form-field"
 import type { Locale } from "@/lib/i18n/config"
 import { readBadRequestFieldMap, readErrorCode } from "@/lib/orpc-errors"
-import { rpc } from "@/lib/rpc-client"
+import { orpc } from "@/lib/query/orpc"
 import { useActionStatus } from "@/lib/use-action-status"
 import type { SavThread } from "@/modules/sav/domain"
 
@@ -131,6 +132,7 @@ function NewRequest({
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const create = useActionStatus()
+  const submit = useMutation(orpc.sav.create.mutationOptions())
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -139,7 +141,7 @@ function NewRequest({
     setFieldErrors({})
     create.set("loading")
     try {
-      const result = await rpc.sav.create({
+      const result = await submit.mutateAsync({
         subject,
         message,
         orderNumber: orderNumber.trim() || undefined,
@@ -248,6 +250,7 @@ function FollowRequest({
   const [trackingCode, setTrackingCode] = useState(initialKey.trackingCode)
   const [error, setError] = useState<string | null>(null)
   const lookup = useActionStatus()
+  const consult = useMutation(orpc.sav.lookup.mutationOptions())
 
   async function handleLookup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -256,7 +259,7 @@ function FollowRequest({
     setError(null)
     lookup.set("loading")
     try {
-      const thread = await rpc.sav.lookup(key)
+      const thread = await consult.mutateAsync(key)
       await lookup.succeed()
       onOpen({ key, thread, justCreated: false })
     } catch (failure) {
@@ -325,13 +328,15 @@ function RequestThread({
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const reply = useActionStatus()
   const refresh = useActionStatus()
+  const reload = useMutation(orpc.sav.lookup.mutationOptions())
+  const answer = useMutation(orpc.sav.reply.mutationOptions())
 
   async function handleRefresh() {
     if (refresh.locked) return
     setRefreshError(null)
     refresh.set("loading")
     try {
-      onUpdated(await rpc.sav.lookup(key))
+      onUpdated(await reload.mutateAsync(key))
       refresh.set("success")
     } catch (failure) {
       setRefreshError(lookupMessage(failure, t))
@@ -350,7 +355,7 @@ function RequestThread({
     }
     reply.set("loading")
     try {
-      onUpdated(await rpc.sav.reply({ ...key, body }))
+      onUpdated(await answer.mutateAsync({ ...key, body }))
       setBody("")
       reply.set("success")
     } catch (failure) {

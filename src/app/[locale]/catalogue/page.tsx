@@ -1,14 +1,15 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { connection } from "next/server"
 import { Suspense } from "react"
 
-import { CatalogueMasterDetail } from "@/components/organisms/catalogue-master-detail"
+import { CataloguePanel } from "@/components/organisms/catalogue-panel"
 import { getDb } from "@/db"
 import { isLocale, type Locale } from "@/lib/i18n/config"
-import type { PublicProductDetail } from "@/modules/catalog/domain"
-import { getPublicProductBySlug, listPublicProducts } from "@/modules/catalog/server"
-import type { PublicColor } from "@/modules/colors/domain"
+import { makeQueryClient } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
+import { listPublicProductDetails } from "@/modules/catalog/server"
 import { listPublicColors } from "@/modules/colors/server"
 
 const COPY = {
@@ -37,30 +38,22 @@ async function CatalogueLoader({
   await connection()
   const db = getDb()
 
-  let products: PublicProductDetail[] = []
-  let colors: PublicColor[] = []
+  // Read straight from the database, under the keys the client queries: no second round trip.
+  const client = makeQueryClient()
+  const [products, colors] = db
+    ? await Promise.all([listPublicProductDetails(db, locale), listPublicColors(db, locale)])
+    : [[], []]
+  client.setQueryData(orpc.catalog.listDetails.queryKey({ input: { locale } }), products)
+  client.setQueryData(orpc.colors.listPublic.queryKey({ input: { locale } }), colors)
 
-  if (db) {
-    const [dbSummaries, dbColors] = await Promise.all([
-      listPublicProducts(db, { locale }),
-      listPublicColors(db, locale),
-    ])
-    colors = dbColors
-    if (dbSummaries.length > 0) {
-      const details = await Promise.all(
-        dbSummaries.map((item) => getPublicProductBySlug(db, item.slug, locale)),
-      )
-      products = details.filter((item): item is PublicProductDetail => item !== null)
-    }
-  }
+  const state = dehydrate(client)
+  // Otherwise each request would leave its 24 h collection timers behind on the server.
+  client.clear()
 
   return (
-    <CatalogueMasterDetail
-      colors={colors}
-      initialCategory={one(search.category)}
-      locale={locale}
-      products={products}
-    />
+    <HydrationBoundary state={state}>
+      <CataloguePanel initialCategory={one(search.category)} locale={locale} />
+    </HydrationBoundary>
   )
 }
 

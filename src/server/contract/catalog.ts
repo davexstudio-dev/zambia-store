@@ -98,6 +98,11 @@ export const catalogContract = {
     )
     .output(z.array(publicSummarySchema)),
 
+  listDetails: base
+    .route({ method: "GET", path: "/catalog/details", summary: "Catalogue public détaillé" })
+    .input(z.object({ locale: localeSchema }))
+    .output(z.array(publicDetailSchema)),
+
   getBySlug: base
     .route({ method: "GET", path: "/catalog/item", summary: "Détail d'un produit publié" })
     .input(z.object({ slug: z.string().min(1), locale: localeSchema }))

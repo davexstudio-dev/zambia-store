@@ -1,7 +1,9 @@
 "use client"
 
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { createJSONStorage, persist } from "zustand/middleware"
+
+import { consentStorage } from "@/lib/consent"
 
 export type CartItem = {
   id: string
@@ -64,6 +66,7 @@ export const useCartStore = create<CartState>()(
     }),
     {
       name: "zambia-cart",
+      storage: createJSONStorage(() => consentStorage),
       // Version 0 lines carry no colour identifier and can no longer be ordered.
       version: 1,
       partialize: ({ items }) => ({ items }),
