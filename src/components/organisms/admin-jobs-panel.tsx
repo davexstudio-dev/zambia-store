@@ -85,12 +85,13 @@ export function AdminJobsPanel() {
         <div className="flex flex-wrap gap-2">
           {["all", "en_attente", "echouee", "abandonnee", "reussie"].map((status) => (
             <Button
+              aria-pressed={filter === status}
               className="min-h-11"
               key={status}
               onClick={() => setFilter(status)}
               size="sm"
               type="button"
-              variant={filter === status ? "default" : "outline"}
+              variant={filter === status ? "selected" : "outline"}
             >
               {status === "all" ? "Toutes" : status}
             </Button>

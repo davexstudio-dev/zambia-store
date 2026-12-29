@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
+import { CatalogueMasterDetail } from "@/components/organisms/catalogue-master-detail"
 import { HomeContent } from "@/components/organisms/home-content"
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
 import { ProductPurchase } from "@/components/organisms/product-purchase"
@@ -225,6 +226,44 @@ describe("order tracking", () => {
   })
 })
 
+describe("proof rejected after an upload", () => {
+  it("drops the received message once the proof is rejected", async () => {
+    const proof = {
+      id: "pr1",
+      mimeType: "application/pdf",
+      sizeBytes: 100,
+      status: "en_attente" as const,
+      rejectionReason: null,
+      createdAt: order.createdAt,
+    }
+    vi.mocked(rpc.orders.requestProofUpload).mockResolvedValue({
+      objectKey: "proofs/o1/x",
+      uploadUrl: "https://storage.example/upload",
+    })
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }))
+    vi.mocked(rpc.orders.lookup)
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce({ ...order, proofs: [proof] })
+      .mockResolvedValue({
+        ...order,
+        proofs: [{ ...proof, status: "rejetee", rejectionReason: "Wrong amount" }],
+      })
+    render(<OrderTrackingPanel locale="en" />)
+    fill(/order number/i, "ZB-2026-0001")
+    fill(/tracking code/i, "secret-code")
+    fireEvent.click(screen.getByRole("button", { name: /view my order/i }))
+    const file = new File(["%PDF-1.7"], "proof.pdf", { type: "application/pdf" })
+    fireEvent.change(await screen.findByLabelText(/proof file/i), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole("button", { name: /send proof/i }))
+    await screen.findByText(/file received/i)
+
+    fireEvent.click(screen.getByRole("button", { name: /refresh|up to date/i }))
+    await screen.findByText(/wrong amount/i)
+    expect(screen.queryByText(/file received/i)).toBeNull()
+    expect(screen.getByLabelText(/proof file/i)).toBeTruthy()
+  })
+})
+
 describe("support request", () => {
   function write() {
     render(<PublicSavPanel initialOrderNumber="ZB-2026-0001" locale="en" />)
@@ -262,6 +301,19 @@ describe("support request", () => {
     expect(screen.getByLabelText(/email/i).getAttribute("aria-invalid")).toBe("true")
   })
 
+  it.each([
+    ["UNAUTHORIZED", /invalid request number/i],
+    ["RATE_LIMITED", /too many attempts/i],
+    [undefined, /connection/i],
+  ])("explains why a request cannot be opened (%s)", async (code, message) => {
+    vi.mocked(rpc.sav.lookup).mockRejectedValue(Object.assign(new Error("failed"), { code }))
+    render(<PublicSavPanel locale="en" />)
+    fill(/request number/i, "SAV-2026-0001")
+    fill(/tracking code/i, "secret-sav")
+    fireEvent.click(screen.getByRole("button", { name: /view the request/i }))
+    expect((await screen.findByRole("alert")).textContent).toMatch(message)
+  })
+
   it("opens an existing request and sends an answer with its key", async () => {
     const thread = {
       id: "s1",
@@ -296,6 +348,17 @@ describe("support request", () => {
         body: "Thank you",
       }),
     )
+  })
+})
+
+describe("catalogue filters", () => {
+  it("states which filter is active", () => {
+    render(<CatalogueMasterDetail colors={[]} locale="en" products={[product]} />)
+    const pressed = (name: string) =>
+      screen.getByRole("button", { name }).getAttribute("aria-pressed")
+    expect(pressed("Oversize")).toBe("false")
+    fireEvent.click(screen.getByRole("button", { name: "Oversize" }))
+    expect(pressed("Oversize")).toBe("true")
   })
 })
 
@@ -386,7 +449,16 @@ describe("Accueil", () => {
     expect(shelf.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
       "/fr/produits/tee",
       "/fr/produits/tee-oversize",
+      "/fr/catalogue",
     ])
+  })
+
+  it("nomme par leur produit deux articles de même coupe", () => {
+    const heavy = { ...product, id: "p3", slug: "tee-epais", name: "Tee Épais" }
+    render(<HomeContent colors={[]} locale="fr" products={[product, heavy, oversize]} />)
+    for (const name of ["Tee Classique", "Tee Épais", "Oversize"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy()
+    }
   })
 
   it("transmet la couleur choisie à la fiche produit", () => {

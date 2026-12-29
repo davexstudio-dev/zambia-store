@@ -18,6 +18,7 @@ import { FieldError, FormField } from "@/components/molecules/form-field"
 import { OrderTimeline } from "@/components/molecules/order-timeline"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
 import type { Locale } from "@/lib/i18n/config"
+import { readErrorCode } from "@/lib/orpc-errors"
 import { rpc } from "@/lib/rpc-client"
 import { useActionStatus } from "@/lib/use-action-status"
 import { useHydrated } from "@/lib/use-hydrated"
@@ -243,9 +244,9 @@ function ProofSection({
       setUploaded(true)
       onUpdated(updated)
     } catch (failure) {
-      const code = (failure as { code?: string }).code
+      const code = readErrorCode(failure)
       fail(
-        code === "TOO_MANY_REQUESTS"
+        code === "RATE_LIMITED"
           ? t.rateLimited
           : code === "BAD_REQUEST"
             ? t.badFile
@@ -276,7 +277,7 @@ function ProofSection({
           ))}
         </ul>
       )}
-      {uploaded && (
+      {uploaded && hasProof(order, "en_attente") && (
         <output className="block text-sm font-medium" ref={focusOnMount} tabIndex={-1}>
           {t.sent}
         </output>
@@ -351,9 +352,7 @@ export function OrderTrackingPanel({
       if (request === latest.current) setOpened({ key, order: found })
     } catch (failure) {
       if (request !== latest.current) return
-      setError(
-        (failure as { code?: string }).code === "TOO_MANY_REQUESTS" ? t.rateLimited : t.invalid,
-      )
+      setError(readErrorCode(failure) === "RATE_LIMITED" ? t.rateLimited : t.invalid)
       search.set("error")
     }
   }

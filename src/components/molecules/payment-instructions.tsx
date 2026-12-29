@@ -70,15 +70,16 @@ export function PaymentInstructions({
   const Heading = layout === "list" ? "h3" : "h2"
 
   function copyButton(method: PaymentMethodInstruction) {
+    const label = copiedId === method.id ? t.copied : t.copy
     return (
       <Button
-        aria-label={`${t.copy} : ${t.account[method.id]}`}
+        aria-label={`${label} : ${t.account[method.id]}`}
         onClick={() => void copy(method.id, method.value)}
         size="touch-sm"
         type="button"
         variant="outline"
       >
-        <span aria-live="polite">{copiedId === method.id ? t.copied : t.copy}</span>
+        <span aria-live="polite">{label}</span>
       </Button>
     )
   }

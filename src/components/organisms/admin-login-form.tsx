@@ -54,6 +54,8 @@ export function AdminLoginForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Après le succès, le bouton reste visible le temps de la redirection.
+    if (submitStatus === "loading" || submitStatus === "success") return
     setSubmitStatus("loading")
     setErrorMessage(null)
     setFieldErrors({})

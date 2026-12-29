@@ -149,7 +149,13 @@ export function HomeContent({ locale, products, colors }: HomeContentProps) {
   const t = COPY[locale]
   const [cutId, setCutId] = useState<string>()
   const [colorId, setColorId] = useState<string>()
-  const cuts = products.map((product) => toCut(product, locale, colorId))
+  const options = products.map((product) => toCut(product, locale, colorId))
+  // Deux produits de même coupe portent leur nom, sinon leurs boutons seraient identiques.
+  const cuts = options.map((item) =>
+    options.some((other) => other !== item && other.label === item.label)
+      ? { ...item, label: item.name }
+      : item,
+  )
   const cut =
     cuts.find((item) => item.id === cutId) ??
     cuts.find((item) => item.styleId === "oversize") ??
@@ -285,6 +291,11 @@ export function HomeContent({ locale, products, colors }: HomeContentProps) {
               </li>
             ))}
         </ul>
+        {cuts.length > 0 && (
+          <div className="mt-4">
+            <TextLink href={catalogue}>{home.shop}</TextLink>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-6 py-16 lg:grid-cols-[1fr_2fr] lg:gap-12">

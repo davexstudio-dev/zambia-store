@@ -10,6 +10,9 @@ import { getPublicProductBySlug, listPublicProducts } from "@/modules/catalog/se
 import type { PublicColor } from "@/modules/colors/domain"
 import { listPublicColors } from "@/modules/colors/server"
 
+/** Deux rangées du Rayon ; le catalogue, lié dessous, montre tout. */
+const SHELF_SIZE = 8
+
 async function HomeLoader({ locale }: { locale: Locale }) {
   await connection()
   const db = getDb()
@@ -25,7 +28,9 @@ async function HomeLoader({ locale }: { locale: Locale }) {
     colors = dbColors
     if (dbSummaries.length > 0) {
       const details = await Promise.all(
-        dbSummaries.slice(0, 4).map((item) => getPublicProductBySlug(db, item.slug, locale)),
+        dbSummaries
+          .slice(0, SHELF_SIZE)
+          .map((item) => getPublicProductBySlug(db, item.slug, locale)),
       )
       products = details.filter((item): item is PublicProductDetail => item !== null)
     }

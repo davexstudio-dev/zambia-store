@@ -125,7 +125,7 @@ export function ProductPurchase({
           role="tab"
           size="sm"
           type="button"
-          variant={tab === "standard" ? "default" : "outline"}
+          variant={tab === "standard" ? "selected" : "outline"}
         >
           {t.standardTab}
         </Button>
@@ -136,7 +136,7 @@ export function ProductPurchase({
           role="tab"
           size="sm"
           type="button"
-          variant={tab === "bulk" ? "default" : "outline"}
+          variant={tab === "bulk" ? "selected" : "outline"}
         >
           {t.bulkTab}
         </Button>

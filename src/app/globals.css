@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Les classes `dark:` des atomes shadcn suivraient sinon le réglage du téléphone ou du PC. */
+@custom-variant dark (&:is(.dark *));
+
 /* Thème clair uniquement (voir DESIGN.md) : pas de .dark.
    Le jaune-vert --primary est réservé aux surfaces pleines avec --primary-foreground :
    sur fond blanc il ne fait que 1,17:1. Pour un lien, une bordure ou un texte sur blanc,
@@ -186,44 +189,31 @@
 
 /* ── Transitions.dev reusable motion hooks ─────────────────── */
 
-/* Modal open / close */
+/* Modal open / close : états posés par le Dialog de Base UI */
 .t-modal {
   transform-origin: center;
-  transform: scale(var(--modal-scale));
-  opacity: 0;
-  pointer-events: none;
   transition:
     transform var(--modal-open-dur) var(--modal-ease),
     opacity var(--modal-open-dur) var(--modal-ease);
-  will-change: transform, opacity;
 }
-.t-modal.is-open {
-  transform: scale(1);
-  opacity: 1;
-  pointer-events: auto;
-}
-.t-modal.is-closing {
-  transform: scale(var(--modal-scale-close));
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform var(--modal-close-dur) var(--modal-ease),
-    opacity var(--modal-close-dur) var(--modal-ease);
-}
-
 .t-modal-backdrop {
-  opacity: 0;
-  pointer-events: none;
   transition: opacity var(--modal-open-dur) var(--modal-ease);
 }
-.t-modal-backdrop.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-.t-modal-backdrop.is-closing {
+.t-modal[data-starting-style] {
+  transform: scale(var(--modal-scale));
   opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--modal-close-dur) var(--modal-ease);
+}
+.t-modal[data-ending-style] {
+  transform: scale(var(--modal-scale-close));
+  opacity: 0;
+  transition-duration: var(--modal-close-dur);
+}
+.t-modal-backdrop[data-starting-style],
+.t-modal-backdrop[data-ending-style] {
+  opacity: 0;
+}
+.t-modal-backdrop[data-ending-style] {
+  transition-duration: var(--modal-close-dur);
 }
 
 /* Icon swap */

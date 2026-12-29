@@ -88,22 +88,24 @@ export function CatalogueMasterDetail({
 
         <div className="flex flex-wrap gap-2">
           <Button
+            aria-pressed={category === ""}
             className="min-h-11"
             onClick={() => setCategory("")}
             size="sm"
             type="button"
-            variant={category === "" ? "default" : "outline"}
+            variant={category === "" ? "selected" : "outline"}
           >
             {t.all}
           </Button>
           {VISIBLE_CATEGORIES.map((cat) => (
             <Button
+              aria-pressed={category === cat}
               className="min-h-11"
               key={cat}
               onClick={() => setCategory(cat)}
               size="sm"
               type="button"
-              variant={category === cat ? "default" : "outline"}
+              variant={category === cat ? "selected" : "outline"}
             >
               {t.categories[cat]}
             </Button>

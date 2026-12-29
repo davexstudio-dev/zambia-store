@@ -23,3 +23,16 @@ test("/admin redirige vers /admin/login sans session Supabase", async ({ page })
   await expect(page.getByLabel("Adresse e-mail")).toBeVisible()
   await expect(page.getByLabel("Mot de passe", { exact: true })).toBeVisible()
 })
+
+test("le thème reste clair quand l'appareil est en mode sombre", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.goto("/fr/sav")
+  for (const label of ["Message", "Objet", "Numéro de commande (facultatif)"]) {
+    const field = page.getByLabel(label, { exact: true })
+    await expect(field).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    await expect(field).toHaveCSS("padding-left", "16px")
+    await field.focus()
+    await expect(field).toHaveCSS("outline-style", "solid")
+    await expect(field).toHaveCSS("outline-width", "2px")
+  }
+})

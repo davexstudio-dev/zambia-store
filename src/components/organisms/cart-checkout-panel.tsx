@@ -11,6 +11,7 @@ import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { OccasionCard } from "@/components/molecules/occasion-card"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
 import type { Locale } from "@/lib/i18n/config"
+import { readErrorCode } from "@/lib/orpc-errors"
 import { randomKey } from "@/lib/random-key"
 import { rpc } from "@/lib/rpc-client"
 import { useHydrated } from "@/lib/use-hydrated"
@@ -159,13 +160,9 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
       attempt.current = null
       setConfirmation(created)
     } catch (failure) {
-      const code = (failure as { code?: string }).code
+      const code = readErrorCode(failure)
       setError(
-        code === "TOO_MANY_REQUESTS"
-          ? t.rateLimited
-          : code === "NOT_FOUND"
-            ? t.unavailable
-            : t.error,
+        code === "RATE_LIMITED" ? t.rateLimited : code === "NOT_FOUND" ? t.unavailable : t.error,
       )
     } finally {
       setSubmitting(false)
