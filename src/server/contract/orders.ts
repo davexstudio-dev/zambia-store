@@ -1,8 +1,9 @@
 import { z } from "zod"
 
+import { MAX_ORDER_LINES } from "@/modules/orders/domain"
+
 import { base } from "./base"
 
-export const MAX_ORDER_LINES = 20
 export const MAX_LINE_QUANTITY = 50
 
 const orderStatusSchema = z.enum(["recue", "validee", "en_suivi", "annulee"])

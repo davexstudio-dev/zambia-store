@@ -4,6 +4,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const PROOF_STATUSES = ["en_attente", "acceptee", "rejetee"] as const
 export type ProofStatus = (typeof PROOF_STATUSES)[number]
 
+export const MAX_ORDER_LINES = 20
 export const MAX_PROOF_BYTES = 5 * 1024 * 1024
 
 /** Uploads allowed per order, rejected ones included. */

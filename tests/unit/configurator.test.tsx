@@ -83,3 +83,67 @@ describe("ProductConfigurator (standard et commande groupée)", () => {
     expect(onAdd).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("Commande groupée ligne par ligne", () => {
+  function openBulk(onAdd = vi.fn()) {
+    render(
+      <ProductConfigurator
+        colors={demoColors}
+        locale="fr"
+        onAddLines={onAdd}
+        product={demoProduct}
+      />,
+    )
+    // La taille présélectionnée est M, valide en coton 180 et coupe classique.
+    fireEvent.click(screen.getByRole("button", { name: "Commande groupée" }))
+    return onAdd
+  }
+  const choose = (name: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(name), { target: { value } })
+
+  it("chiffre chaque ligne avec sa propre matière et sa propre coupe", () => {
+    const onAdd = openBulk()
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une ligne" }))
+    choose("Matière ligne 2", "coton_240")
+    choose("Coupe ligne 2", "oversize")
+    choose("Taille ligne 2", "L")
+    choose("Couleur ligne 2", "c2")
+
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter le lot au panier" }))
+
+    expect(onAdd).toHaveBeenCalledWith([
+      expect.objectContaining({
+        colorId: "c1",
+        materialId: "coton_180",
+        styleId: "classique",
+        size: "M",
+        unitPriceFcfa: 10_000,
+      }),
+      expect.objectContaining({
+        colorId: "c2",
+        materialId: "coton_240",
+        styleId: "oversize",
+        size: "L",
+        unitPriceFcfa: 14_000,
+      }),
+    ])
+  })
+
+  it("supprime une ligne et explique que le lot est vide", () => {
+    openBulk()
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une ligne" }))
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer la ligne 1" }))
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une ligne" }))
+    // Deux lignes distinctes après suppression puis ajout.
+    expect(screen.getAllByLabelText(/^Quantité ligne/)).toHaveLength(2)
+    choose("Quantité ligne 2", "3")
+    expect((screen.getByLabelText("Quantité ligne 1") as HTMLInputElement).value).toBe("1")
+
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer la ligne 2" }))
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer la ligne 1" }))
+    expect(screen.getByRole("status").textContent).toMatch(/lot est vide/i)
+    expect(
+      screen.getByRole("button", { name: "Ajouter le lot au panier" }).hasAttribute("disabled"),
+    ).toBe(true)
+  })
+})
