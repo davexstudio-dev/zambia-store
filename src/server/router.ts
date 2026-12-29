@@ -20,7 +20,6 @@ import { listEmailDeliveriesAdmin } from "@/modules/emails/server"
 import { checkHealth } from "@/modules/health/server"
 import { requeueEmail } from "@/modules/jobs/requeue-email"
 import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/server"
-import { resolvePaymentMethods } from "@/modules/orders/domain"
 import {
   confirmProofUpload,
   createOrder,
@@ -32,6 +31,12 @@ import {
   reviewProofAdmin,
   transitionOrderStatusAdmin,
 } from "@/modules/orders/server"
+import {
+  listPaymentSettingsAdmin,
+  loadPaymentMethods,
+  setPaymentSetting,
+} from "@/modules/payments/server"
+import { getDashboardSummary } from "@/modules/dashboard/server"
 import {
   createSavRequest,
   listSavRequestsAdmin,
@@ -295,7 +300,7 @@ const orders = {
         totalFcfa: result.totalFcfa,
         createdAt: result.createdAt,
         lines: result.lines,
-        paymentMethods: resolvePaymentMethods(context.config.payment),
+        paymentMethods: await loadPaymentMethods(context.db, context.config.settingsEncryptionKey),
       }
     }),
 
@@ -305,7 +310,11 @@ const orders = {
       if (!context.db) throw errors.INTERNAL()
       const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
       if (!order) throw errors.UNAUTHORIZED()
-      return { ...order, paymentMethods: resolvePaymentMethods(context.config.payment) }
+      const paymentMethods = await loadPaymentMethods(
+        context.db,
+        context.config.settingsEncryptionKey,
+      )
+      return { ...order, paymentMethods }
     }),
 
   requestProofUpload: os.orders.requestProofUpload
@@ -428,7 +437,31 @@ const jobs = {
   }),
 }
 
+const dashboard = {
+  adminSummary: os.dashboard.adminSummary.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    return { ...(await getDashboardSummary(context.db)), emailMode: context.config.emailMode }
+  }),
+}
+
 const settings = {
+  adminPaymentList: os.settings.adminPaymentList
+    .use(requireAdmin)
+    .handler(async ({ context, errors }) => {
+      const key = context.config.settingsEncryptionKey
+      if (!context.db || !key) throw errors.INTERNAL()
+      return listPaymentSettingsAdmin(context.db, key)
+    }),
+
+  adminPaymentSet: os.settings.adminPaymentSet
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      const key = context.config.settingsEncryptionKey
+      if (!context.db || !key) throw errors.INTERNAL()
+      await setPaymentSetting(context.db, key, input, context.admin.email, context.now())
+      return listPaymentSettingsAdmin(context.db, key)
+    }),
+
   adminGet: os.settings.adminGet.use(requireAdmin).handler(async ({ context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
     return getBusinessSettings(context.db)
@@ -512,4 +545,5 @@ export const router = os.router({
   emails,
   survey,
   social,
+  dashboard,
 })

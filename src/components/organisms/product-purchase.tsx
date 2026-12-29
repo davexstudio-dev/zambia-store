@@ -14,7 +14,7 @@ import {
   resolveColorId,
 } from "@/components/organisms/product-configurator"
 import { readConsent } from "@/lib/consent"
-import { calculateLinePrice, calculateOrderTotal } from "@/modules/catalog/domain"
+import { calculateLinePrice, calculateOrderTotal, offersColor } from "@/modules/catalog/domain"
 import { useCartStore } from "@/stores/cart-store"
 
 const COPY = {
@@ -46,11 +46,12 @@ const COPY = {
  */
 export function ProductPurchase({
   product,
-  colors,
+  colors: palette,
   initialColorId,
   locale,
 }: Omit<ProductConfiguratorProps, "onAddLines">) {
   const t = COPY[locale]
+  const colors = palette.filter((color) => offersColor(product, color.id))
   const addItems = useCartStore((state) => state.addItems)
   const openCart = useCartStore((state) => state.setDrawerOpen)
   const [tab, setTab] = useState<"standard" | "bulk">("standard")

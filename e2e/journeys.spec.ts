@@ -275,6 +275,67 @@ test("the product is shown from four angles and in a 3D view that turns", async 
   await expect(page.getByRole("button", { name: "Côté" })).toBeVisible()
 })
 
+test("the catalogue filters narrow the list at once and reset", async ({ page }) => {
+  await page.goto("/fr/catalogue")
+  const items = page.locator("main ul > li")
+  await expect(items).toHaveCount(4)
+  await page.getByLabel("Coupe", { exact: true }).selectOption("polo")
+  await expect(items).toHaveCount(1)
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
+  await page.getByLabel("Matière").selectOption("coton_280")
+  await expect(items).toHaveCount(1)
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
+  await page.getByLabel("Prix maximum (FCFA)").fill("9000")
+  await expect(items).toHaveCount(2)
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
+  await page.getByLabel("Trier").selectOption("price_desc")
+  await expect(items.first()).toContainText("Oversize Épais")
+  await expect(page.getByLabel("Couleur").locator("option")).toHaveCount(5)
+  await checkPage(page)
+})
+
+test("the studio draws new designs on each load and a keyword brings them back", async ({
+  page,
+}) => {
+  const seed = () => page.getByText(/Graine en cours : [A-Z0-9]+/).innerText()
+  await page.goto("/fr/studio")
+  const first = await seed()
+  await page.reload()
+  expect(await seed()).not.toBe(first)
+
+  const drawing = () => page.getByRole("img", { name: /Aperçu du tee-shirt/ }).innerHTML()
+  const keyword = page.getByLabel("Mot-clé du motif")
+  await keyword.fill("lagune")
+  const wanted = (await drawing()).replaceAll(/id="[^"]*"|url\([^)]*\)/g, "")
+  await page.reload()
+  await keyword.fill("lagune")
+  expect((await drawing()).replaceAll(/id="[^"]*"|url\([^)]*\)/g, "")).toBe(wanted)
+  await page.getByRole("button", { name: "Régénérer" }).click()
+  await expect(keyword).toHaveValue("")
+})
+
+test("an administrator replaces a payment number and reads the real counters", async ({ page }) => {
+  await signIn(page)
+  await page.goto("/admin/parametres")
+  const wave = page.getByRole("form", { name: "Wave" })
+  await wave.getByRole("textbox").fill("+225 07 11 22 33 44")
+  await wave.getByRole("button", { name: "Remplacer" }).click()
+  await expect(wave.getByText("•••• 3344")).toBeVisible()
+  await expect(page.getByText("07 11 22 33 44")).toHaveCount(0)
+  await checkPage(page)
+  // Leaves the demonstration value for the other journeys.
+  await wave.getByRole("button", { name: "Retirer" }).click()
+  await expect(wave.getByText(/Non configuré/)).toBeVisible()
+
+  await page.goto("/admin")
+  await expect(page.getByText("Preuves en attente")).toBeVisible()
+  await expect(page.getByText("SANDBOX")).toBeVisible()
+  await checkPage(page)
+
+  await page.goto("/admin/publications")
+  await expect(page.getByText("SIMULÉ").first()).toBeVisible()
+})
+
 test("the colour picked on the home page opens the product page", async ({ page }) => {
   for (const { path, color, cta } of [
     { path: "/fr", color: "Rouge latérite", cta: "Choisir ma taille" },

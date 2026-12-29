@@ -63,6 +63,20 @@
   - **Barre sticky basse** : collée en bas du viewport (`sticky bottom-0`), fond `--background` avec bordure supérieure `--border`, affichant le total « Prix total FCFA » à gauche et le bouton principal plein `--primary` / `--primary-foreground` « Ajouter au panier » à droite. Aucune bulle flottante en bas.
   - **Commande groupée** : bouton secondaire ouvrant un tiroir bas (`Modal`) permettant d'ajouter et de supprimer des lignes (couleur validée, matière, coupe, taille, quantité) avec total cumulé.
 
+### Relevé comparatif de la fiche mobile de référence
+
+Mesuré le 29/12/2026 sur la fiche « Maillot PSG Fourth 2026/2027 » de `maison-du-foot.com`, fenêtre de 390 × 844 px. Aucun visuel ni texte n'est repris. La colonne ZAMBIA STORE donne les valeurs du code, sans nouvelle mesure à l'écran.
+
+| Point | Référence (mesuré) | ZAMBIA STORE |
+|---|---|---|
+| Galerie | 375 × 355 px, 4 images, avant le titre | `min(52vh, 360px)` de haut, 4 vues (face, dos, côté, détail) |
+| Prix | Sous le titre, à 723 px du haut de page | Sous le titre |
+| Tailles | 5 pastilles de 31 px de haut | Boutons de 44 px au moins |
+| Ajout au panier | 44 px de haut, à 1505 px du haut, dans le flux de la page | Barre collée en bas, total et bouton toujours visibles |
+| Personnalisation | Flocage, nom et numéro | Couleur, matière, coupe, taille, quantité ; commande groupée par lignes |
+
+Les croquis du client n'ont pas été fournis : aucun écran n'a été vérifié contre eux.
+
 ## 7. Composants
 
 - **Génériques** : `src/components/atoms` (shadcn, famille Base UI comme techuniv ; installés par `pnpm dlx shadcn@latest add <nom>`).
@@ -119,4 +133,4 @@ npm run dev
 
 - Confirmer Montserrat et le vouvoiement ; confirmer le logo Z ou en fournir un autre.
 - Valider la règle `--primary` / `--accent-ink` avec David.
-- Analyser la fiche mobile de référence avant le ticket « Catalogue ».
+- Les croquis du client restent à fournir.

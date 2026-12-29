@@ -8,8 +8,10 @@ import type * as schema from "@/db/schema"
 import { type ProductRow, products } from "@/db/schema"
 import type { Locale } from "@/lib/i18n/config"
 import { recordAuditLog } from "@/modules/audit/server"
-import type {
-  AdminProduct,
+import {
+  type AdminProduct,
+  type CatalogSort,
+  filterProducts,
   AllowedCombination,
   CatalogOption,
   ProductCategory,
@@ -22,8 +24,6 @@ export type CatalogDatabase = Pick<
   PgDatabase<PgQueryResultHKT, typeof schema>,
   "insert" | "select" | "update"
 >
-
-export type CatalogSort = "price_asc" | "price_desc" | "newest"
 
 function mapAdminProduct(row: ProductRow): AdminProduct {
   return {
@@ -42,6 +42,7 @@ function mapAdminProduct(row: ProductRow): AdminProduct {
     sizes: JSON.parse(row.sizesJson) as string[],
     allowedCombinations: JSON.parse(row.allowedCombinationsJson) as AllowedCombination[],
     photos: JSON.parse(row.photosJson) as ProductPhotos,
+    colorIds: JSON.parse(row.colorIdsJson) as string[],
     createdAt: new Date(row.createdAtMs).toISOString(),
     updatedAt: new Date(row.updatedAtMs).toISOString(),
   }
@@ -67,6 +68,7 @@ function mapPublicDetail(row: ProductRow, locale: Locale): PublicProductDetail {
     sizes: JSON.parse(row.sizesJson) as string[],
     allowedCombinations: JSON.parse(row.allowedCombinationsJson) as AllowedCombination[],
     photos: JSON.parse(row.photosJson) as ProductPhotos,
+    colorIds: JSON.parse(row.colorIdsJson) as string[],
   }
 }
 
@@ -78,6 +80,7 @@ export async function listPublicProducts(
     sort?: CatalogSort
     styleId?: string
     materialId?: string
+    colorId?: string
     maxPriceFcfa?: number
   },
 ): Promise<PublicProductSummary[]> {
@@ -94,17 +97,20 @@ export async function listPublicProducts(
     .where(eq(products.isPublished, true))
     .orderBy(orderBy, asc(products.slug))
 
-  const offers = (json: string, id: string | undefined) =>
-    !id || (JSON.parse(json) as CatalogOption[]).some((option) => option.id === id)
-  const filtered = rows.filter(
-    (row) =>
-      (!options.category || row.category === options.category) &&
-      offers(row.stylesJson, options.styleId) &&
-      offers(row.materialsJson, options.materialId) &&
-      (!options.maxPriceFcfa || row.basePriceFcfa <= options.maxPriceFcfa),
-  )
-
-  return filtered.map((row) => mapPublicSummary(row, options.locale))
+  // Même règle de filtrage que dans le navigateur ; l'ordre vient déjà de la base.
+  const { locale, sort: _, ...filters } = options
+  return filterProducts(
+    rows.map((row) => mapPublicDetail(row, locale)),
+    filters,
+  ).map((product) => ({
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    description: product.description,
+    category: product.category,
+    basePriceFcfa: product.basePriceFcfa,
+    isDemo: product.isDemo,
+  }))
 }
 
 /** Cuts and fabrics offered by at least one published product, for the catalogue filters. */
@@ -200,6 +206,7 @@ export async function createProduct(
       sizesJson: JSON.stringify(input.sizes),
       allowedCombinationsJson: JSON.stringify(input.allowedCombinations),
       photosJson: JSON.stringify(input.photos ?? {}),
+      colorIdsJson: JSON.stringify(input.colorIds ?? []),
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
     })
@@ -244,6 +251,7 @@ export async function updateProduct(
       sizesJson: JSON.stringify(input.sizes),
       allowedCombinationsJson: JSON.stringify(input.allowedCombinations),
       ...(input.photos === undefined ? {} : { photosJson: JSON.stringify(input.photos) }),
+      ...(input.colorIds === undefined ? {} : { colorIdsJson: JSON.stringify(input.colorIds) }),
       updatedAtMs: nowMs,
     })
     .where(eq(products.id, input.id))

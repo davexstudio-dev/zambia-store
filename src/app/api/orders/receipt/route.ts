@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { buildOrderReceiptPdf, receiptFileName } from "@/modules/orders/receipt-pdf"
 import { lookupOrderByCode } from "@/modules/orders/server"
+import { loadPaymentMethods } from "@/modules/payments/server"
 import { readServerConfig } from "@/server/config"
 import { clientKeyFrom } from "@/server/context"
 import { apiError, localeFrom, parseBody, withApiErrors } from "@/server/http"
@@ -48,7 +48,7 @@ export const POST = withApiErrors("receipt", async (request) => {
     deliveryAddress: order.deliveryAddress,
     totalFcfa: order.totalFcfa,
     lines: order.lines,
-    paymentMethods: resolvePaymentMethods(readServerConfig().payment),
+    paymentMethods: await loadPaymentMethods(db, readServerConfig().settingsEncryptionKey),
   })
 
   return new NextResponse(Buffer.from(bytes), {

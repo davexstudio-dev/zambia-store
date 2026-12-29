@@ -16,6 +16,7 @@ import {
   calculateLinePrice,
   calculateOrderTotal,
   materialGsm,
+  offersColor,
   PricingError,
   type PublicProductDetail,
 } from "@/modules/catalog/domain"
@@ -118,12 +119,13 @@ export function resolveColorId(colors: readonly PublicColor[], requested?: strin
  */
 export function ProductConfigurator({
   product,
-  colors,
+  colors: palette,
   initialColorId,
   locale,
   onAddLines,
 }: ProductConfiguratorProps) {
   const t = COPY[locale]
+  const colors = palette.filter((color) => offersColor(product, color.id))
   const defaultColorId = resolveColorId(colors, initialColorId)
   const [selectedColorId, setSelectedColorId] = useState<string | null>(defaultColorId)
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(

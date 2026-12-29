@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/car
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { Textarea } from "@/components/atoms/textarea"
+import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import { orpc } from "@/lib/query/orpc"
 import type { SocialPost } from "@/modules/social/domain"
 
@@ -37,6 +38,13 @@ export function AdminSocialPanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="space-y-2">
+        <TransparencyBadge mode="simulated" />
+        <p className="text-sm text-muted-foreground">
+          Aucun réseau social n&apos;est contacté : rien n&apos;est envoyé ni publié en dehors de
+          ce site.
+        </p>
+      </div>
       <form className="flex max-w-lg flex-col gap-3" onSubmit={schedule}>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="social-message">Texte de la publication</Label>

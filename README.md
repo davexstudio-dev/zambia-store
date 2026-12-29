@@ -18,7 +18,8 @@ Docker is required for the local Supabase stack.
 ```bash
 pnpm install
 pnpm db:start          # local Supabase, configured by supabase/config.jsonc
-# Create .env.local from the names in .env.schema, with the local URLs and keys
+# Create .env.local from the names in .env.schema, with a random SETTINGS_ENCRYPTION_KEY
+# (openssl rand -hex 32) and the local URLs and keys
 # printed by: pnpm dlx supabase@3.8.0 status -o env
 pnpm env:check
 pnpm db:migrate
@@ -50,7 +51,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 
 ### Implemented and covered by tests on a local stack
 
-- Catalogue in French and English with filters (category, cut, fabric, maximum price) and sorting.
+- Catalogue in French and English with filters (category, validated colour, cut, fabric, maximum price), sorting by price and reset.
 - Visitor consent: before it, only the public catalogue (home, catalogue, product, blog) is usable and nothing is stored on the device ([ADR 0006](docs/adr/0006-consentement-visiteur-catalogue-public.md)).
 - Offline reading of already loaded public pages and saved orders, with an "Offline" / "Connection lost" badge and a minimal web app manifest ([ADR 0007](docs/adr/0007-tanstack-query-et-cache-hors-ligne.md)).
 - Client data through TanStack Query and oRPC; French/English error pages.
@@ -61,7 +62,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 - Payment proof upload (PDF, PNG, JPEG, WEBP up to 5 MB) to a private Supabase bucket, checked by content.
 - Order tracking; the administrator views the proof, accepts or rejects it, validates and ships. An order cannot be validated without an accepted proof.
 - After-sales requests and replies.
-- Administration: products, colour names and their history, settings, job queue, e-mail log with retry, survey results.
+- Administration: products, colour names and their history, settings, job queue, e-mail log with retry, survey results, a dashboard with real counters and the e-mail mode, and the payment numbers (encrypted at rest, masked, audited).
 - Job queue with retries, data retention and anonymisation, run after requests and by a daily cron.
 - Row level security on every table, with no public access through the Supabase Data API.
 - Congratulations card after every order (personalised when an occasion is chosen) and an optional survey that needs no occasion, blog, muted-by-default background music.
@@ -74,14 +75,14 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 ### Demonstration data (labelled DÉMO)
 
 - Seeded products, prices and colours are fictitious.
-- Payment numbers and the IBAN are fictitious until the `PAYMENT_*` variables are set.
-- The charts on the administration dashboard are placeholders, not sales data.
+- Payment numbers and the IBAN are fictitious until they are entered in the back office.
 
 ### Partial or not done
 
 - No online payment: transfers are made outside the site and checked by hand.
 - E-mails are only sent when Resend is configured. In `sandbox` mode, or without a verified domain, they do not reach customers; the log says why.
-- The catalogue has no cut, fabric or price filter and no sorting in the interface, although the API offers them; no colour filter, because every colour is offered on every product.
+- The demo products offer every validated colour, so the colour filter narrows the list only once a product is restricted in the back office.
+- The client's sketches were not provided.
 - Consent cannot be withdrawn from the interface: clearing the site data resets it.
 - Offline, nothing can be ordered or sent, and prices may be out of date.
 - The CSP keeps `'unsafe-inline'` for scripts, which Next.js needs on prerendered pages.
@@ -97,7 +98,7 @@ These are owner actions on remote services; none of them is done by merging code
 1. Apply all migrations in `drizzle/` to the Supabase project, then run `pnpm db:seed` if demo content is wanted. Until this is done, do not treat the remote data as protected.
 2. In Supabase Auth, disable public sign-up, require e-mail confirmation, and create the confirmed administrator account.
 3. Check that the `payment-proofs` bucket exists, is private and is limited to 5 MB.
-4. Set the Vercel variables: `ADMIN_EMAIL`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `SITE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_MODE`, and the `PAYMENT_*` values.
+4. Set the Vercel variables: `ADMIN_EMAIL`, `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `SITE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_MODE`, and `SETTINGS_ENCRYPTION_KEY` (64 hexadecimal characters; the server will not start without it). Then enter the payment numbers in `/admin/parametres`.
 5. Verify the sending domain in Resend before using `EMAIL_MODE=live`.
 
 ## Third-party assets

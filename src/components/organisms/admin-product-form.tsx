@@ -1,6 +1,6 @@
 "use client"
 
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { Button } from "@/components/atoms/button"
@@ -55,6 +55,7 @@ export function AdminProductForm({
   const prefix = product?.id ?? "new"
   const create = useMutation(orpc.catalog.adminCreate.mutationOptions())
   const update = useMutation(orpc.catalog.adminUpdate.mutationOptions())
+  const palette = useQuery(orpc.colors.adminList.queryOptions())
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -80,6 +81,8 @@ export function AdminProductForm({
       photos: Object.fromEntries(
         PRODUCT_VIEWS.map((view) => [view, text(`photo-${view}`)]).filter(([, path]) => path),
       ),
+      // Liste pas encore chargée : les teintes enregistrées ne bougent pas.
+      ...(palette.data ? { colorIds: data.getAll("colors").map(String) } : {}),
       // Every combination of the listed fabrics, cuts and sizes is offered.
       allowedCombinations: materials.flatMap((material) =>
         styles.flatMap((style) =>
@@ -189,6 +192,24 @@ export function AdminProductForm({
           </label>
         ))}
       </fieldset>
+      {palette.data && (
+        <fieldset className="flex flex-wrap gap-3">
+          <legend className="text-sm font-medium">
+            Teintes proposées (aucune cochée : toutes les teintes validées)
+          </legend>
+          {palette.data.map((color) => (
+            <label className="flex min-h-11 items-center gap-1 text-sm" key={color.id}>
+              <input
+                defaultChecked={product?.colorIds?.includes(color.id) ?? false}
+                name="colors"
+                type="checkbox"
+                value={color.id}
+              />
+              {color.labels.find((label) => label.locale === "fr")?.label ?? color.hex}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input defaultChecked={product?.isDemo ?? true} name="isDemo" type="checkbox" />
         Données de démonstration (badge DÉMO)

@@ -32,4 +32,10 @@ describe("domaine étude et studio POD simulé", () => {
     expect(first.length).toBeGreaterThanOrEqual(3)
     expect(first).toEqual(second)
   })
+
+  it("change de motifs quand la graine change", () => {
+    const shape = (seed: string) =>
+      generateProceduralDesigns(seed).map((d) => [d.angle, d.stroke, d.gap])
+    expect(shape("K3F9QA")).not.toEqual(shape("7HZ2MD"))
+  })
 })

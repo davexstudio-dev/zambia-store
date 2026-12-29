@@ -41,6 +41,7 @@ Langue du projet : français. Chaque terme a un seul sens ; la colonne « À év
 |---|---|---|
 | **Studio créatif (simulé)** | Espace public de motifs procéduraux et d'animation photo exécutés dans le navigateur, toujours accompagné du badge `SIMULÉ`. | atelier, studio IA réel |
 | **Étude de consommation** | Questionnaire facultatif proposé après commande (occasion, coupe préférée, budget, découverte), sans nom ni coordonnées ; chaque question peut rester sans réponse, occasion comprise. | sondage obligatoire |
+| **Coordonnées de paiement** | Numéros Wave, Orange Money, MTN MoMo et IBAN saisis au backoffice, chiffrés en base ; fictifs et marqués DÉMO tant qu'ils manquent. | numéros Vercel |
 | **Carte de félicitations** | Visuel affiché après la commande et téléchargeable en image : générique, puis aux couleurs de l'occasion si la cliente en choisit une. | bon de réduction, certificat |
 
 ## Après-vente

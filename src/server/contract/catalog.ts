@@ -25,6 +25,9 @@ const photosSchema = z.object({
   detail: photoPathSchema.optional(),
 })
 
+/** Teintes proposées par le produit ; liste vide : toutes les teintes validées. */
+const colorIdsSchema = z.array(z.string().min(1).max(64)).max(50)
+
 const comboSchema = z.object({
   materialId: z.string().min(1),
   styleId: z.string().min(1),
@@ -47,6 +50,7 @@ const publicDetailSchema = publicSummarySchema.extend({
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
   photos: photosSchema,
+  colorIds: colorIdsSchema,
 })
 
 const adminProductSchema = z.object({
@@ -65,6 +69,7 @@ const adminProductSchema = z.object({
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
   photos: photosSchema,
+  colorIds: colorIdsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -84,6 +89,7 @@ const productInputSchema = z.object({
   sizes: z.array(z.string().min(1)).min(1),
   allowedCombinations: z.array(comboSchema).min(1),
   photos: photosSchema.optional(),
+  colorIds: colorIdsSchema.optional(),
 })
 
 export const catalogContract = {
@@ -94,6 +100,10 @@ export const catalogContract = {
         locale: localeSchema,
         category: categorySchema.optional(),
         sort: sortSchema.optional(),
+        styleId: z.string().max(64).optional(),
+        materialId: z.string().max(64).optional(),
+        colorId: z.string().max(64).optional(),
+        maxPriceFcfa: z.number().int().positive().optional(),
       }),
     )
     .output(z.array(publicSummarySchema)),

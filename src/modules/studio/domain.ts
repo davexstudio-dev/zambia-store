@@ -4,6 +4,9 @@ export type ProceduralDesign = {
   pattern: "grid" | "stripes" | "rings"
   seedText: string
   angle: number
+  /** Épaisseur et écart du trait ; absents des favoris enregistrés avant eux. */
+  stroke?: number
+  gap?: number
 }
 
 function hashSeed(input: string): number {
@@ -29,5 +32,7 @@ export function generateProceduralDesigns(seedText: string): ProceduralDesign[] 
     pattern,
     seedText: normalized,
     angle: ((h + index * 37) % 180) - 90,
+    stroke: 3 + ((h >>> 8) % 6),
+    gap: 14 + ((h >>> 16) % 4) * 4,
   }))
 }

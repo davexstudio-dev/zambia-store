@@ -126,7 +126,7 @@ export type PaymentOverrides = {
   iban?: string
 }
 
-const OVERRIDE_KEYS = {
+export const OVERRIDE_KEYS = {
   wave: "wave",
   orange_money: "orangeMoney",
   mtn_momo: "mtnMomo",

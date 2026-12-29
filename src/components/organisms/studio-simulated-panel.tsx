@@ -18,7 +18,9 @@ const COPY = {
     intro:
       "Les motifs et l'animation de photo sont simulés dans votre navigateur. Aucun service externe n'est appelé et aucune image n'est envoyée.",
     keyword: "Mot-clé du motif",
-    keywordHint: "Chaque mot-clé génère trois variantes géométriques.",
+    keywordHint: "Facultatif. Graine en cours : {seed} ; saisissez-la pour retrouver ces motifs.",
+    regenerate: "Régénérer",
+    localOnly: "Les favoris restent sur cet appareil : ils ne sont pas synchronisés.",
     pattern: "Motif",
     patterns: { grid: "Grille", stripes: "Rayures", rings: "Cercles" },
     cut: "Coupe",
@@ -44,7 +46,9 @@ const COPY = {
     intro:
       "Designs and the photo animation are simulated in your browser. No external service is called and no image is uploaded.",
     keyword: "Design keyword",
-    keywordHint: "Each keyword generates three geometric variants.",
+    keywordHint: "Optional. Current seed: {seed}; type it to get these designs again.",
+    regenerate: "Regenerate",
+    localOnly: "Favourites stay on this device: they are not synced.",
     pattern: "Design",
     patterns: { grid: "Grid", stripes: "Stripes", rings: "Rings" },
     cut: "Cut",
@@ -77,23 +81,26 @@ const TINTS = {
 type TintId = keyof typeof TINTS
 const TINT_IDS = Object.keys(TINTS) as TintId[]
 
+const newSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase()
+
 const PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp"]
-const LINES = [10, 30, 50, 70, 90]
 
 function Motif({ design, className }: { design: ProceduralDesign; className?: string }) {
   const clip = useId()
+  const gap = design.gap ?? 20
+  const lines = Array.from({ length: Math.ceil(100 / gap) }, (_, i) => gap / 2 + i * gap)
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 100 100">
       <clipPath id={clip}>
         <rect height="100" width="100" />
       </clipPath>
-      <g clipPath={`url(#${clip})`} fill="none" stroke="currentColor" strokeWidth="5">
+      <g clipPath={`url(#${clip})`} fill="none" stroke="currentColor" strokeWidth={design.stroke ?? 5}>
         <g transform={`rotate(${design.angle} 50 50)`}>
           {design.pattern === "rings"
-            ? LINES.map((step) => <circle cx="50" cy="50" key={step} r={step / 2} />)
-            : LINES.map((step) => <path d={`M${step} -30V130`} key={step} />)}
+            ? lines.map((step) => <circle cx="50" cy="50" key={step} r={step / 2} />)
+            : lines.map((step) => <path d={`M${step} -30V130`} key={step} />)}
           {design.pattern === "grid" &&
-            LINES.map((step) => <path d={`M-30 ${step}H130`} key={step} />)}
+            lines.map((step) => <path d={`M-30 ${step}H130`} key={step} />)}
         </g>
       </g>
     </svg>
@@ -215,13 +222,16 @@ function AnimatedPhoto({ locale }: { locale: Locale }) {
 export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
   const t = COPY[locale]
   const hydrated = useHydrated()
-  const [seed, setSeed] = useState("ZAMBIA")
+  // Tirée après le montage : le rendu serveur ne doit pas figer une graine.
+  const [seed, setSeed] = useState("")
+  const [keyword, setKeyword] = useState("")
+  useEffect(() => setSeed(newSeed()), [])
   const [index, setIndex] = useState(0)
   const [cut, setCut] = useState<(typeof CUTS)[number]>("oversize")
   const [tintId, setTintId] = useState<TintId>("noir")
   const { designs: stored, toggle } = useFavoritesStore()
   const favorites = hydrated ? stored : []
-  const designs = generateProceduralDesigns(seed)
+  const designs = generateProceduralDesigns(keyword.trim() || seed)
   const design = designs[index] ?? (designs[0] as ProceduralDesign)
   const isFavorite = favorites.some((entry) => entry.id === design.id)
   const tint = TINTS[tintId]
@@ -240,13 +250,25 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
         </header>
         <div className="space-y-6 max-lg:order-last">
           <FormField
-            hint={t.keywordHint}
+            hint={t.keywordHint.replace("{seed}", seed || "…")}
             id="studio-keyword"
             label={t.keyword}
             maxLength={40}
-            onValueChange={setSeed}
-            value={seed}
+            onValueChange={setKeyword}
+            value={keyword}
           />
+          <Button
+            className="w-full"
+            onClick={() => {
+              setKeyword("")
+              setSeed(newSeed())
+            }}
+            size="touch"
+            type="button"
+            variant="outline"
+          >
+            {t.regenerate}
+          </Button>
           <Choices
             legend={t.pattern}
             onChange={setIndex}
@@ -292,6 +314,7 @@ export function StudioSimulatedPanel({ locale }: { locale: Locale }) {
 
       <section className="space-y-4 border-t border-border pt-8">
         <h2 className="text-xl font-bold">{t.favorites}</h2>
+        <p className="text-sm text-muted-foreground">{t.localOnly}</p>
         {favorites.length === 0 ? (
           <p className="text-base">{t.none}</p>
         ) : (
