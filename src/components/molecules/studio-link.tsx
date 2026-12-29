@@ -37,7 +37,7 @@ export function StudioLink({ locale }: { locale: Locale }) {
           <path d="M5 1v26M14 1v26M23 1v26M1 5h26M1 14h26M1 23h26" />
         </svg>
       </span>
-      <span>
+      <span className="leading-tight">
         <span className="font-bold">{t.label}</span> <span>{t.simulated}</span>
       </span>
       <HugeiconsIcon

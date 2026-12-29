@@ -3,12 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
+import { HomeContent } from "@/components/organisms/home-content"
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
 import { ProductPurchase } from "@/components/organisms/product-purchase"
 import { PublicSavPanel } from "@/components/organisms/public-sav-panel"
 import { SiteFooter } from "@/components/organisms/site-footer"
 import { rpc } from "@/lib/rpc-client"
-import type { PublicProductDetail } from "@/modules/catalog/domain"
+import { formatFcfa, type PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
 
@@ -324,5 +325,54 @@ describe("Pied de page", () => {
     render(<SiteFooter locale="fr" />)
     expect(screen.queryByLabelText("Numéro de commande")).toBeNull()
     expect(screen.getByRole("link", { name: "Catalogue" })).toBeTruthy()
+  })
+})
+
+describe("Accueil", () => {
+  const oversize: PublicProductDetail = {
+    ...product,
+    id: "p2",
+    slug: "tee-oversize",
+    name: "Tee Oversize",
+    category: "oversize",
+    basePriceFcfa: 12_000,
+    isDemo: false,
+    styles: [{ id: "oversize", labelFr: "Oversize", labelEn: "Oversize", supplementFcfa: 500 }],
+  }
+  const colors = [
+    { id: "c2", hex: "#1F4E79", label: "Bleu lagune" },
+    { id: "c1", hex: "#090909", label: "Noir profond" },
+  ]
+  const price = (amount: number) => new RegExp(formatFcfa(amount).replace(/\s/g, "\\s"))
+
+  it("la Cabine mène à la fiche de la coupe essayée, avec son prix", () => {
+    render(<HomeContent colors={colors} locale="fr" products={[product, oversize]} />)
+    const cta = () => screen.getByRole("link", { name: "Choisir ma taille" })
+    expect(cta().getAttribute("href")).toBe("/fr/produits/tee-oversize")
+    expect(screen.getAllByText(price(12_500))).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole("button", { name: "Classique" }))
+    expect(cta().getAttribute("href")).toBe("/fr/produits/tee")
+    expect(screen.getAllByText(price(10_000))).toHaveLength(2)
+  })
+
+  it("une couleur choisie dans le Rayon teinte aussi la Cabine", () => {
+    render(<HomeContent colors={colors} locale="fr" products={[product, oversize]} />)
+    expect(screen.getByRole("img", { name: "Tee Oversize, Bleu lagune" })).toBeTruthy()
+    const [, inShelf] = screen.getAllByRole("button", { name: "Noir profond" })
+    if (!inShelf) throw new Error("couleurs absentes du Rayon")
+    fireEvent.click(inShelf)
+    expect(screen.getByRole("img", { name: "Tee Oversize, Noir profond" })).toBeTruthy()
+  })
+
+  it("reste utilisable en anglais sans produit ni couleur", () => {
+    render(<HomeContent colors={[]} locale="en" products={[]} />)
+    expect(screen.getByRole("link", { name: "Browse the catalog" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /Creative studio/ }).getAttribute("href")).toBe(
+      "/en/studio",
+    )
+    expect(screen.getByRole("link", { name: "Read the guides" }).getAttribute("href")).toBe(
+      "/en/blog",
+    )
   })
 })
