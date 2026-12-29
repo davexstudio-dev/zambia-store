@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
 import { ProductPurchase } from "@/components/organisms/product-purchase"
+import { PublicSavPanel } from "@/components/organisms/public-sav-panel"
 import { rpc } from "@/lib/rpc-client"
 import type { PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
@@ -18,6 +19,7 @@ vi.mock("@/lib/rpc-client", () => ({
       requestProofUpload: vi.fn(),
       confirmProofUpload: vi.fn(),
     },
+    sav: { create: vi.fn(), lookup: vi.fn(), reply: vi.fn() },
   },
 }))
 
@@ -209,6 +211,80 @@ describe("order tracking", () => {
     })
     expect(screen.getByText(/amount does not match/i)).toBeTruthy()
     expect(screen.getByLabelText(/proof file/i)).toBeTruthy()
+  })
+})
+
+describe("support request", () => {
+  function write() {
+    render(<PublicSavPanel initialOrderNumber="ZB-2026-0001" locale="en" />)
+    fill(/^message$/i, "The size is too small.")
+    fill(/^subject$/i, "Size")
+    fill(/email/i, "awa@example.com")
+    fireEvent.click(screen.getByRole("button", { name: /send the request/i }))
+  }
+
+  it("sends the four fields, then shows the number and the secret code", async () => {
+    vi.mocked(rpc.sav.create).mockResolvedValue({
+      id: "s1",
+      savNumber: "SAV-2026-0001",
+      trackingCode: "secret-sav",
+      status: "ouverte",
+    })
+    write()
+    await screen.findByText("secret-sav")
+    expect(screen.getByText("SAV-2026-0001")).toBeTruthy()
+    expect(vi.mocked(rpc.sav.create).mock.calls[0]?.[0]).toEqual({
+      subject: "Size",
+      message: "The size is too small.",
+      orderNumber: "ZB-2026-0001",
+      email: "awa@example.com",
+    })
+  })
+
+  it("shows the server refusal on the field it concerns", async () => {
+    vi.mocked(rpc.sav.create).mockRejectedValue({
+      code: "BAD_REQUEST",
+      data: { issues: [{ path: ["email"], message: "Invalid email" }] },
+    })
+    write()
+    expect((await screen.findByRole("alert")).textContent).toMatch(/email address/)
+    expect(screen.getByLabelText(/email/i).getAttribute("aria-invalid")).toBe("true")
+  })
+
+  it("opens an existing request and sends an answer with its key", async () => {
+    const thread = {
+      id: "s1",
+      savNumber: "SAV-2026-0001",
+      subject: "Size",
+      orderNumber: null,
+      status: "en_cours" as const,
+      messages: [
+        {
+          id: "m1",
+          authorRole: "admin" as const,
+          body: "Bring it back.",
+          createdAt: order.createdAt,
+        },
+      ],
+      createdAt: order.createdAt,
+      updatedAt: order.createdAt,
+    }
+    vi.mocked(rpc.sav.lookup).mockResolvedValue(thread)
+    vi.mocked(rpc.sav.reply).mockResolvedValue(thread)
+    render(<PublicSavPanel locale="en" />)
+    fill(/request number/i, "SAV-2026-0001")
+    fill(/tracking code/i, "secret-sav")
+    fireEvent.click(screen.getByRole("button", { name: /view the request/i }))
+    await screen.findByText("Bring it back.")
+    fill(/your answer/i, "Thank you")
+    fireEvent.click(screen.getByRole("button", { name: /reply/i }))
+    await waitFor(() =>
+      expect(vi.mocked(rpc.sav.reply).mock.calls[0]?.[0]).toEqual({
+        savNumber: "SAV-2026-0001",
+        trackingCode: "secret-sav",
+        body: "Thank you",
+      }),
+    )
   })
 })
 

@@ -1,3 +1,5 @@
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import type { Metadata } from "next"
 import Link from "next/link"
 
@@ -8,30 +10,38 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+/** Tracé du Z de la marque, partagé par le sigle et le grand motif du panneau. */
+const MARK_PATH = "M6.5 7.5 H17.5 L7.5 16.5 H17.5"
+
 export default function AdminLoginPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-muted/40 p-4">
-      <div className="flex items-center gap-2 text-lg font-bold tracking-tight text-accent-ink">
-        <svg aria-hidden="true" className="size-6 shrink-0" fill="none" viewBox="0 0 24 24">
-          <rect className="fill-foreground" height="22" rx="2" width="22" x="1" y="1" />
-          <path
-            className="stroke-primary"
-            d="M6.5 7.5 H17.5 L7.5 16.5 H17.5"
-            strokeLinecap="square"
-            strokeWidth="2.4"
-          />
+    <main className="grid min-h-screen grid-rows-[auto_1fr] bg-background lg:grid-cols-2 lg:grid-rows-1">
+      <div className="relative flex min-h-40 flex-col justify-between overflow-hidden bg-foreground p-4 text-background sm:p-6 lg:p-10">
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 bottom-0 h-36 text-primary lg:inset-x-0 lg:top-1/2 lg:mx-auto lg:h-96 lg:-translate-y-1/2"
+          fill="none"
+          viewBox="5 6 14 12"
+        >
+          <path d={MARK_PATH} stroke="currentColor" strokeLinecap="square" strokeWidth="2.4" />
         </svg>
-        <span>ZAMBIA STORE</span>
+        <p className="relative text-lg font-bold tracking-tight">ZAMBIA STORE</p>
+        <Link
+          className="relative -ml-2 inline-flex min-h-11 w-fit items-center gap-2 px-2 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+          href="/fr"
+        >
+          <HugeiconsIcon
+            aria-hidden="true"
+            className="size-5"
+            icon={ArrowLeft01Icon}
+            strokeWidth={2}
+          />
+          Retour à la boutique
+        </Link>
       </div>
-
-      <AdminLoginForm />
-
-      <Link
-        className="text-xs font-medium text-accent-ink underline underline-offset-4 transition-opacity duration-[var(--duration-quick)] hover:opacity-70"
-        href="/fr"
-      >
-        ← Retour à la boutique
-      </Link>
+      <div className="flex justify-center px-4 py-10 sm:px-6 lg:items-center">
+        <AdminLoginForm />
+      </div>
     </main>
   )
 }

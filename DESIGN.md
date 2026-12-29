@@ -69,9 +69,15 @@
 - **Métier** : atomes (`PriceFcfa`, pastille de couleur, badge de statut, `TransparencyBadge`), molécules, organismes (configurateur, panier, frise de suivi), gabarits (public, administration).
 - **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un `Sheet` bas pour répartir plusieurs couleurs et tailles.
 - **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
-- **Boutons** [validé par David, 28/12/2026] : option B « Console compacte » (coins carrés, bordure noire, fond blanc). L'ombre noire offset au survol est réservée aux boutons ; formulaires, cartes et panneaux n'en portent jamais. États animés par `ActionButton`.
+- **Boutons** [option B validée par David, 28/12/2026 ; finition proposée le 29/12/2026] : « Console compacte », coins carrés, bordure noire de 2 px, fond blanc. L'ombre noire offset au survol est réservée au bouton primaire ; formulaires, cartes et panneaux n'en portent jamais. Focus : contour noir de 2 px, décalé de 2 px. Tailles tactiles `touch` (48 px) et `touch-sm` (44 px).
+- **États animés** : `ActionButton` (chargement, succès, erreur). Même bordure et même largeur dans tous les états ; couleurs par les jetons `--success` et `--destructive`.
+- **Champs** : `FormField` et `FormTextarea` (libellé, 48 px, 16 px, aide et erreur reliées au champ).
 - **Lien Studio** [proposé] : `StudioLink`, sur fond noir (vignette de motif, inversion au survol).
-- **Pages suivi, SAV et studio** [en attente du choix de David] : cinq variantes par page, `?variant=A` à `E` sur la vraie route, hors production. Recommandées : suivi E, SAV D, studio B.
+- **Suivi de commande** [validé par David, 28/12/2026] : chronologie (`OrderTimeline`), chaque étape porte ses détails et son action.
+- **SAV** [validé par David, 28/12/2026] : message d'abord ; objet, numéro de commande et e-mail tiennent sous le message, dans le même cadre.
+- **Studio** [validé par David, 28/12/2026] : établi, réglages à côté d'un grand aperçu.
+- **Connexion** [proposé, 29/12/2026] : deux volets, panneau noir avec le Z de la marque, puis formulaire sans carte. Il n'existe pas de connexion cliente : la commande se fait sans compte.
+- **Pied de page** [en attente du choix de David] : cinq variantes, `?variant=A` à `E` sur les pages /fr, hors production. A Plan du site, B Suivi d'abord (recommandée), C Enseigne, D Infos pratiques, E Parcours.
 - **Page de démonstration** : `/design-system`, `noindex`.
 
 ## 8. Registres shadcn autorisés

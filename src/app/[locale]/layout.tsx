@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { PublicTemplate } from "@/components/templates/public-template"
+import { isDesignSystemEnabled } from "@/lib/design-system-access"
 import { isLocale, LOCALES } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
 import { htmlClassName } from "../fonts"
@@ -40,7 +41,9 @@ export default async function LocaleLayout({
   return (
     <html className={htmlClassName} lang={locale}>
       <body className="flex min-h-full flex-col">
-        <PublicTemplate locale={locale}>{children}</PublicTemplate>
+        <PublicTemplate footerPrototype={isDesignSystemEnabled()} locale={locale}>
+          {children}
+        </PublicTemplate>
       </body>
     </html>
   )

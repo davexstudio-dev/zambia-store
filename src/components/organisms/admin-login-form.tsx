@@ -6,16 +6,14 @@ import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
-import { Input } from "@/components/atoms/input"
-import { Label } from "@/components/atoms/label"
 import { ActionButton, type ActionButtonStatus } from "@/components/molecules/action-button"
+import { FormField } from "@/components/molecules/form-field"
 import { getDictionary } from "@/lib/i18n/dictionaries"
 import { readBadRequestFieldMap } from "@/lib/orpc-errors"
 import { cn } from "@/lib/utils"
 
 export type AdminLoginFormProps = {
-  /** Si true, n'affiche pas de Card externe (utile dans un modal). */
+  /** Si true, n'affiche ni titre ni introduction (utile dans un modal). */
   embedded?: boolean
   /** Mode démonstration (prototype / design system) : simule les réponses sans appeler l'API. */
   demoMode?: boolean
@@ -145,72 +143,54 @@ export function AdminLoginForm({
   }
 
   const formContent = (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-      <div className={cn("t-input-wrap flex flex-col gap-1.5", fieldErrors.email && "is-error")}>
-        <Label htmlFor={emailId}>{dict.emailLabel}</Label>
-        <Input
-          autoComplete="email"
-          aria-invalid={Boolean(fieldErrors.email)}
-          className={cn(
-            "t-input min-h-11 text-base md:text-base",
-            fieldErrors.email && "is-error border-destructive",
-          )}
-          id={emailId}
-          inputMode="email"
-          name="email"
-          onChange={(e) => {
-            setEmail(e.target.value)
-            clearErrorOnInput("email")
-          }}
-          placeholder="admin@zambia-store.ci"
-          ref={emailRef}
-          required
-          type="email"
-          value={email}
-        />
-        {fieldErrors.email && (
-          <p className="t-error-msg text-xs text-destructive" role="alert">
-            {fieldErrors.email}
-          </p>
-        )}
-      </div>
-
-      <div className={cn("t-input-wrap flex flex-col gap-1.5", fieldErrors.password && "is-error")}>
-        <Label htmlFor={passwordId}>{dict.passwordLabel}</Label>
-        <div className="relative flex items-center">
-          <Input
-            autoComplete="current-password"
-            aria-invalid={Boolean(fieldErrors.password)}
-            className={cn(
-              "t-input min-h-11 pr-12 text-base md:text-base",
-              fieldErrors.password && "is-error border-destructive",
-            )}
-            id={passwordId}
-            name="password"
-            onChange={(e) => {
-              setPassword(e.target.value)
-              clearErrorOnInput("password")
-            }}
-            placeholder="••••••••"
-            ref={passwordRef}
-            required
-            type={showPassword ? "text" : "password"}
-            value={password}
-          />
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
+      <FormField
+        autoComplete="email"
+        controlClassName={cn("t-input", fieldErrors.email && "is-error")}
+        error={fieldErrors.email}
+        id={emailId}
+        inputMode="email"
+        label={dict.emailLabel}
+        name="email"
+        onValueChange={(value) => {
+          setEmail(value)
+          clearErrorOnInput("email")
+        }}
+        placeholder="admin@zambia-store.ci"
+        ref={emailRef}
+        required
+        type="email"
+        value={email}
+      />
+      <FormField
+        autoComplete="current-password"
+        controlClassName={cn("t-input", fieldErrors.password && "is-error")}
+        error={fieldErrors.password}
+        id={passwordId}
+        label={dict.passwordLabel}
+        name="password"
+        onValueChange={(value) => {
+          setPassword(value)
+          clearErrorOnInput("password")
+        }}
+        placeholder="••••••••"
+        ref={passwordRef}
+        required
+        trailing={
           <Button
             aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
             aria-pressed={showPassword}
-            className="absolute right-0 min-h-11 min-w-11 text-muted-foreground hover:bg-transparent hover:text-foreground"
+            className="size-11"
             onClick={() => setShowPassword((prev) => !prev)}
             size="icon"
             type="button"
             variant="ghost"
           >
-            <span className="t-icon-swap size-4" data-state={showPassword ? "b" : "a"}>
+            <span className="t-icon-swap size-5" data-state={showPassword ? "b" : "a"}>
               <span className="t-icon" data-icon="a">
                 <HugeiconsIcon
                   aria-hidden="true"
-                  className="size-4"
+                  className="size-5"
                   icon={ViewIcon}
                   strokeWidth={2}
                 />
@@ -218,24 +198,21 @@ export function AdminLoginForm({
               <span className="t-icon" data-icon="b">
                 <HugeiconsIcon
                   aria-hidden="true"
-                  className="size-4"
+                  className="size-5"
                   icon={ViewOffIcon}
                   strokeWidth={2}
                 />
               </span>
             </span>
           </Button>
-        </div>
-        {fieldErrors.password && (
-          <p className="t-error-msg text-xs text-destructive" role="alert">
-            {fieldErrors.password}
-          </p>
-        )}
-      </div>
+        }
+        type={showPassword ? "text" : "password"}
+        value={password}
+      />
 
       {errorMessage && (
         <p
-          className="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-sm text-destructive"
+          className="border border-destructive px-3 py-2.5 text-sm font-medium text-destructive"
           role="alert"
         >
           {errorMessage}
@@ -243,10 +220,11 @@ export function AdminLoginForm({
       )}
 
       <ActionButton
-        className="min-h-11 w-full text-sm font-semibold"
+        className="w-full"
         errorLabel="Réessayer"
         idleLabel={dict.submit}
         loadingLabel={dict.submitting}
+        size="touch"
         status={submitStatus}
         successLabel="Connecté"
         type="submit"
@@ -259,14 +237,12 @@ export function AdminLoginForm({
   }
 
   return (
-    <Card className="w-full max-w-md border-border">
-      <CardHeader>
-        <CardTitle className="text-xl font-bold">
-          <h1>{dict.title}</h1>
-        </CardTitle>
-        <CardDescription>{dict.subtitle}</CardDescription>
-      </CardHeader>
-      <CardContent>{formContent}</CardContent>
-    </Card>
+    <section className="w-full max-w-sm space-y-8">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight text-balance">{dict.title}</h1>
+        <p className="text-base">{dict.subtitle}</p>
+      </header>
+      {formContent}
+    </section>
   )
 }

@@ -17,6 +17,8 @@
     ["secondary-foreground", "secondary", "text", "bouton secondaire"],
     ["accent-foreground", "accent", "text", "élément survolé"],
     ["destructive", "background", "text", "texte d'erreur sur fond blanc"],
+    ["background", "destructive", "text", "bouton en erreur"],
+    ["background", "success", "text", "bouton en succès"],
     ["destructive", "muted", "text", "texte d'erreur sur fond discret"],
     ["background", "chart-1", "text", "étiquette sur tranche sombre chart-1"],
     ["background", "chart-2", "text", "étiquette sur tranche sombre chart-2"],

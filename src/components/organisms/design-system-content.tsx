@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useState } from "react"
+import { useState } from "react"
 
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar"
 import { Badge } from "@/components/atoms/badge"
@@ -16,12 +16,14 @@ import { Textarea } from "@/components/atoms/textarea"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import BlurText from "@/components/molecules/BlurText"
 import { ColorPicker } from "@/components/molecules/color-picker"
+import { FormField } from "@/components/molecules/form-field"
+import { OrderTimeline } from "@/components/molecules/order-timeline"
 import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
 import { Showcase } from "@/components/molecules/showcase"
 import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
-import { ButtonVariantsPrototype } from "@/components/organisms/button-variants-prototype"
-import { PageVariantsGallery } from "@/components/organisms/page-variants-prototype"
+import { ButtonShowcase } from "@/components/organisms/button-showcase"
+import { FooterPrototypeGallery } from "@/components/organisms/footer-prototype"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
 
@@ -106,17 +108,14 @@ export function DesignSystemContent() {
         <Showcase.End />
       </Showcase>
 
-      <Showcase name="Variantes de boutons animées (prototype)">
-        <Showcase.Title level="prototype" />
+      <Showcase name="ActionButton">
+        <Showcase.Title level="molécule" />
         <Showcase.Description>
-          Option B (Console compacte) retenue par défaut. Cinq variantes structurelles commutables
-          via <code>?variant=A..E</code> (ou flèches ← →), incluant primaire (bordure noire, ombre
-          offset au survol), désactivé, connexion + modal, chargement, succès et erreur animés.
+          Option B, Console compacte. La largeur ne bouge pas d&apos;un état à l&apos;autre. Tailles
+          tactiles : <code>touch</code> (48 px) et <code>touch-sm</code> (44 px).
         </Showcase.Description>
         <Showcase.Preview>
-          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-            <ButtonVariantsPrototype />
-          </Suspense>
+          <ButtonShowcase />
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>
@@ -135,15 +134,88 @@ export function DesignSystemContent() {
         <Showcase.End />
       </Showcase>
 
-      <Showcase name="Pages Suivi, SAV et Studio (prototype)">
-        <Showcase.Title level="prototype" />
+      <Showcase name="FormField">
+        <Showcase.Title level="molécule" />
         <Showcase.Description>
-          Cinq variantes par page, aussi visibles sur la vraie route via <code>?variant=A..E</code>.
-          L&apos;ombre offset reste sur les boutons ; formulaires et cartes n&apos;en portent
-          jamais.
+          Libellé, champ de 48 px, aide et erreur reliées. Aucune ombre offset, réservée aux
+          boutons.
         </Showcase.Description>
         <Showcase.Preview>
-          <PageVariantsGallery />
+          <div className="grid w-full gap-6 sm:grid-cols-2">
+            <FormField
+              hint="Il figure sur votre reçu."
+              id="ds-order"
+              label="Numéro de commande"
+              placeholder="ZB-2026-0001"
+            />
+            <FormField
+              defaultValue="awa@"
+              error="Vérifiez l'adresse e-mail."
+              id="ds-email"
+              label="E-mail (facultatif)"
+            />
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="OrderTimeline">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Chronologie du suivi : l&apos;étape en cours porte ses détails et son action.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="grid w-full gap-10 md:grid-cols-3">
+            <OrderTimeline status="recue" />
+            <OrderTimeline status="en_suivi" />
+            <OrderTimeline status="annulee">{{ recue: "Détail de la commande" }}</OrderTimeline>
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Pages Suivi, SAV, Studio et connexion">
+        <Showcase.Title level="page" />
+        <Showcase.Description>
+          Suivi en chronologie, SAV message d&apos;abord, Studio établi, connexion en deux volets.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <Button
+            nativeButton={false}
+            render={<a href="/fr/suivi">Suivi</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+          <Button
+            nativeButton={false}
+            render={<a href="/fr/sav">SAV</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+          <Button
+            nativeButton={false}
+            render={<a href="/fr/studio">Studio</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+          <Button
+            nativeButton={false}
+            render={<a href="/admin/login">Connexion</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Pied de page (prototype)">
+        <Showcase.Title level="prototype" />
+        <Showcase.Description>
+          Cinq variantes à départager, aussi visibles sur les pages /fr via{" "}
+          <code>?variant=A..E</code>. Coordonnées fictives.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <FooterPrototypeGallery />
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>

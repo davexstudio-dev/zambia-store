@@ -27,7 +27,7 @@ export function LoginModal({
   open,
   onOpenChange,
   title = "Connexion administrateur",
-  description = "Accès réservé au compte autorisé (Supabase Auth).",
+  description = "Accès réservé au compte autorisé.",
   demoMode = false,
   onSuccess,
 }: LoginModalProps) {
@@ -98,14 +98,14 @@ export function LoginModal({
         aria-labelledby={titleId}
         aria-modal="true"
         className={cn(
-          "t-modal relative z-10 w-full max-w-md border border-border bg-background p-6 shadow-xl",
+          "t-modal relative z-10 w-full max-w-md border-2 border-foreground bg-background p-6 sm:p-8",
           stateClass,
         )}
         role="dialog"
       >
         <Button
           aria-label="Fermer la fenêtre de connexion"
-          className="absolute top-3 right-3 min-h-10 min-w-10"
+          className="absolute top-3 right-3 size-11"
           onClick={() => onOpenChange(false)}
           size="icon"
           type="button"
@@ -113,17 +113,17 @@ export function LoginModal({
         >
           <HugeiconsIcon
             aria-hidden="true"
-            className="size-4"
+            className="size-5"
             icon={Cancel01Icon}
             strokeWidth={2}
           />
         </Button>
 
-        <div className="mb-5 pr-10">
-          <h2 className="text-xl font-bold tracking-tight" id={titleId}>
+        <div className="mb-6 pr-10">
+          <h2 className="text-2xl font-bold tracking-tight text-balance" id={titleId}>
             {title}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground" id={descId}>
+          <p className="mt-2 text-base" id={descId}>
             {description}
           </p>
           {demoMode && (

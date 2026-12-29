@@ -71,7 +71,7 @@ async function signIn(page: Page) {
   await asNewVisitor(page)
   await page.goto("/admin/login")
   await page.getByLabel("Adresse e-mail").fill(adminEmail)
-  await page.getByLabel("Mot de passe").fill(adminPassword)
+  await page.getByLabel("Mot de passe", { exact: true }).fill(adminPassword)
   await page.getByRole("button", { name: /connexion|se connecter/i }).click()
   await page.waitForURL(/\/admin$/)
 }
@@ -145,7 +145,7 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
   await expect(order.getByText("En suivi", { exact: true })).toBeVisible()
   await adminContext.close()
 
-  await page.getByRole("button", { name: "Consulter ma commande" }).click()
+  await page.getByRole("button", { name: "Actualiser" }).click()
   await expect(page.getByText("Livreur test")).toBeVisible()
 })
 
@@ -185,11 +185,7 @@ test("a customer opens a support request and reads the answer", async ({
   await checkPage(admin)
   await adminContext.close()
 
-  const followTab = page.getByRole("tab", { name: "Suivre" })
-  if (await followTab.isVisible()) {
-    await followTab.click()
-  }
-  await page.getByRole("button", { name: "Consulter le suivi" }).click()
+  await page.getByRole("button", { name: "Actualiser" }).click()
   await expect(page.getByText("Oui, rapportez-le au point de retrait.")).toBeVisible()
 })
 

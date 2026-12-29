@@ -2,6 +2,7 @@
 
 import { Menu01Icon, ShoppingCart01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { Suspense, useState } from "react"
 import { Badge } from "@/components/atoms/badge"
@@ -15,14 +16,21 @@ import {
 } from "@/components/atoms/sheet"
 import { AudioPlayer } from "@/components/molecules/audio-player"
 import { LanguageSwitch } from "@/components/molecules/language-switch"
+import { SiteFooter } from "@/components/organisms/site-footer"
 import type { Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
 import { useHydrated } from "@/lib/use-hydrated"
 import { useCartStore } from "@/stores/cart-store"
 
+const FooterPrototype = dynamic(() =>
+  import("@/components/organisms/footer-prototype").then((module) => module.FooterPrototype),
+)
+
 export type PublicTemplateProps = {
   locale: Locale
   children: React.ReactNode
+  /** Prototype : autorise `?variant=A` à `E` sur le pied de page, jamais en production. */
+  footerPrototype?: boolean
 }
 
 /**
@@ -30,7 +38,7 @@ export type PublicTemplateProps = {
  * En-tête compact avec marque graphique, lecteur audio, sélecteur FR | EN,
  * accès direct 1-tap Catalogue / Suivi / SAV sur mobile, et panier.
  */
-export function PublicTemplate({ locale, children }: PublicTemplateProps) {
+export function PublicTemplate({ locale, children, footerPrototype = false }: PublicTemplateProps) {
   const dict = getDictionary(locale)
   const hydrated = useHydrated()
   const cartItems = useCartStore((state) => state.items)
@@ -220,34 +228,13 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
 
-      <footer className="border-t border-border bg-muted/40">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="space-y-1">
-            <p className="font-medium text-foreground">{dict.footer.copyright}</p>
-            <p className="text-xs">{dict.footer.demoNotice}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              className="flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-              href={`/${locale}/suivi`}
-            >
-              {dict.footer.trackOrder}
-            </Link>
-            <Link
-              className="flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-              href={`/${locale}/sav`}
-            >
-              {dict.footer.support}
-            </Link>
-            <Link
-              className="flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
-              href="/admin"
-            >
-              {dict.nav.admin}
-            </Link>
-          </div>
-        </div>
-      </footer>
+      {footerPrototype && locale === "fr" ? (
+        <Suspense fallback={<SiteFooter locale={locale} />}>
+          <FooterPrototype fallback={<SiteFooter locale={locale} />} />
+        </Suspense>
+      ) : (
+        <SiteFooter locale={locale} />
+      )}
     </div>
   )
 }

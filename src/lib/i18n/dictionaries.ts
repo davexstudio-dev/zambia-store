@@ -76,7 +76,7 @@ const FR_DICTIONARY: Dictionary = {
   },
   auth: {
     title: "Connexion administrateur",
-    subtitle: "Accès réservé au compte autorisé (Supabase Auth).",
+    subtitle: "Accès réservé au compte autorisé.",
     emailLabel: "Adresse e-mail",
     passwordLabel: "Mot de passe",
     submit: "Se connecter",
@@ -123,7 +123,7 @@ const EN_DICTIONARY: Dictionary = {
   },
   auth: {
     title: "Admin sign in",
-    subtitle: "Restricted to the authorized account (Supabase Auth).",
+    subtitle: "Restricted to the authorized account.",
     emailLabel: "Email address",
     passwordLabel: "Password",
     submit: "Sign in",
