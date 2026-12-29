@@ -23,6 +23,7 @@ import { Showcase } from "@/components/molecules/showcase"
 import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import { ButtonShowcase } from "@/components/organisms/button-showcase"
+import { HOME_VARIANT_NAMES } from "@/components/organisms/home-prototype"
 import { SiteFooter } from "@/components/organisms/site-footer"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
@@ -204,6 +205,26 @@ export function DesignSystemContent() {
             variant="outline"
             size="touch-sm"
           />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Accueil (prototype)">
+        <Showcase.Title level="prototype" />
+        <Showcase.Description>
+          Cinq variantes à départager, en français, avec des données fictives. L&apos;accueil actuel
+          reste affiché sans <code>?variant=</code>.
+        </Showcase.Description>
+        <Showcase.Preview>
+          {Object.entries(HOME_VARIANT_NAMES).map(([key, name]) => (
+            <a
+              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline underline-offset-4"
+              href={`/fr?variant=${key}`}
+              key={key}
+            >
+              {key} ({name})
+            </a>
+          ))}
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>

@@ -78,6 +78,7 @@
 - **Studio** [validé par David, 28/12/2026] : établi, réglages à côté d'un grand aperçu.
 - **Connexion** [proposé, 29/12/2026] : deux volets, panneau noir avec le Z de la marque, puis formulaire sans carte. Il n'existe pas de connexion cliente : la commande se fait sans compte.
 - **Pied de page** [option B validée par David, 29/12/2026] : `SiteFooter`, « Suivi d'abord ». Fond noir, un champ « Numéro de commande » qui ouvre `/suivi` prérempli, puis une ligne de liens. Le champ est absent de la page de suivi, où il ferait doublon.
+- **Accueil** [en attente du choix de David] : cinq variantes, `?variant=A` à `E` sur /fr, hors production. A Rayon, B Cabine (recommandée), C Affiche, D Parcours, E Comparateur. Sans paramètre, l'accueil actuel reste en place.
 - **Page de démonstration** : `/design-system`, `noindex`.
 
 ## 8. Registres shadcn autorisés
