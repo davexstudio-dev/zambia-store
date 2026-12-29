@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
@@ -363,6 +363,63 @@ describe("Accueil", () => {
     if (!inShelf) throw new Error("couleurs absentes du Rayon")
     fireEvent.click(inShelf)
     expect(screen.getByRole("img", { name: "Tee Oversize, Noir profond" })).toBeTruthy()
+  })
+
+  it.each([
+    ["fr", "Choisir par coupe", ["Col rond", "Col V", "Oversize", "Polo"], "Pas encore en vente"],
+    ["en", "Shop by cut", ["Crew neck", "V-neck", "Oversize", "Polo"], "Not on sale yet"],
+  ] as const)(
+    "montre le Rayon des quatre coupes sans catalogue (%s)",
+    (locale, title, cuts, soon) => {
+      render(<HomeContent colors={[]} locale={locale} products={[]} />)
+      const shelf = within(screen.getByRole("region", { name: title }))
+      expect(shelf.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(cuts)
+      // Ni prix inventé, ni lien vers une fiche qui n'existe pas.
+      expect(shelf.getAllByText(soon)).toHaveLength(4)
+      expect(shelf.queryAllByRole("link")).toHaveLength(0)
+    },
+  )
+
+  it("montre dans le Rayon les produits publiés, avec leur fiche", () => {
+    render(<HomeContent colors={colors} locale="fr" products={[product, oversize]} />)
+    const shelf = within(screen.getByRole("region", { name: "Choisir par coupe" }))
+    expect(shelf.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "/fr/produits/tee",
+      "/fr/produits/tee-oversize",
+    ])
+  })
+
+  it("transmet la couleur choisie à la fiche produit", () => {
+    render(<HomeContent colors={colors} locale="en" products={[product, oversize]} />)
+    fireEvent.click(screen.getAllByRole("button", { name: "Noir profond" })[0] as HTMLElement)
+    expect(screen.getByRole("link", { name: "Choose my size" }).getAttribute("href")).toBe(
+      "/en/produits/tee-oversize?color=c1",
+    )
+    const shelf = within(screen.getByRole("region", { name: "Shop by cut" }))
+    expect(shelf.getAllByRole("link")[0]?.getAttribute("href")).toBe("/en/produits/tee?color=c1")
+  })
+
+  it.each([
+    ["c1", "Noir profond"],
+    ["inconnue", "Bleu lagune"],
+    [undefined, "Bleu lagune"],
+  ])("la fiche ouverte avec la couleur %s montre %s", (initialColorId, label) => {
+    render(
+      <ProductPurchase
+        colors={colors}
+        initialColorId={initialColorId}
+        locale="fr"
+        product={product}
+      />,
+    )
+    const pressed = () =>
+      colors.filter((c) => {
+        const el = screen.getByRole("button", { name: new RegExp(c.label) })
+        return el.getAttribute("aria-pressed") === "true"
+      })
+    expect(pressed().map((c) => c.label)).toEqual([label])
+    fireEvent.click(screen.getByRole("tab", { name: "Commande groupée" }))
+    expect(pressed().map((c) => c.label)).toEqual([label])
   })
 
   it("reste utilisable en anglais sans produit ni couleur", () => {

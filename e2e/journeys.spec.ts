@@ -189,6 +189,21 @@ test("a customer opens a support request and reads the answer", async ({
   await expect(page.getByText("Oui, rapportez-le au point de retrait.")).toBeVisible()
 })
 
+test("the colour picked on the home page opens the product page", async ({ page }) => {
+  for (const { path, color, cta } of [
+    { path: "/fr", color: "Rouge latérite", cta: "Choisir ma taille" },
+    { path: "/en", color: "Laterite red", cta: "Choose my size" },
+  ]) {
+    await page.goto(path)
+    await page.getByRole("button", { name: color }).first().click()
+    await page.getByRole("link", { name: cta }).click()
+    await expect(page).toHaveURL(/\/produits\/[a-z-]+\?color=/)
+    await expect(page.getByRole("button", { name: color })).toHaveAttribute("aria-pressed", "true")
+  }
+  await page.goto("/fr/produits/tee-uni-classique?color=unknown")
+  await expect(page.locator('main button[aria-pressed="true"]').first()).toBeVisible()
+})
+
 test("public and administration pages are accessible and fit the screen", async ({ page }) => {
   test.slow()
   for (const path of [

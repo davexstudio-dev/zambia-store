@@ -30,6 +30,7 @@ const COPY = {
     color: (label: string) => `Couleur : ${label}`,
     chooseSize: "Choisir ma taille",
     cutsTitle: "Choisir par coupe",
+    notOnSale: "Pas encore en vente",
     blogTitle: "Guides de coupe et grammage",
     blogSub: "Col rond & Classique · Oversize · Polo",
     blogCta: "Lire les guides",
@@ -42,6 +43,7 @@ const COPY = {
     color: (label: string) => `Colour: ${label}`,
     chooseSize: "Choose my size",
     cutsTitle: "Shop by cut",
+    notOnSale: "Not on sale yet",
     blogTitle: "Cut and fabric weight guides",
     blogSub: "Crew neck & Classic · Oversize · Polo",
     blogCta: "Read the guides",
@@ -50,6 +52,14 @@ const COPY = {
   },
 }
 
+/** Coupes du glossaire, montrées au Rayon sans prix ni lien tant qu'aucun produit n'est publié. */
+const CUTS = [
+  { styleId: "col_rond", fr: "Col rond", en: "Crew neck" },
+  { styleId: "col_v", fr: "Col V", en: "V-neck" },
+  { styleId: "oversize", fr: "Oversize", en: "Oversize" },
+  { styleId: "polo", fr: "Polo", en: "Polo" },
+]
+
 /** Annule les marges du gabarit : les bandeaux touchent l'en-tête, le pied de page et les bords. */
 const BLEED = "-mx-4 sm:-mx-6"
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -57,13 +67,13 @@ const TINT =
   "[&_path]:transition-[fill] [&_path]:duration-[var(--duration-medium)] motion-reduce:[&_path]:transition-none"
 
 /** Coupe et prix montrés pour un produit : les options présélectionnées sur sa fiche. */
-function toCut(product: PublicProductDetail, locale: Locale) {
+function toCut(product: PublicProductDetail, locale: Locale, colorId?: string) {
   const [style] = product.styles
   const [material] = product.materials
   const label = style && (locale === "fr" ? style.labelFr : style.labelEn)
   return {
     id: product.id,
-    href: `/${locale}/produits/${product.slug}`,
+    href: `/${locale}/produits/${product.slug}${colorId ? `?color=${encodeURIComponent(colorId)}` : ""}`,
     label: label ?? product.name,
     name: product.name,
     description: product.description,
@@ -131,21 +141,23 @@ function ColorChoice({
 
 /**
  * Accueil : la « Cabine » (une pièce à essayer par coupe et couleur, avec son prix), puis le
- * « Rayon » (toutes les coupes côte à côte). La couleur choisie teinte les deux.
+ * « Rayon » (toutes les coupes côte à côte). La couleur choisie teinte les deux et suit la cliente
+ * sur la fiche produit.
  */
 export function HomeContent({ locale, products, colors }: HomeContentProps) {
   const { brand, home } = getDictionary(locale)
   const t = COPY[locale]
-  const cuts = products.map((product) => toCut(product, locale))
   const [cutId, setCutId] = useState<string>()
   const [colorId, setColorId] = useState<string>()
+  const cuts = products.map((product) => toCut(product, locale, colorId))
   const cut =
     cuts.find((item) => item.id === cutId) ??
     cuts.find((item) => item.styleId === "oversize") ??
     cuts[0]
   // Même couleur par défaut que la fiche produit.
   const color = colors.find((item) => item.id === colorId) ?? colors[0]
-  const hex = color?.hex ?? "currentColor"
+  // Sans couleur publiée : un remplissage clair, pour que les encolures restent visibles.
+  const hex = color?.hex ?? "var(--muted)"
   const colorChoice = color && (
     <ColorChoice
       color={color}
@@ -223,47 +235,57 @@ export function HomeContent({ locale, products, colors }: HomeContentProps) {
         </div>
       </section>
 
-      {cuts.length > 0 && (
-        <section className="pt-14">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.cutsTitle}</h2>
-            {colorChoice}
-          </div>
-          <ul className="mt-6 grid grid-cols-2 border-t-2 border-l border-t-foreground border-l-border lg:grid-cols-4">
-            {cuts.map((item) => (
-              <li className="border-r border-b border-border" key={item.id}>
-                <Link
-                  className={cn(
-                    "group flex h-full flex-col p-3 hover:bg-muted sm:p-5",
-                    FOCUS,
-                    "focus-visible:-outline-offset-2",
-                  )}
-                  href={item.href}
-                >
-                  <span className="flex h-36 justify-center sm:h-60">
-                    <TeeSilhouetteSvg
-                      className={TINT}
-                      hex={hex}
-                      materialId={item.materialId}
-                      styleId={item.styleId}
-                    />
-                  </span>
-                  <h3 className="mt-4 text-lg font-bold underline-offset-4 group-hover:underline sm:text-xl">
-                    {item.label}
-                  </h3>
-                  <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
-                    {item.description}
-                  </p>
-                  <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-                    <PriceFcfa amount={item.priceFcfa} className="text-base font-bold sm:text-lg" />
-                    {item.isDemo && <TransparencyBadge />}
-                  </span>
-                </Link>
+      <section aria-labelledby="home-cuts" className="pt-14">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl" id="home-cuts">
+            {t.cutsTitle}
+          </h2>
+          {colorChoice}
+        </div>
+        <ul className="mt-6 grid grid-cols-2 border-t-2 border-l border-t-foreground border-l-border lg:grid-cols-4">
+          {cuts.map((item) => (
+            <li className="border-r border-b border-border" key={item.id}>
+              <Link
+                className={cn(
+                  "group flex h-full flex-col p-3 hover:bg-muted sm:p-5",
+                  FOCUS,
+                  "focus-visible:-outline-offset-2",
+                )}
+                href={item.href}
+              >
+                <span className="flex h-36 justify-center sm:h-60">
+                  <TeeSilhouetteSvg
+                    className={TINT}
+                    hex={hex}
+                    materialId={item.materialId}
+                    styleId={item.styleId}
+                  />
+                </span>
+                <h3 className="mt-4 text-lg font-bold underline-offset-4 group-hover:underline sm:text-xl">
+                  {item.label}
+                </h3>
+                <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
+                  {item.description}
+                </p>
+                <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+                  <PriceFcfa amount={item.priceFcfa} className="text-base font-bold sm:text-lg" />
+                  {item.isDemo && <TransparencyBadge />}
+                </span>
+              </Link>
+            </li>
+          ))}
+          {cuts.length === 0 &&
+            CUTS.map((item) => (
+              <li className="border-r border-b border-border p-3 sm:p-5" key={item.styleId}>
+                <span className="flex h-36 justify-center sm:h-60">
+                  <TeeSilhouetteSvg className={TINT} hex={hex} styleId={item.styleId} />
+                </span>
+                <h3 className="mt-4 text-lg font-bold sm:text-xl">{item[locale]}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{t.notOnSale}</p>
               </li>
             ))}
-          </ul>
-        </section>
-      )}
+        </ul>
+      </section>
 
       <section className="grid gap-6 py-16 lg:grid-cols-[1fr_2fr] lg:gap-12">
         <h2 className="text-2xl font-bold tracking-tight">{home.howTitle}</h2>

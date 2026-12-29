@@ -84,8 +84,15 @@ export type ConfiguredCartLine = {
 export type ProductConfiguratorProps = {
   product: PublicProductDetail
   colors: readonly PublicColor[]
+  /** Couleur demandée par l'adresse ; la première couleur la remplace si elle n'existe pas. */
+  initialColorId?: string
   locale: Locale
   onAddLines?: (lines: ConfiguredCartLine[]) => void
+}
+
+/** Couleur présélectionnée : celle demandée si elle est proposée, sinon la première. */
+export function resolveColorId(colors: readonly PublicColor[], requested?: string): string | null {
+  return (colors.find((color) => color.id === requested) ?? colors[0])?.id ?? null
 }
 
 /**
@@ -96,11 +103,13 @@ export type ProductConfiguratorProps = {
 export function ProductConfigurator({
   product,
   colors,
+  initialColorId,
   locale,
   onAddLines,
 }: ProductConfiguratorProps) {
   const t = COPY[locale]
-  const [selectedColorId, setSelectedColorId] = useState<string | null>(colors[0]?.id ?? null)
+  const defaultColorId = resolveColorId(colors, initialColorId)
+  const [selectedColorId, setSelectedColorId] = useState<string | null>(defaultColorId)
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(
     product.materials[0]?.id ?? "",
   )
@@ -117,7 +126,7 @@ export function ProductConfigurator({
   >([
     {
       id: "line-1",
-      colorId: colors[0]?.id ?? null,
+      colorId: defaultColorId,
       size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
       quantity: 1,
     },
@@ -428,7 +437,7 @@ export function ProductConfigurator({
                         ...prev,
                         {
                           id: `line-${prev.length + 1}`,
-                          colorId: colors[0]?.id ?? null,
+                          colorId: defaultColorId,
                           size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
                           quantity: 1,
                         },

@@ -12,6 +12,7 @@ import {
   type ConfiguredCartLine,
   ProductConfigurator,
   type ProductConfiguratorProps,
+  resolveColorId,
 } from "@/components/organisms/product-configurator"
 import { calculateLinePrice, calculateOrderTotal } from "@/modules/catalog/domain"
 import { useCartStore } from "@/stores/cart-store"
@@ -50,6 +51,7 @@ const COPY = {
 export function ProductPurchase({
   product,
   colors,
+  initialColorId,
   locale,
 }: Omit<ProductConfiguratorProps, "onAddLines">) {
   const t = COPY[locale]
@@ -58,7 +60,7 @@ export function ProductPurchase({
   const [added, setAdded] = useState(false)
 
   // Bulk matrix state
-  const [colorId, setColorId] = useState<string | null>(colors[0]?.id ?? null)
+  const [colorId, setColorId] = useState<string | null>(resolveColorId(colors, initialColorId))
   const [materialId, setMaterialId] = useState<string>(product.materials[0]?.id ?? "")
   const [styleId, setStyleId] = useState<string>(product.styles[0]?.id ?? "")
   const [matrix, setMatrix] = useState<Record<string, number>>({})
@@ -143,6 +145,7 @@ export function ProductPurchase({
       {tab === "standard" ? (
         <ProductConfigurator
           colors={colors}
+          initialColorId={initialColorId}
           locale={locale}
           onAddLines={handleAdd}
           product={product}

@@ -9,9 +9,12 @@ import { isLocale } from "@/lib/i18n/config"
 import { getPublicProductBySlug } from "@/modules/catalog/server"
 import { listPublicColors } from "@/modules/colors/server"
 
-type Props = { params: Promise<{ locale: string; slug: string }> }
+type Props = {
+  params: Promise<{ locale: string; slug: string }>
+  searchParams: Promise<{ color?: string | string[] }>
+}
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { locale, slug } = await params
   if (!isLocale(locale)) return {}
   await connection()
@@ -20,8 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: product?.name ?? "T-shirt" }
 }
 
-async function ProductLoader({ params }: Props) {
-  const { locale, slug } = await params
+async function ProductLoader({ params, searchParams }: Props) {
+  const [{ locale, slug }, { color }] = await Promise.all([params, searchParams])
   if (!isLocale(locale)) {
     notFound()
   }
@@ -41,13 +44,23 @@ async function ProductLoader({ params }: Props) {
     notFound()
   }
 
-  return <ProductPurchase colors={colors} locale={locale} product={product} />
+  const initialColorId = typeof color === "string" ? color : undefined
+
+  return (
+    <ProductPurchase
+      colors={colors}
+      initialColorId={initialColorId}
+      key={initialColorId}
+      locale={locale}
+      product={product}
+    />
+  )
 }
 
-export default function ProductPage({ params }: Props) {
+export default function ProductPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">…</div>}>
-      <ProductLoader params={params} />
+      <ProductLoader params={params} searchParams={searchParams} />
     </Suspense>
   )
 }

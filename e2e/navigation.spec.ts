@@ -4,6 +4,10 @@ test("l'accueil négocie la langue et affiche le gabarit public", async ({ page 
   await page.goto("/")
   await expect(page).toHaveURL(/\/(fr|en)$/)
   await expect(page.getByRole("heading", { name: "ZAMBIA STORE", level: 1 })).toBeVisible()
+  // Le Rayon des quatre coupes suit toujours la Cabine, avec ou sans produit publié.
+  const shelf = page.getByRole("region", { name: /Choisir par coupe|Shop by cut/ })
+  await expect(shelf.getByRole("heading", { level: 3 })).toHaveCount(4)
+  await expect(shelf.getByRole("heading", { level: 3 }).first()).toBeVisible()
   // Le suivi et le SAV restent accessibles depuis le pied de page, sur mobile comme sur bureau.
   const footer = page.getByRole("contentinfo")
   await expect(footer.getByLabel(/Numéro de commande|Order number/i)).toBeVisible()
