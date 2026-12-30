@@ -30,6 +30,9 @@ vi.mock("@/server/auth/supabase", () => ({
     getSession: async () => null,
     signIn: async () => ({ ok: false }),
     signOut: async () => {},
+    sendPasswordReset: async () => {},
+    getRecoveryUser: async () => null,
+    updatePassword: async () => ({ ok: false, reason: "invalid_link" }),
   }),
 }))
 

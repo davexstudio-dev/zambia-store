@@ -337,6 +337,37 @@ test("an administrator replaces a payment number and reads the real counters", a
   await expect(page.getByText("SIMULÉ").first()).toBeVisible()
 })
 
+test("a forgotten password is asked for without telling whether the account exists", async ({
+  page,
+}) => {
+  await page.goto("/admin/login")
+  await page.getByRole("button", { name: "Mot de passe oublié ?" }).click()
+  await page.getByLabel("Adresse e-mail").fill(`inconnu-${randomUUID()}@example.com`)
+  await checkPage(page)
+  await page.getByRole("button", { name: "Envoyer le lien" }).click()
+  await expect(page.getByRole("status")).toContainText("Si un compte administrateur correspond")
+  await page.getByRole("button", { name: "Retour à la connexion" }).click()
+  await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible()
+})
+
+test("the reset page refuses a missing or forged link", async ({ page }) => {
+  const refused = page.getByRole("alert").filter({ hasText: "invalide ou expiré" })
+  await page.goto("/admin/reinitialiser-mot-de-passe")
+  await expect(refused).toBeVisible()
+  await checkPage(page)
+
+  await page.goto("about:blank")
+  await page.goto(
+    "/admin/reinitialiser-mot-de-passe#access_token=faux&refresh_token=faux&type=recovery",
+  )
+  await page.getByLabel("Nouveau mot de passe").fill("un-mot-de-passe-long")
+  await expect(page).toHaveURL(/reinitialiser-mot-de-passe$/)
+  await checkPage(page)
+  await page.getByLabel("Confirmer le mot de passe").fill("un-mot-de-passe-long")
+  await page.getByRole("button", { name: "Enregistrer le mot de passe" }).click()
+  await expect(refused).toBeVisible()
+})
+
 test("the colour picked on the home page opens the product page", async ({ page }) => {
   for (const { path, color, cta } of [
     { path: "/fr", color: "Rouge latérite", cta: "Choisir ma taille" },

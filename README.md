@@ -57,6 +57,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 - Offline reading of already loaded public pages and saved orders, with an "Offline" / "Connection lost" badge and a minimal web app manifest ([ADR 0007](docs/adr/0007-tanstack-query-et-cache-hors-ligne.md)).
 - Client data through TanStack Query and oRPC; French/English error pages.
 - Content Security Policy, HSTS, canonical-origin check on every mutation, rate limits per client and per account or file number, bounded request bodies, server-side session check on every back-office page.
+- Forgotten administrator password: a reset link by e-mail (same answer whether the account exists or not), then a new password page; only the `ADMIN_EMAIL` account can be reset.
 - Product page, configurator (single order, or a group order with its own colour, fabric, cut, size and quantity on each line), cart kept on the device, guest checkout.
 - Product views from front, back, side and detail, and an on-demand 3D view (simplified model) that turns and zooms; its thickness follows the fabric weight.
 - Order confirmation with a secret tracking code, bilingual PDF receipt, payment instructions.
