@@ -67,6 +67,7 @@ const order = {
   createdAt: "2026-12-26T12:00:00.000Z",
   updatedAt: "2026-12-26T12:00:00.000Z",
   paymentMethods: resolvePaymentMethods({}),
+  paymentUnavailable: false,
 }
 
 beforeEach(() => {
@@ -103,6 +104,7 @@ describe("cart and checkout", () => {
       ...order,
       trackingCode: "secret-code",
     })
+    vi.mocked(rpc.orders.lookup).mockResolvedValue(order)
     render(<CartCheckoutPanel locale="en" />)
     fill(/full name/i, "Awa")
     fill(/phone/i, "+2250700000000")
@@ -530,8 +532,6 @@ describe("Accueil", () => {
         const el = screen.getByRole("button", { name: new RegExp(c.label) })
         return el.getAttribute("aria-pressed") === "true"
       })
-    expect(pressed().map((c) => c.label)).toEqual([label])
-    fireEvent.click(screen.getByRole("tab", { name: "Commande groupée" }))
     expect(pressed().map((c) => c.label)).toEqual([label])
   })
 

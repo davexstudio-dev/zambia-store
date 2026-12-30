@@ -64,7 +64,8 @@ export function AdminProductForm({
     const data = new FormData(form)
     const text = (name: string) => String(data.get(name) ?? "").trim()
     const materials = parseOptions(text("materials"))
-    const styles = parseOptions(text("styles"))
+    // Le grammage ne décrit qu'une matière.
+    const styles = parseOptions(text("styles")).map(({ gsm: _, ...style }) => style)
     const sizes = data.getAll("sizes").map(String)
     const input = {
       slug: product?.slug ?? text("slug"),
@@ -197,17 +198,23 @@ export function AdminProductForm({
           <legend className="text-sm font-medium">
             Teintes proposées (aucune cochée : toutes les teintes validées)
           </legend>
-          {palette.data.map((color) => (
-            <label className="flex min-h-11 items-center gap-1 text-sm" key={color.id}>
-              <input
-                defaultChecked={product?.colorIds?.includes(color.id) ?? false}
-                name="colors"
-                type="checkbox"
-                value={color.id}
-              />
-              {color.labels.find((label) => label.locale === "fr")?.label ?? color.hex}
-            </label>
-          ))}
+          {palette.data
+            .filter(
+              (color) =>
+                product?.colorIds?.includes(color.id) ||
+                color.labels.some((l) => l.locale === "fr" && l.status === "validee"),
+            )
+            .map((color) => (
+              <label className="flex min-h-11 items-center gap-1 text-sm" key={color.id}>
+                <input
+                  defaultChecked={product?.colorIds?.includes(color.id) ?? false}
+                  name="colors"
+                  type="checkbox"
+                  value={color.id}
+                />
+                {color.labels.find((label) => label.locale === "fr")?.label ?? color.hex}
+              </label>
+            ))}
         </fieldset>
       )}
       <label className="flex min-h-11 items-center gap-2 text-sm">

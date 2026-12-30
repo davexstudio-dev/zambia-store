@@ -89,7 +89,6 @@ export const ordersContract = {
         totalFcfa: z.number().int().nonnegative(),
         createdAt: z.string(),
         lines: z.array(orderLineSnapshotSchema),
-        paymentMethods: z.array(paymentMethodSchema),
       }),
     ),
 
@@ -101,7 +100,13 @@ export const ordersContract = {
         trackingCode: z.string().min(1).max(80),
       }),
     )
-    .output(publicOrderSchema.extend({ paymentMethods: z.array(paymentMethodSchema) })),
+    .output(
+      publicOrderSchema.extend({
+        // Vide hors attente de paiement, et quand une coordonnée est illisible.
+        paymentMethods: z.array(paymentMethodSchema),
+        paymentUnavailable: z.boolean(),
+      }),
+    ),
 
   requestProofUpload: base
     .route({ method: "POST", path: "/orders/proof/upload-url", summary: "URL signée pour preuve" })

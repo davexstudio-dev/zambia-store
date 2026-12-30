@@ -62,8 +62,19 @@ describe("coordonnées de paiement configurées au backoffice", () => {
       }
       expect(logs).toContain("payment_settings.updated")
 
-      // La page de paiement, et elle seule, montre la valeur en clair.
-      const order = await world.placeOrder()
+      // La création n'en publie aucune : seule la cliente qui présente le jeton de sa commande les lit.
+      const created = await world.placeOrder()
+      expect(created).not.toHaveProperty("paymentMethods")
+      const consult = (access: { orderNumber: string; trackingCode: string }) =>
+        call(
+          router.orders.lookup,
+          { orderNumber: access.orderNumber, trackingCode: access.trackingCode },
+          { context: world.publicCtx() },
+        )
+      await expect(consult({ ...created, trackingCode: "mauvais-jeton" })).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      })
+      const order = await consult(created)
       expect(order.paymentMethods.find((m) => m.id === "wave")).toMatchObject({
         value: WAVE,
         isDemo: false,
@@ -72,14 +83,30 @@ describe("coordonnées de paiement configurées au backoffice", () => {
 
       // Valeur vide : retour à la valeur de démonstration.
       await set("wave", "")
-      const after = await world.placeOrder()
+      const after = await consult(created)
       expect(after.paymentMethods.find((m) => m.id === "wave")?.isDemo).toBe(true)
     } finally {
       await world.client.close()
     }
   })
 
-  it("ne publie jamais une valeur illisible avec une autre clé", async () => {
+  it("ne les donne plus une fois la preuve envoyée", async () => {
+    const world = await setupWorld()
+    try {
+      const order = await world.placeOrder()
+      await world.uploadProof(order)
+      const seen = await call(
+        router.orders.lookup,
+        { orderNumber: order.orderNumber, trackingCode: order.trackingCode },
+        { context: world.publicCtx() },
+      )
+      expect(seen).toMatchObject({ paymentMethods: [], paymentUnavailable: false })
+    } finally {
+      await world.client.close()
+    }
+  })
+
+  it("échoue explicitement si une valeur est illisible et alerte l'administrateur", async () => {
     const world = await setupWorld()
     try {
       await call(
@@ -87,15 +114,46 @@ describe("coordonnées de paiement configurées au backoffice", () => {
         { id: "wave", value: WAVE },
         { context: world.adminCtx },
       )
-      const context = world.publicCtx()
-      context.config.settingsEncryptionKey = "b".repeat(64)
       const order = await world.placeOrder()
+      const otherKey = <T extends { config: { settingsEncryptionKey?: string } }>(context: T) => {
+        context.config = { ...context.config, settingsEncryptionKey: "b".repeat(64) }
+        return context
+      }
       const seen = await call(
         router.orders.lookup,
         { orderNumber: order.orderNumber, trackingCode: order.trackingCode },
-        { context },
+        { context: otherKey(world.publicCtx()) },
       )
-      expect(seen.paymentMethods.find((m) => m.id === "wave")?.isDemo).toBe(true)
+      // Aucune coordonnée, surtout pas fictive, à la place de la vraie.
+      expect(seen).toMatchObject({ paymentMethods: [], paymentUnavailable: true })
+
+      const context = otherKey({ ...world.adminCtx })
+      const list = await call(router.settings.adminPaymentList, undefined, { context })
+      expect(list.find((m) => m.id === "wave")).toMatchObject({
+        configured: true,
+        maskedValue: null,
+      })
+      const summary = await call(router.dashboard.adminSummary, undefined, { context })
+      expect(summary.unreadablePayments).toBe(1)
+    } finally {
+      await world.client.close()
+    }
+  })
+
+  it("ne change rien si le journal d'audit ne peut pas être écrit", async () => {
+    const world = await setupWorld()
+    try {
+      const set = (value: string) =>
+        call(router.settings.adminPaymentSet, { id: "wave", value }, { context: world.adminCtx })
+      await set(WAVE)
+      await world.client.exec(
+        "ALTER TABLE audit_logs ADD CONSTRAINT refuse CHECK (false) NOT VALID",
+      )
+      const before = await world.db.select().from(schema.paymentSettings)
+
+      await expect(set("+225 05 99 88 77 66")).rejects.toThrow()
+      await expect(set("")).rejects.toThrow()
+      expect(await world.db.select().from(schema.paymentSettings)).toEqual(before)
     } finally {
       await world.client.close()
     }
@@ -160,6 +218,7 @@ describe("filtres du catalogue", () => {
       expect(await list({ styleId: "polo" })).toEqual(["polo-uni"])
       expect(await list({ materialId: "coton_280" })).toEqual(["tee-oversize-epais"])
       expect(await list({ maxPriceFcfa: 9_000 })).toHaveLength(2)
+      expect(await list({ maxPriceFcfa: 0 })).toEqual([])
       expect(await list({ sort: "price_asc" })).toEqual([
         "tee-uni-classique",
         "tee-col-v-leger",
@@ -186,6 +245,17 @@ describe("filtres du catalogue", () => {
       )
       expect(await list({ colorId: only.id })).toHaveLength(all.length)
       expect(await list({ colorId: other.id })).not.toContain("polo-uni")
+
+      // Une photo reste un chemin du site, sans remontée de dossier.
+      for (const front of ["/produits/../secret.png", "https://ailleurs.example/a.png"]) {
+        await expect(
+          call(
+            router.catalog.adminUpdate,
+            { ...polo, photos: { front } },
+            { context: world.adminCtx },
+          ),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" })
+      }
 
       // Le serveur refuse la couleur que le produit ne propose pas.
       await expect(

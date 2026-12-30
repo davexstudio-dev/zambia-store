@@ -17,7 +17,7 @@ const optionSchema = z.object({
 })
 
 // Chemin d'un fichier du site : aucune image distante.
-const photoPathSchema = z.string().regex(/^\/(?!\/)[\w./-]+\.(jpe?g|png|webp|avif)$/i)
+const photoPathSchema = z.string().regex(/^\/(?!\/)(?!.*\.\.)[\w./-]+\.(jpe?g|png|webp|avif)$/i)
 const photosSchema = z.object({
   front: photoPathSchema.optional(),
   back: photoPathSchema.optional(),
@@ -103,7 +103,7 @@ export const catalogContract = {
         styleId: z.string().max(64).optional(),
         materialId: z.string().max(64).optional(),
         colorId: z.string().max(64).optional(),
-        maxPriceFcfa: z.number().int().positive().optional(),
+        maxPriceFcfa: z.number().int().nonnegative().optional(),
       }),
     )
     .output(z.array(publicSummarySchema)),

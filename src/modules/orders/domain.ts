@@ -4,6 +4,17 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const PROOF_STATUSES = ["en_attente", "acceptee", "rejetee"] as const
 export type ProofStatus = (typeof PROOF_STATUSES)[number]
 
+/** Les coordonnées de paiement ne servent que tant qu'aucune preuve n'est attendue en lecture. */
+export function awaitsPayment(order: {
+  status: OrderStatus
+  proofs: readonly { status: ProofStatus }[]
+}): boolean {
+  return (
+    order.status === "recue" &&
+    !order.proofs.some((proof) => proof.status === "en_attente" || proof.status === "acceptee")
+  )
+}
+
 export const MAX_ORDER_LINES = 20
 export const MAX_PROOF_BYTES = 5 * 1024 * 1024
 

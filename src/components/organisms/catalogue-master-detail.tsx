@@ -114,7 +114,7 @@ export function CatalogueMasterDetail({
       filterProducts(products, {
         ...filters,
         category,
-        maxPriceFcfa: Number.parseInt(filters.maxPrice, 10) || undefined,
+        maxPriceFcfa: filters.maxPrice === "" ? undefined : Number(filters.maxPrice),
         sort: (filters.sort || undefined) as CatalogSort | undefined,
       }),
     [category, filters, products],
@@ -320,7 +320,8 @@ export function CatalogueMasterDetail({
                       key={color.id}
                       onClick={() => {
                         setPreviewColorId(color.id)
-                        setFilter("colorId", "")
+                        // Le filtre actif suit la pastille choisie au lieu de disparaître.
+                        if (filters.colorId) setFilter("colorId", color.id)
                       }}
                       type="button"
                     >

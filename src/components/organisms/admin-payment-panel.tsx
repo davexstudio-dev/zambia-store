@@ -7,6 +7,7 @@ import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
+import { readErrorCode } from "@/lib/orpc-errors"
 import { loadErrorMessage } from "@/lib/query/client"
 import { orpc } from "@/lib/query/orpc"
 import type { AdminPaymentMethod, PaymentMethodId } from "@/modules/payments/domain"
@@ -70,7 +71,9 @@ function PaymentRow({ method }: { method: AdminPaymentMethod }) {
       </div>
       {save.isError && (
         <p className="text-sm text-destructive" role="alert">
-          Refusé. Numéro : 8 à 15 chiffres ; IBAN : deux lettres, deux chiffres, puis le compte.
+          {readErrorCode(save.error) === "BAD_REQUEST"
+            ? "Refusé. Numéro : 8 à 15 chiffres ; IBAN : deux lettres, deux chiffres, puis le compte."
+            : "Non enregistré (session expirée, trop d'essais, réseau ou serveur). Réessayez."}
         </p>
       )}
     </form>

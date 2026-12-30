@@ -144,8 +144,8 @@ export function ProductConfigurator({
   const newLine = (id: number): BulkLine => ({
     id: `line-${id}`,
     colorId: defaultColorId,
-    materialId: product.materials[0]?.id ?? "",
-    styleId: product.styles[0]?.id ?? "",
+    materialId: product.allowedCombinations[0]?.materialId ?? product.materials[0]?.id ?? "",
+    styleId: product.allowedCombinations[0]?.styleId ?? product.styles[0]?.id ?? "",
     size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
     quantity: 1,
   })

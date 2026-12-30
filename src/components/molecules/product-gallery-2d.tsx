@@ -53,7 +53,10 @@ export function ProductGallery2D({
 }: ProductGallery2DProps) {
   const t = COPY[locale]
   const [angle, setAngle] = useState<ProductView>("front")
-  const photo = photos?.[angle]
+  // Un chemin saisi au backoffice peut ne mener à rien : le dessin reprend alors sa place.
+  const [broken, setBroken] = useState<readonly string[]>([])
+  const source = photos?.[angle]
+  const photo = source && !broken.includes(source) ? source : undefined
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -67,6 +70,7 @@ export function ProductGallery2D({
             alt=""
             className="object-contain"
             fill
+            onError={() => setBroken((previous) => [...previous, photo])}
             sizes="(min-width: 1024px) 50vw, 100vw"
             src={photo}
           />

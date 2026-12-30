@@ -11,7 +11,6 @@ import {
   resolvePaymentMethods,
 } from "@/modules/orders/domain"
 import { open, seal } from "@/server/crypto/secret-box"
-import { logError } from "@/server/log"
 
 import {
   type AdminPaymentMethod,
@@ -23,19 +22,29 @@ import {
 
 const contextOf = (id: string) => `payment:${id}`
 
+/** Une coordonnée est enregistrée mais la clé active ne la déchiffre pas. */
+export class UnreadablePaymentError extends Error {
+  constructor(readonly methods: readonly string[]) {
+    super(`coordonnées de paiement illisibles : ${methods.join(", ")}`)
+    this.name = "UnreadablePaymentError"
+  }
+}
+
 /**
- * Coordonnées à montrer sur la page de paiement et le reçu. Une valeur absente ou illisible
- * laisse la valeur fictive, qui reste marquée DÉMO.
+ * Coordonnées à montrer à la cliente et sur son reçu. Une méthode non configurée garde sa valeur
+ * fictive marquée DÉMO ; une valeur illisible fait échouer l'ensemble, jamais remplacée par du faux.
  */
 export async function loadPaymentMethods(db: Db, key: string | undefined) {
   const overrides: PaymentOverrides = {}
+  const unreadable: string[] = []
   for (const row of await db.select().from(paymentSettings)) {
     const id = PAYMENT_METHOD_IDS.find((entry) => entry === row.method)
     if (!id) continue
     const value = key ? open(row.encryptedValue, key, contextOf(id)) : null
-    if (value === null) logError("payments.unreadable", new Error(`méthode ${id}`))
+    if (value === null) unreadable.push(id)
     else overrides[OVERRIDE_KEYS[id]] = value
   }
+  if (unreadable.length > 0) throw new UnreadablePaymentError(unreadable)
   return resolvePaymentMethods(overrides)
 }
 
@@ -63,24 +72,27 @@ export async function setPaymentSetting(
   nowMs: number,
 ): Promise<void> {
   const value = input.value.trim()
-  if (value) {
-    const row = {
-      encryptedValue: seal(value, key, contextOf(input.id)),
-      updatedBy: actorEmail,
-      updatedAtMs: nowMs,
+  // Le changement et sa trace aboutissent ensemble, ou pas du tout.
+  await db.transaction(async (tx) => {
+    if (value) {
+      const row = {
+        encryptedValue: seal(value, key, contextOf(input.id)),
+        updatedBy: actorEmail,
+        updatedAtMs: nowMs,
+      }
+      await tx
+        .insert(paymentSettings)
+        .values({ method: input.id, ...row })
+        .onConflictDoUpdate({ target: paymentSettings.method, set: row })
+    } else {
+      await tx.delete(paymentSettings).where(eq(paymentSettings.method, input.id))
     }
-    await db
-      .insert(paymentSettings)
-      .values({ method: input.id, ...row })
-      .onConflictDoUpdate({ target: paymentSettings.method, set: row })
-  } else {
-    await db.delete(paymentSettings).where(eq(paymentSettings.method, input.id))
-  }
-  await recordAuditLog(db, {
-    action: value ? "payment_settings.updated" : "payment_settings.removed",
-    entityType: "payment_setting",
-    entityId: input.id,
-    actorEmail,
-    nowMs,
+    await recordAuditLog(tx, {
+      action: value ? "payment_settings.updated" : "payment_settings.removed",
+      entityType: "payment_setting",
+      entityId: input.id,
+      actorEmail,
+      nowMs,
+    })
   })
 }

@@ -14,6 +14,7 @@ export const dashboardContract = {
         openSav: total,
         failedEmails: total,
         unsentEmails: total,
+        unreadablePayments: total,
         emailMode: z.enum(["sandbox", "live"]),
       }),
     ),

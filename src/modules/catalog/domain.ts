@@ -150,7 +150,7 @@ export function filterProducts<
       offers(product.styles, filters.styleId) &&
       offers(product.materials, filters.materialId) &&
       (!filters.colorId || offersColor(product, filters.colorId)) &&
-      (!filters.maxPriceFcfa || product.basePriceFcfa <= filters.maxPriceFcfa),
+      (filters.maxPriceFcfa === undefined || product.basePriceFcfa <= filters.maxPriceFcfa),
   )
   if (filters.sort === "price_asc") kept.sort((a, b) => a.basePriceFcfa - b.basePriceFcfa)
   if (filters.sort === "price_desc") kept.sort((a, b) => b.basePriceFcfa - a.basePriceFcfa)

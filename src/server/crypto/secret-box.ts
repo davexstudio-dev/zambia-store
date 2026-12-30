@@ -20,8 +20,8 @@ export function seal(plain: string, keyHex: string, context: string): string {
 
 /** Rend `null` si la clé, le contexte ou le texte chiffré ne correspondent pas. */
 export function open(sealed: string, keyHex: string, context: string): string | null {
-  const [version, iv, tag, data] = sealed.split(".")
-  if (version !== "v1" || !iv || !tag || !data) return null
+  const [version, iv, tag, data, ...extra] = sealed.split(".")
+  if (version !== "v1" || !iv || !tag || !data || extra.length > 0) return null
   try {
     const decipher = createDecipheriv(
       ALGORITHM,

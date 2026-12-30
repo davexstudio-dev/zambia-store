@@ -9,14 +9,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { OccasionCard } from "@/components/molecules/occasion-card"
-import { PaymentInstructions } from "@/components/molecules/payment-instructions"
+import {
+  PAYMENT_UNAVAILABLE,
+  PaymentInstructions,
+} from "@/components/molecules/payment-instructions"
 import { CartLines, CartTotal, useCart } from "@/components/organisms/cart-lines"
 import type { Locale } from "@/lib/i18n/config"
 import { readErrorCode } from "@/lib/orpc-errors"
 import { orpc } from "@/lib/query/orpc"
 import { randomKey } from "@/lib/random-key"
 import { downloadReceipt } from "@/lib/receipt"
-import type { PaymentMethodInstruction } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
 
@@ -24,6 +26,8 @@ const COPY = {
   fr: {
     confirmed: "Commande enregistrée :",
     manual: "Aucun paiement n'est débité en ligne ; la validation est manuelle.",
+    paymentLater:
+      "Coordonnées de paiement non chargées : ouvrez le suivi de votre commande avec ce code.",
     codeLabel: "Code de suivi (secret, à conserver)",
     copyCode: "Copier le code",
     copied: "Copié !",
@@ -49,6 +53,7 @@ const COPY = {
   en: {
     confirmed: "Order recorded:",
     manual: "No online payment is charged; validation is manual.",
+    paymentLater: "Payment details did not load: open your order tracking with this code.",
     codeLabel: "Tracking code (secret, keep it)",
     copyCode: "Copy the code",
     copied: "Copied!",
@@ -77,7 +82,6 @@ type Confirmation = {
   orderNumber: string
   trackingCode: string
   totalFcfa: number
-  paymentMethods: PaymentMethodInstruction[]
 }
 
 export function CartCheckoutPanel({ locale }: { locale: Locale }) {
@@ -95,6 +99,8 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
   const submitting = order.isPending
   const [codeCopied, setCodeCopied] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  // Les coordonnées de paiement ne s'obtiennent qu'avec le jeton de la commande.
+  const payment = useMutation(orpc.orders.lookup.mutationOptions())
   // One key per distinct request: a retry reuses it, any change to the request renews it.
   const attempt = useRef<{ request: string; key: string } | null>(null)
 
@@ -130,6 +136,7 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
       const created = await order.mutateAsync({ ...request, idempotencyKey: attempt.current.key })
       if (created.trackingCode) {
         saveOrder({ orderNumber: created.orderNumber, trackingCode: created.trackingCode })
+        payment.mutate({ orderNumber: created.orderNumber, trackingCode: created.trackingCode })
       }
       clear()
       attempt.current = null
@@ -194,12 +201,19 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
               {error}
             </p>
           )}
-          <PaymentInstructions
-            locale={locale}
-            methods={confirmation.paymentMethods}
-            orderNumber={confirmation.orderNumber}
-            totalFcfa={confirmation.totalFcfa}
-          />
+          {payment.data && !payment.data.paymentUnavailable && (
+            <PaymentInstructions
+              locale={locale}
+              methods={payment.data.paymentMethods}
+              orderNumber={confirmation.orderNumber}
+              totalFcfa={confirmation.totalFcfa}
+            />
+          )}
+          {(payment.isError || payment.data?.paymentUnavailable) && (
+            <p className="text-sm font-semibold text-destructive" role="alert">
+              {payment.isError ? t.paymentLater : PAYMENT_UNAVAILABLE[locale]}
+            </p>
+          )}
           <OccasionCard locale={locale} orderNumber={confirmation.orderNumber} />
         </CardContent>
       </Card>

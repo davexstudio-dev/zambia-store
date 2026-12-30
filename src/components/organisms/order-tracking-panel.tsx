@@ -17,7 +17,10 @@ import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { ActionButton } from "@/components/molecules/action-button"
 import { FieldError, FormField } from "@/components/molecules/form-field"
 import { OrderTimeline } from "@/components/molecules/order-timeline"
-import { PaymentInstructions } from "@/components/molecules/payment-instructions"
+import {
+  PAYMENT_UNAVAILABLE,
+  PaymentInstructions,
+} from "@/components/molecules/payment-instructions"
 import type { Locale } from "@/lib/i18n/config"
 import { readErrorCode } from "@/lib/orpc-errors"
 import { orpc } from "@/lib/query/orpc"
@@ -25,7 +28,11 @@ import { downloadReceipt } from "@/lib/receipt"
 import { useActionStatus } from "@/lib/use-action-status"
 import { useHydrated } from "@/lib/use-hydrated"
 import { cn } from "@/lib/utils"
-import type { PaymentMethodInstruction, PublicOrder } from "@/modules/orders/domain"
+import {
+  awaitsPayment,
+  type PaymentMethodInstruction,
+  type PublicOrder,
+} from "@/modules/orders/domain"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
 
 const ACCEPTED_PROOF = "application/pdf,image/png,image/jpeg,image/webp"
@@ -141,7 +148,10 @@ const STATUS_ICONS = {
   rejetee: Cancel01Icon,
 }
 
-type TrackedOrder = PublicOrder & { paymentMethods: PaymentMethodInstruction[] }
+type TrackedOrder = PublicOrder & {
+  paymentMethods: PaymentMethodInstruction[]
+  paymentUnavailable?: boolean
+}
 type OrderKey = { orderNumber: string; trackingCode: string }
 
 /** Status is always a word and an icon, never a colour alone. */
@@ -165,7 +175,7 @@ function hasProof(order: TrackedOrder, status: TrackedOrder["proofs"][number]["s
 
 /** The order can still take a proof: none is accepted or waiting for its check. */
 function awaitsProof(order: TrackedOrder) {
-  return order.status === "recue" && !hasProof(order, "acceptee") && !hasProof(order, "en_attente")
+  return awaitsPayment(order)
 }
 
 function summaryKey(order: TrackedOrder): keyof Copy["summary"] {
@@ -539,7 +549,12 @@ export function OrderTrackingPanel({
               recue: <OrderLines order={order} t={t} />,
               validee: (order.status !== "annulee" || order.proofs.length > 0) && (
                 <div className="space-y-8">
-                  {awaitsProof(order) && (
+                  {awaitsProof(order) && order.paymentUnavailable && (
+                    <p className="text-sm font-semibold text-destructive" role="alert">
+                      {PAYMENT_UNAVAILABLE[locale]}
+                    </p>
+                  )}
+                  {awaitsProof(order) && !order.paymentUnavailable && (
                     <PaymentInstructions
                       layout="list"
                       locale={locale}

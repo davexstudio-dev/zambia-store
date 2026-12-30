@@ -35,6 +35,16 @@ export function AdminDashboardPanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      {data.unreadablePayments > 0 && (
+        <p className="text-sm font-semibold text-destructive" role="alert">
+          {data.unreadablePayments} coordonnée(s) de paiement illisible(s) : les clientes ne voient
+          plus aucune coordonnée.{" "}
+          <Link className="underline" href="/admin/parametres">
+            Les ressaisir
+          </Link>
+          .
+        </p>
+      )}
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>

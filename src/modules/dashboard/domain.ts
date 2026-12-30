@@ -7,4 +7,5 @@ export type DashboardSummary = {
   failedEmails: number
   /** Messages retenus : mode sandbox, configuration absente ou quota. */
   unsentEmails: number
+  unreadablePayments: number
 }

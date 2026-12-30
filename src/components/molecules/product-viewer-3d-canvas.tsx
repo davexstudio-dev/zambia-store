@@ -57,6 +57,19 @@ export default function ProductViewer3DCanvas({
     scene.add(model.group)
 
     const render = () => renderer.render(scene, camera)
+    // Rotation de l'écran ou fenêtre redimensionnée : la vue suit son cadre.
+    const resize = () => {
+      const nextWidth = container.clientWidth || width
+      const nextHeight = container.clientHeight || height
+      camera.aspect = nextWidth / nextHeight
+      camera.updateProjectionMatrix()
+      renderer.setSize(nextWidth, nextHeight)
+      render()
+    }
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => resize())
+    observer?.observe(container)
+
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
     controls.minDistance = 3
@@ -90,6 +103,7 @@ export default function ProductViewer3DCanvas({
 
     return () => {
       stop()
+      observer?.disconnect()
       container.removeEventListener("keydown", onKeyDown)
       controls.dispose()
       model.dispose()
