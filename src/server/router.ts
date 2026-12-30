@@ -16,11 +16,12 @@ import {
   setColorLabelStatus,
   updateColorLabel,
 } from "@/modules/colors/server"
+import { getDashboardSummary } from "@/modules/dashboard/server"
 import { listEmailDeliveriesAdmin } from "@/modules/emails/server"
 import { checkHealth } from "@/modules/health/server"
 import { requeueEmail } from "@/modules/jobs/requeue-email"
 import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/server"
-import { resolvePaymentMethods } from "@/modules/orders/domain"
+import { awaitsPayment } from "@/modules/orders/domain"
 import {
   confirmProofUpload,
   createOrder,
@@ -32,6 +33,12 @@ import {
   reviewProofAdmin,
   transitionOrderStatusAdmin,
 } from "@/modules/orders/server"
+import {
+  listPaymentSettingsAdmin,
+  loadPaymentMethods,
+  setPaymentSetting,
+  UnreadablePaymentError,
+} from "@/modules/payments/server"
 import {
   createSavRequest,
   listSavRequestsAdmin,
@@ -47,6 +54,7 @@ import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
 import { jobDepsFrom } from "./job-deps"
+import { logError } from "./log"
 import { type RateLimitPolicy, targetKey } from "./rate-limit"
 
 export const os = implement(contract).$context<Context>()
@@ -311,7 +319,6 @@ const orders = {
         totalFcfa: result.totalFcfa,
         createdAt: result.createdAt,
         lines: result.lines,
-        paymentMethods: resolvePaymentMethods(context.config.payment),
       }
     }),
 
@@ -322,7 +329,19 @@ const orders = {
       await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
       if (!order) throw errors.UNAUTHORIZED()
-      return { ...order, paymentMethods: resolvePaymentMethods(context.config.payment) }
+      // Jeton vérifié ci-dessus : les coordonnées ne sortent que pour une commande à payer.
+      if (!awaitsPayment(order)) return { ...order, paymentMethods: [], paymentUnavailable: false }
+      try {
+        const paymentMethods = await loadPaymentMethods(
+          context.db,
+          context.config.settingsEncryptionKey,
+        )
+        return { ...order, paymentMethods, paymentUnavailable: false }
+      } catch (error) {
+        if (!(error instanceof UnreadablePaymentError)) throw error
+        logError("payments.unreadable", error)
+        return { ...order, paymentMethods: [], paymentUnavailable: true }
+      }
     }),
 
   requestProofUpload: os.orders.requestProofUpload
@@ -447,7 +466,35 @@ const jobs = {
   }),
 }
 
+const dashboard = {
+  adminSummary: os.dashboard.adminSummary.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    const summary = await getDashboardSummary(
+      context.db,
+      context.config.settingsEncryptionKey ?? "",
+    )
+    return { ...summary, emailMode: context.config.emailMode }
+  }),
+}
+
 const settings = {
+  adminPaymentList: os.settings.adminPaymentList
+    .use(requireAdmin)
+    .handler(async ({ context, errors }) => {
+      const key = context.config.settingsEncryptionKey
+      if (!context.db || !key) throw errors.INTERNAL()
+      return listPaymentSettingsAdmin(context.db, key)
+    }),
+
+  adminPaymentSet: os.settings.adminPaymentSet
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      const key = context.config.settingsEncryptionKey
+      if (!context.db || !key) throw errors.INTERNAL()
+      await setPaymentSetting(context.db, key, input, context.admin.email, context.now())
+      return listPaymentSettingsAdmin(context.db, key)
+    }),
+
   adminGet: os.settings.adminGet.use(requireAdmin).handler(async ({ context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
     return getBusinessSettings(context.db)
@@ -531,4 +578,5 @@ export const router = os.router({
   emails,
   survey,
   social,
+  dashboard,
 })

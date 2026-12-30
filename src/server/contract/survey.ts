@@ -8,16 +8,22 @@ export const surveyContract = {
   submit: base
     .route({ method: "POST", path: "/survey", summary: "Soumettre une réponse d'étude" })
     .input(
-      z.object({
-        occasion: occasionSchema,
-        orderNumber: z
-          .string()
-          .regex(/^ZB-\d{4}-\d{4,}$/)
-          .optional(),
-        preferredCut: z.string().max(40).optional(),
-        budgetBand: z.string().max(40).optional(),
-        discoveryChannel: z.string().max(40).optional(),
-      }),
+      z
+        .object({
+          occasion: occasionSchema.optional(),
+          orderNumber: z
+            .string()
+            .regex(/^ZB-\d{4}-\d{4,}$/)
+            .optional(),
+          preferredCut: z.string().max(40).optional(),
+          budgetBand: z.string().max(40).optional(),
+          discoveryChannel: z.string().max(40).optional(),
+        })
+        .refine(
+          (input) =>
+            input.occasion || input.preferredCut || input.budgetBand || input.discoveryChannel,
+          { message: "Réponse vide." },
+        ),
     )
     .output(z.object({ id: z.string() })),
 
@@ -32,6 +38,7 @@ export const surveyContract = {
           evenement: z.number().int().nonnegative(),
           equipe: z.number().int().nonnegative(),
           autre: z.number().int().nonnegative(),
+          non_specifie: z.number().int().nonnegative(),
         }),
       }),
     ),

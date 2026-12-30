@@ -78,6 +78,23 @@ export type ReceiptRow = {
   gap?: number
 }
 
+function paymentRows(input: OrderReceiptInput, t: (typeof COPY)[Locale]): ReceiptRow[] {
+  const methods = input.paymentMethods ?? PAYMENT_INSTRUCTIONS_DEMO
+  if (methods.length === 0) return []
+  return [
+    { text: t.payment, isBold: true, gap: 10 },
+    ...methods.map((method) => ({
+      text: t.method(
+        method.id === "virement" ? t.bankTransfer : method.label,
+        method.value,
+        input.orderNumber,
+      ),
+      size: 10,
+      indent: 8,
+    })),
+  ]
+}
+
 /** The text of the receipt, row by row: what the PDF draws, and what the tests read. */
 export function receiptRows(input: OrderReceiptInput): ReceiptRow[] {
   const t = COPY[input.locale ?? "fr"]
@@ -99,16 +116,7 @@ export function receiptRows(input: OrderReceiptInput): ReceiptRow[] {
       indent: 8,
     })),
     { text: t.total(formatFcfa(input.totalFcfa)), size: 13, isBold: true, gap: 6 },
-    { text: t.payment, isBold: true, gap: 10 },
-    ...(input.paymentMethods ?? PAYMENT_INSTRUCTIONS_DEMO).map((method) => ({
-      text: t.method(
-        method.id === "virement" ? t.bankTransfer : method.label,
-        method.value,
-        input.orderNumber,
-      ),
-      size: 10,
-      indent: 8,
-    })),
+    ...paymentRows(input, t),
     { text: t.disclaimer, size: 9, gap: 8 },
   ]
 }

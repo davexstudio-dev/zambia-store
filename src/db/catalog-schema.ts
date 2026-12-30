@@ -15,6 +15,8 @@ export const products = pgTable("products", {
   stylesJson: text("styles_json").notNull(),
   sizesJson: text("sizes_json").notNull(),
   allowedCombinationsJson: text("allowed_combinations_json").notNull(),
+  photosJson: text("photos_json").notNull().default("{}"),
+  colorIdsJson: text("color_ids_json").notNull().default("[]"),
   createdAtMs: bigint("created_at_ms", { mode: "number" }).notNull(),
   updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
 }).enableRLS()

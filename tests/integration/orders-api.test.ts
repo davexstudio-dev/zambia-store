@@ -97,6 +97,36 @@ describe("API oRPC commandes (PGlite)", () => {
     }
   })
 
+  it("recalcule chaque ligne d'une commande groupée avec sa matière et sa coupe", async () => {
+    const { client, product, publicCtx } = await setup()
+    try {
+      const line = { productId: product.id, size: "L" }
+      const created = await call(
+        router.orders.create,
+        {
+          idempotencyKey: "idempotency-key-groupee",
+          customerName: "Awa Koné",
+          customerPhone: "+2250700000000",
+          deliveryAddress: "Cocody Angré, Abidjan",
+          locale: "fr" as const,
+          lines: [
+            { ...line, materialId: "coton_180", styleId: "classique", quantity: 2 },
+            { ...line, materialId: "coton_240", styleId: "oversize", quantity: 3 },
+          ],
+        },
+        { context: publicCtx },
+      )
+      // Démo : 8 500 en base, coton 240 +2 000, oversize +1 500.
+      expect(created.lines.map((l) => [l.unitPriceFcfa, l.lineTotalFcfa])).toEqual([
+        [8_500, 17_000],
+        [12_000, 36_000],
+      ])
+      expect(created.totalFcfa).toBe(53_000)
+    } finally {
+      await client.close()
+    }
+  })
+
   it("limite la création de commandes via la politique submission", async () => {
     const { client, product, publicCtx } = await setup()
     try {

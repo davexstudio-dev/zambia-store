@@ -27,12 +27,18 @@ Aucune de ces actions n'est faite par la fusion du code. Elles touchent des serv
 - [ ] `SITE_URL` : l'adresse exacte que les clientes visitent (schéma, hôte, port). Une mutation venue d'une autre origine est refusée ; les adresses `VERCEL_URL`, de branche et de production sont aussi acceptées.
 - [ ] `TRUSTED_PROXY` : à laisser vide sur Vercel (détecté seul). Voir « Adresse IP et limite de débit ».
 - [ ] `EMAIL_MODE`, `EMAIL_FROM`, `RESEND_API_KEY` (`EMAIL_MODE=live` seulement après vérification du domaine dans Resend)
-- [ ] `PAYMENT_WAVE_NUMBER`, `PAYMENT_ORANGE_MONEY_NUMBER`, `PAYMENT_MTN_MOMO_NUMBER`, `PAYMENT_BANK_IBAN`
+- [ ] `SETTINGS_ENCRYPTION_KEY` : 64 caractères hexadécimaux (32 octets, `openssl rand -hex 32`), marquée sensible, en production et en préversion. Le serveur refuse de démarrer sans elle. La changer rend les coordonnées de paiement illisibles : les ressaisir ensuite.
 
-## 5. Vérifications
+## 5. Coordonnées de paiement
+
+- [ ] Après le déploiement, saisir les numéros Wave, Orange Money, MTN MoMo et l'IBAN dans `/admin/parametres`. Tant qu'ils manquent, les clientes voient des valeurs fictives marquées DÉMO.
+- [ ] Retirer de Vercel les anciennes variables `PAYMENT_*`, qui ne sont plus lues.
+
+## 6. Vérifications
 
 - [ ] Sur la pile locale : `E2E_REQUIRE_SUPABASE=1 pnpm test:e2e`.
 - [ ] Après déploiement : `/api/health` répond 200.
+- [ ] Le tableau de bord `/admin` affiche le mode e-mail attendu (`SANDBOX` ou `LIVE`).
 - [ ] Les réponses portent `Content-Security-Policy` et `Strict-Transport-Security`.
 - [ ] L'envoi d'une preuve de paiement fonctionne (la CSP n'autorise que l'origine Supabase configurée au build).
 

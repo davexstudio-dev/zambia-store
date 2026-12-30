@@ -19,6 +19,7 @@ import {
   type AllowedCombination,
   type CatalogOption,
   calculateLinePrice,
+  offersColor,
   PricingError,
 } from "@/modules/catalog/domain"
 import { listPublicColors } from "@/modules/colors/server"
@@ -199,6 +200,11 @@ async function priceLines(db: Db, input: CreateOrderInput) {
         reason: "not_found",
         message: "Produit introuvable ou non publié.",
       } as const
+    }
+
+    const colorIds = JSON.parse(product.colorIdsJson) as string[]
+    if (color && !offersColor({ colorIds }, color.id)) {
+      return { ok: false, reason: "invalid_combination", message: "Couleur indisponible." } as const
     }
 
     const materials = JSON.parse(product.materialsJson) as CatalogOption[]

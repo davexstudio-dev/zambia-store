@@ -122,7 +122,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
       emailFrom: options.config?.emailFrom,
       emailMode: options.config?.emailMode ?? "sandbox",
       siteUrl: options.config?.siteUrl ?? "http://localhost:3000",
-      payment: options.config?.payment ?? {},
+      settingsEncryptionKey: options.config?.settingsEncryptionKey,
     },
     rateLimiters,
     storage,

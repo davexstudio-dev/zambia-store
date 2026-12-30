@@ -33,6 +33,23 @@ describe("API oRPC étude de consommation (PGlite)", () => {
     return { client, auth, adminCtx, publicCtx }
   }
 
+  it("accepte une réponse sans occasion et refuse une réponse vide", async () => {
+    const { client, auth, adminCtx, publicCtx } = await setup()
+    try {
+      await call(router.survey.submit, { preferredCut: "oversize" }, { context: publicCtx })
+      await expect(
+        call(router.survey.submit, { orderNumber: "ZB-2026-0001" }, { context: publicCtx }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST", status: 400 })
+
+      await auth.signIn("admin@example.com", "correct-password")
+      const summary = await call(router.survey.adminSummary, undefined, { context: adminCtx })
+      expect(summary.total).toBe(1)
+      expect(summary.byOccasion.non_specifie).toBe(1)
+    } finally {
+      await client.close()
+    }
+  })
+
   it("enregistre une réponse anonyme et agrège les résultats côté admin", async () => {
     const { client, auth, adminCtx, publicCtx } = await setup()
     try {

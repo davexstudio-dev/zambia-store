@@ -27,9 +27,12 @@ const MESSAGES: Record<SurveyOccasion, { fr: string; en: string }> = {
   },
 }
 
+/** Carte sans occasion : la félicitation seule. */
+const GENERIC = { fr: "Félicitations pour votre commande.", en: "Congratulations on your order." }
+
 // Only listed occasions are printed: the address must not let anyone write on the card.
 const querySchema = z.object({
-  occasion: z.enum(SURVEY_OCCASIONS).catch("quotidien"),
+  occasion: z.enum(SURVEY_OCCASIONS).optional().catch(undefined),
   locale: z.enum(["fr", "en"]).catch("fr"),
 })
 
@@ -37,7 +40,7 @@ export const GET = withApiErrors("og-card", async (request) => {
   const { occasion, locale } = querySchema.parse(
     Object.fromEntries(new URL(request.url).searchParams),
   )
-  const line = MESSAGES[occasion][locale]
+  const line = (occasion ? MESSAGES[occasion] : GENERIC)[locale]
 
   return new ImageResponse(
     <div
@@ -70,7 +73,7 @@ export const GET = withApiErrors("og-card", async (request) => {
           {locale === "en" ? "Thank you for your trust." : "Merci pour votre confiance."}
         </div>
       </div>
-      <div style={{ fontSize: 18, color: "#b3b3ad" }}>{occasion.toUpperCase()}</div>
+      <div style={{ fontSize: 18, color: "#b3b3ad" }}>{occasion?.toUpperCase() ?? ""}</div>
     </div>,
     {
       width: 1200,

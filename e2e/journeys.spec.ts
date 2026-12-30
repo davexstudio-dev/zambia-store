@@ -123,9 +123,22 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
   await page.getByRole("button", { name: "Télécharger le reçu PDF" }).click()
   expect((await download).suggestedFilename()).toBe(`recu-${orderNumber}.pdf`)
 
-  // The optional occasion question produces the matching card.
-  await page.getByRole("button", { name: "Un cadeau" }).click()
+  // The generic card is there before any answer, and can be downloaded.
   await expect(page.getByRole("img", { name: /carte de félicitations/i })).toBeVisible()
+  const cardDownload = page.waitForEvent("download")
+  await page.getByRole("link", { name: "Télécharger la carte" }).click()
+  expect((await cardDownload).suggestedFilename()).toBe("zambia-store-card.png")
+
+  // The study needs no occasion; a failed send keeps the answers and offers a retry.
+  await page.getByText("Trois questions de plus (facultatif)").click()
+  await page.getByLabel("Coupe préférée").selectOption("oversize")
+  await page.route("**/rpc/survey/submit", (route) => route.abort())
+  await page.getByRole("button", { name: "Envoyer mes réponses" }).click()
+  await expect(page.getByText("Votre réponse n'a pas pu être enregistrée.")).toBeVisible()
+  await expect(page.getByLabel("Coupe préférée")).toHaveValue("oversize")
+  await page.unroute("**/rpc/survey/submit")
+  await page.getByRole("button", { name: "Réessayer" }).click()
+  await expect(page.getByText("Merci, votre réponse est enregistrée.")).toBeVisible()
 
   await page.getByRole("link", { name: /Suivre ma commande et déposer ma preuve/ }).click()
   await page.getByRole("button", { name: orderNumber }).click()
@@ -173,7 +186,40 @@ test("an English visitor orders without an account", async ({ page }) => {
   await page.getByLabel("Delivery address or pickup point").fill("Plateau")
   await page.getByRole("button", { name: "Place order" }).click()
   await expect(page.getByText(/Order recorded: ZB-/)).toBeVisible()
+  // Choosing an occasion personalises the card.
+  await page.getByRole("button", { name: "A gift" }).click()
+  await expect(page.getByRole("img", { name: /congratulations card — A gift/i })).toHaveAttribute(
+    "src",
+    /occasion=cadeau/,
+  )
+  await page.getByRole("button", { name: "Send my answers" }).click()
+  await expect(page.getByText("Thank you, your answer is saved.")).toBeVisible()
   await checkPage(page)
+})
+
+test("a group order is priced line by line, from the sheet to the server", async ({ page }) => {
+  await page.goto("/fr/produits/tee-uni-classique")
+  await page.getByRole("button", { name: "Commande groupée" }).click()
+  const sheet = page.getByRole("dialog", { name: "Commande groupée" })
+  await sheet.getByRole("button", { name: "Ajouter une ligne" }).click()
+  await sheet.getByLabel("Matière ligne 2").selectOption("coton_240")
+  await sheet.getByLabel("Coupe ligne 2").selectOption("oversize")
+  await sheet.getByRole("button", { name: "Ajouter une ligne" }).click()
+  await sheet.getByRole("button", { name: "Supprimer la ligne 3" }).click()
+  await expect(sheet.getByLabel(/^Quantité ligne/)).toHaveCount(2)
+  await checkPage(page)
+  await sheet.getByRole("button", { name: "Ajouter le lot au panier" }).click()
+
+  // 8 500 + (8 500 + 2 000 + 1 500)
+  await page.goto("/fr/panier")
+  await expect(page.getByText(/20.500.FCFA/).first()).toBeVisible()
+  await page.getByLabel("Nom complet").fill("Équipe Test")
+  await page.getByLabel("Téléphone").fill("+2250700000000")
+  await page.getByLabel("Adresse ou point de livraison").fill("Cocody, Abidjan")
+  await page.getByRole("button", { name: "Commander" }).click()
+  await expect(page.getByText(/Commande enregistrée : ZB-/)).toBeVisible()
+  // The total shown now comes from the server.
+  await expect(page.getByText(/20.500.FCFA/).first()).toBeVisible()
 })
 
 test("a customer opens a support request and reads the answer", async ({
@@ -202,6 +248,93 @@ test("a customer opens a support request and reads the answer", async ({
 
   await page.getByRole("button", { name: "Actualiser" }).click()
   await expect(page.getByText("Oui, rapportez-le au point de retrait.")).toBeVisible()
+})
+
+test("the product is shown from four angles and in a 3D view that turns", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/fr/produits/tee-uni-classique")
+  await page.getByRole("button", { name: "Côté" }).click()
+  await expect(page.getByRole("img", { name: /Aperçu 2D Côté/ })).toBeVisible()
+
+  await page.getByRole("button", { name: "Activer la vue 3D" }).click()
+  const viewer = page.getByTestId("three-d-canvas")
+  await expect(viewer.locator("canvas")).toBeVisible()
+  await expect(viewer).toHaveAccessibleName(/180 g\/m²/)
+  await viewer.scrollIntoViewIfNeeded()
+  const before = await viewer.screenshot()
+  const box = await viewer.boundingBox()
+  if (!box) throw new Error("no 3D viewer box")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 8 })
+  await page.mouse.up()
+  expect((await viewer.screenshot()).equals(before)).toBe(false)
+  await checkPage(page)
+
+  await page.getByRole("button", { name: "Revenir à la vue 2D" }).click()
+  await expect(page.getByRole("button", { name: "Côté" })).toBeVisible()
+})
+
+test("the catalogue filters narrow the list at once and reset", async ({ page }) => {
+  await page.goto("/fr/catalogue")
+  const items = page.locator("main ul > li")
+  await expect(items).toHaveCount(4)
+  await page.getByLabel("Coupe", { exact: true }).selectOption("polo")
+  await expect(items).toHaveCount(1)
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
+  await page.getByLabel("Matière").selectOption("coton_280")
+  await expect(items).toHaveCount(1)
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
+  await page.getByLabel("Prix maximum (FCFA)").fill("9000")
+  await expect(items).toHaveCount(2)
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
+  await page.getByLabel("Trier").selectOption("price_desc")
+  await expect(items.first()).toContainText("Oversize Épais")
+  await expect(page.getByLabel("Couleur", { exact: true }).locator("option")).toHaveCount(5)
+  await checkPage(page)
+})
+
+test("the studio draws new designs on each load and a keyword brings them back", async ({
+  page,
+}) => {
+  const seed = () => page.getByText(/Graine en cours : [A-Z0-9]+/).innerText()
+  await page.goto("/fr/studio")
+  const first = await seed()
+  await page.reload()
+  expect(await seed()).not.toBe(first)
+
+  const drawing = () => page.getByRole("img", { name: /Aperçu du tee-shirt/ }).innerHTML()
+  const keyword = page.getByLabel("Mot-clé du motif")
+  await keyword.fill("lagune")
+  const wanted = (await drawing()).replaceAll(/id="[^"]*"|url\([^)]*\)/g, "")
+  await page.reload()
+  await seed()
+  await keyword.fill("lagune")
+  expect((await drawing()).replaceAll(/id="[^"]*"|url\([^)]*\)/g, "")).toBe(wanted)
+  await page.getByRole("button", { name: "Régénérer" }).click()
+  await expect(keyword).toHaveValue("")
+})
+
+test("an administrator replaces a payment number and reads the real counters", async ({ page }) => {
+  await signIn(page)
+  await page.goto("/admin/parametres")
+  const wave = page.getByRole("form", { name: "Wave" })
+  await wave.getByRole("textbox").fill("+225 07 11 22 33 44")
+  await wave.getByRole("button", { name: "Remplacer" }).click()
+  await expect(wave.getByText("•••• 3344")).toBeVisible()
+  await expect(page.getByText("07 11 22 33 44")).toHaveCount(0)
+  await checkPage(page)
+  // Leaves the demonstration value for the other journeys.
+  await wave.getByRole("button", { name: "Retirer" }).click()
+  await expect(wave.getByText(/Non configuré/)).toBeVisible()
+
+  await page.goto("/admin")
+  await expect(page.getByText("Preuves en attente")).toBeVisible()
+  await expect(page.getByText("SANDBOX", { exact: true })).toBeVisible()
+  await checkPage(page)
+
+  await page.goto("/admin/publications")
+  await expect(page.getByText("SIMULÉ").first()).toBeVisible()
 })
 
 test("the colour picked on the home page opens the product page", async ({ page }) => {

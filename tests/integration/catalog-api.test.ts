@@ -37,6 +37,61 @@ describe("API oRPC catalogue et produits (PGlite)", () => {
     return { client, db, auth, adminCtx, publicCtx }
   }
 
+  it("expose le grammage des matières et les photos du produit, locales au site seulement", async () => {
+    const { client, db, auth, adminCtx, publicCtx } = await setup()
+    try {
+      await seedDemoCatalog(db, Date.parse("2026-12-26T20:00:00.000Z"))
+      const read = (slug: string) =>
+        call(router.catalog.getBySlug, { slug, locale: "fr" }, { context: publicCtx })
+      const seeded = await read("tee-oversize-epais")
+      expect(seeded.materials.map((m) => m.gsm)).toEqual([240, 280])
+      expect(seeded.photos).toEqual({})
+
+      await auth.signIn("admin@example.com", "correct-password")
+      const input = {
+        slug: "tee-photo",
+        nameFr: "Tee Photo",
+        nameEn: "Photo Tee",
+        descriptionFr: "Coupe droite en coton.",
+        descriptionEn: "Regular cotton cut.",
+        category: "classique" as const,
+        basePriceFcfa: 9_000,
+        isPublished: true,
+        materials: [
+          { id: "coton_200", labelFr: "Coton", labelEn: "Cotton", supplementFcfa: 0, gsm: 200 },
+        ],
+        styles: [{ id: "classique", labelFr: "Classique", labelEn: "Classic", supplementFcfa: 0 }],
+        sizes: ["M"],
+        allowedCombinations: [{ materialId: "coton_200", styleId: "classique", size: "M" }],
+      }
+      await expect(
+        call(
+          router.catalog.adminCreate,
+          { ...input, photos: { front: "https://exemple.test/a.jpg" } },
+          { context: adminCtx },
+        ),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" })
+
+      const photos = { front: "/produits/tee-face.webp", side: "/produits/tee-cote.webp" }
+      const created = await call(
+        router.catalog.adminCreate,
+        { ...input, photos },
+        { context: adminCtx },
+      )
+      expect((await read("tee-photo")).photos).toEqual(photos)
+
+      // Une modification qui ne parle pas des photos les conserve.
+      await call(
+        router.catalog.adminUpdate,
+        { ...input, id: created.id, basePriceFcfa: 9_500 },
+        { context: adminCtx },
+      )
+      expect((await read("tee-photo")).photos).toEqual(photos)
+    } finally {
+      await client.close()
+    }
+  })
+
   it("liste en une fois les produits publiés avec leurs options, sans les brouillons", async () => {
     const { client, db, publicCtx } = await setup()
     try {

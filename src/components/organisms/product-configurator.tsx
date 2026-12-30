@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { Input } from "@/components/atoms/input"
@@ -15,10 +15,13 @@ import { cn } from "@/lib/utils"
 import {
   calculateLinePrice,
   calculateOrderTotal,
+  materialGsm,
+  offersColor,
   PricingError,
   type PublicProductDetail,
 } from "@/modules/catalog/domain"
 import type { PublicColor } from "@/modules/colors/domain"
+import { MAX_ORDER_LINES } from "@/modules/orders/domain"
 
 const COPY = {
   fr: {
@@ -31,8 +34,14 @@ const COPY = {
     size: "Taille",
     quantity: "Quantité",
     bulk: "Commande groupée",
-    bulkHint: "Répartissez plusieurs tailles et couleurs validées en une seule fois.",
+    bulkHint: "Chaque ligne a sa couleur, sa matière, sa coupe, sa taille et sa quantité validées.",
+    line: "Ligne",
     colorLine: "Couleur ligne",
+    materialLine: "Matière ligne",
+    styleLine: "Coupe ligne",
+    removeLine: "Supprimer la ligne",
+    remove: "Supprimer",
+    emptyBulk: "Le lot est vide. Ajoutez une ligne pour commander.",
     sizeLine: "Taille ligne",
     quantityLine: "Quantité ligne",
     addLine: "Ajouter une ligne",
@@ -51,8 +60,14 @@ const COPY = {
     size: "Size",
     quantity: "Quantity",
     bulk: "Group order",
-    bulkHint: "Split several sizes and validated colours in one go.",
+    bulkHint: "Each line has its own validated colour, material, cut, size and quantity.",
+    line: "Line",
     colorLine: "Colour, line",
+    materialLine: "Material, line",
+    styleLine: "Cut, line",
+    removeLine: "Remove line",
+    remove: "Remove",
+    emptyBulk: "The batch is empty. Add a line to order.",
     sizeLine: "Size, line",
     quantityLine: "Quantity, line",
     addLine: "Add a line",
@@ -72,6 +87,15 @@ export type ConfiguredCartLine = {
   size: string
   quantity: number
   unitPriceFcfa: number
+}
+
+type BulkLine = {
+  id: string
+  colorId: string | null
+  materialId: string
+  styleId: string
+  size: string
+  quantity: number
 }
 
 export type ProductConfiguratorProps = {
@@ -95,12 +119,13 @@ export function resolveColorId(colors: readonly PublicColor[], requested?: strin
  */
 export function ProductConfigurator({
   product,
-  colors,
+  colors: palette,
   initialColorId,
   locale,
   onAddLines,
 }: ProductConfiguratorProps) {
   const t = COPY[locale]
+  const colors = palette.filter((color) => offersColor(product, color.id))
   const defaultColorId = resolveColorId(colors, initialColorId)
   const [selectedColorId, setSelectedColorId] = useState<string | null>(defaultColorId)
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(
@@ -114,16 +139,19 @@ export function ProductConfigurator({
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const [bulkOpen, setBulkOpen] = useState(false)
-  const [bulkLines, setBulkLines] = useState<
-    Array<{ id: string; colorId: string | null; size: string; quantity: number }>
-  >([
-    {
-      id: "line-1",
-      colorId: defaultColorId,
-      size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
-      quantity: 1,
-    },
-  ])
+  // Identifiants jamais réutilisés : supprimer puis ajouter ne doit pas confondre deux lignes.
+  const lineCount = useRef(1)
+  const newLine = (id: number): BulkLine => ({
+    id: `line-${id}`,
+    colorId: defaultColorId,
+    materialId: product.allowedCombinations[0]?.materialId ?? product.materials[0]?.id ?? "",
+    styleId: product.allowedCombinations[0]?.styleId ?? product.styles[0]?.id ?? "",
+    size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
+    quantity: 1,
+  })
+  const [bulkLines, setBulkLines] = useState<BulkLine[]>(() => [newLine(1)])
+  const updateLine = (id: string, patch: Partial<BulkLine>) =>
+    setBulkLines((prev) => prev.map((line) => (line.id === id ? { ...line, ...patch } : line)))
 
   const selectedColor = colors.find((c) => c.id === selectedColorId) ?? colors[0]
 
@@ -149,15 +177,7 @@ export function ProductConfigurator({
 
   const bulkPricing = useMemo(() => {
     try {
-      const result = calculateOrderTotal(
-        product,
-        bulkLines.map((l) => ({
-          materialId: selectedMaterialId,
-          styleId: selectedStyleId,
-          size: l.size,
-          quantity: l.quantity,
-        })),
-      )
+      const result = calculateOrderTotal(product, bulkLines)
       return { ok: true as const, ...result }
     } catch (error) {
       return {
@@ -168,7 +188,7 @@ export function ProductConfigurator({
             : t.invalidCombo,
       }
     }
-  }, [product, bulkLines, selectedMaterialId, selectedStyleId, t])
+  }, [product, bulkLines, t])
 
   function handleStandardAdd() {
     if (!standardPricing.ok) return
@@ -188,26 +208,13 @@ export function ProductConfigurator({
   }
 
   function handleBulkAdd() {
-    if (!bulkPricing.ok) return
-    const lines: ConfiguredCartLine[] = bulkLines.map((line) => {
-      const color = colors.find((c) => c.id === line.colorId)
-      const priced = calculateLinePrice(product, {
-        materialId: selectedMaterialId,
-        styleId: selectedStyleId,
-        size: line.size,
-        quantity: line.quantity,
-      })
-      return {
-        productId: product.id,
-        colorId: color?.id ?? null,
-        colorLabel: color?.label ?? "Standard",
-        materialId: selectedMaterialId,
-        styleId: selectedStyleId,
-        size: line.size,
-        quantity: line.quantity,
-        unitPriceFcfa: priced.unitPriceFcfa,
-      }
-    })
+    if (!bulkPricing.ok || bulkLines.length === 0) return
+    const lines: ConfiguredCartLine[] = bulkLines.map(({ id: _, ...line }) => ({
+      ...line,
+      productId: product.id,
+      colorLabel: colors.find((c) => c.id === line.colorId)?.label ?? "Standard",
+      unitPriceFcfa: calculateLinePrice(product, line).unitPriceFcfa,
+    }))
     onAddLines?.(lines)
     setBulkOpen(false)
     setFeedback(`${bulkPricing.totalQuantity} ${t.bulkAdded}`)
@@ -217,10 +224,12 @@ export function ProductConfigurator({
     <div className="flex flex-col gap-6 pb-24">
       <div className="grid gap-6 lg:grid-cols-2">
         <ProductViewerToggle
+          gsm={materialGsm(product.materials.find((m) => m.id === selectedMaterialId))}
           hex={selectedColor?.hex ?? "gray"}
           label={selectedColor?.label ?? product.name}
           locale={locale}
           materialId={selectedMaterialId}
+          photos={product.photos}
           styleId={selectedStyleId}
         />
 
@@ -364,20 +373,17 @@ export function ProductConfigurator({
             >
               <div className="flex flex-col gap-3">
                 {bulkLines.map((line, index) => (
-                  <div
-                    className="grid grid-cols-3 gap-2 rounded-sm border border-border p-3"
+                  <fieldset
+                    className="grid grid-cols-2 gap-2 rounded-sm border border-border p-3 sm:grid-cols-3"
                     key={line.id}
                   >
+                    <legend className="px-1 text-sm font-medium">
+                      {t.line} {index + 1}
+                    </legend>
                     <select
                       aria-label={`${t.colorLine} ${index + 1}`}
-                      className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
-                      onChange={(e) =>
-                        setBulkLines((prev) =>
-                          prev.map((l) =>
-                            l.id === line.id ? { ...l, colorId: e.target.value } : l,
-                          ),
-                        )
-                      }
+                      className="min-h-11 w-full rounded-sm border border-input bg-background px-2 text-sm"
+                      onChange={(e) => updateLine(line.id, { colorId: e.target.value })}
                       value={line.colorId ?? ""}
                     >
                       {colors.map((c) => (
@@ -387,13 +393,33 @@ export function ProductConfigurator({
                       ))}
                     </select>
                     <select
+                      aria-label={`${t.materialLine} ${index + 1}`}
+                      className="min-h-11 w-full rounded-sm border border-input bg-background px-2 text-sm"
+                      onChange={(e) => updateLine(line.id, { materialId: e.target.value })}
+                      value={line.materialId}
+                    >
+                      {product.materials.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {locale === "en" ? option.labelEn : option.labelFr}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label={`${t.styleLine} ${index + 1}`}
+                      className="min-h-11 w-full rounded-sm border border-input bg-background px-2 text-sm"
+                      onChange={(e) => updateLine(line.id, { styleId: e.target.value })}
+                      value={line.styleId}
+                    >
+                      {product.styles.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {locale === "en" ? option.labelEn : option.labelFr}
+                        </option>
+                      ))}
+                    </select>
+                    <select
                       aria-label={`${t.sizeLine} ${index + 1}`}
-                      className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
-                      onChange={(e) =>
-                        setBulkLines((prev) =>
-                          prev.map((l) => (l.id === line.id ? { ...l, size: e.target.value } : l)),
-                        )
-                      }
+                      className="min-h-11 w-full rounded-sm border border-input bg-background px-2 text-sm"
+                      onChange={(e) => updateLine(line.id, { size: e.target.value })}
                       value={line.size}
                     >
                       {product.sizes.map((s) => (
@@ -407,35 +433,36 @@ export function ProductConfigurator({
                       className="min-h-11 text-base tabular-nums"
                       min={1}
                       onChange={(e) =>
-                        setBulkLines((prev) =>
-                          prev.map((l) =>
-                            l.id === line.id
-                              ? {
-                                  ...l,
-                                  quantity: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
-                                }
-                              : l,
-                          ),
-                        )
+                        updateLine(line.id, {
+                          quantity: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                        })
                       }
                       type="number"
                       value={line.quantity}
                     />
-                  </div>
+                    <Button
+                      aria-label={`${t.removeLine} ${index + 1}`}
+                      className="min-h-11"
+                      onClick={() => setBulkLines((prev) => prev.filter((l) => l.id !== line.id))}
+                      type="button"
+                      variant="outline"
+                    >
+                      {t.remove}
+                    </Button>
+                  </fieldset>
                 ))}
+                {bulkLines.length === 0 && (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    {t.emptyBulk}
+                  </p>
+                )}
                 <Button
                   className="min-h-11"
-                  onClick={() =>
-                    setBulkLines((prev) => [
-                      ...prev,
-                      {
-                        id: `line-${prev.length + 1}`,
-                        colorId: defaultColorId,
-                        size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
-                        quantity: 1,
-                      },
-                    ])
-                  }
+                  disabled={bulkLines.length >= MAX_ORDER_LINES}
+                  onClick={() => {
+                    lineCount.current += 1
+                    setBulkLines((prev) => [...prev, newLine(lineCount.current)])
+                  }}
                   type="button"
                   variant="outline"
                 >
@@ -454,7 +481,7 @@ export function ProductConfigurator({
                 </div>
                 <Button
                   className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                  disabled={!bulkPricing.ok}
+                  disabled={!bulkPricing.ok || bulkLines.length === 0}
                   onClick={handleBulkAdd}
                   type="button"
                 >

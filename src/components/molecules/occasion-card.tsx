@@ -43,7 +43,12 @@ const QUESTIONS = [
 
 const COPY = {
   fr: {
-    question: "Pour quelle occasion ? (facultatif)",
+    study: "Étude de consommation (facultatif)",
+    question: "Pour quelle occasion ?",
+    send: "Envoyer mes réponses",
+    sending: "Envoi…",
+    retry: "Réessayer",
+    thanks: "Merci, votre réponse est enregistrée.",
     usage: "Votre réponse sert à l'étude de consommation, sans votre nom ni vos coordonnées.",
     more: "Trois questions de plus (facultatif)",
     skip: "—",
@@ -59,7 +64,12 @@ const COPY = {
     },
   },
   en: {
-    question: "What is the occasion? (optional)",
+    study: "Consumer study (optional)",
+    question: "What is the occasion?",
+    send: "Send my answers",
+    sending: "Sending…",
+    retry: "Try again",
+    thanks: "Thank you, your answer is saved.",
     usage: "Your answer feeds the consumer study, without your name or contact details.",
     more: "Three more questions (optional)",
     skip: "—",
@@ -76,50 +86,65 @@ const COPY = {
   },
 }
 
-/** One optional question after ordering; answering it produces the matching card. */
+/**
+ * La carte de félicitations est toujours là : générique, puis aux couleurs de l'occasion choisie.
+ * L'étude est envoyée à part ; un échec garde la saisie et propose un nouvel essai.
+ */
 export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNumber: string }) {
   const t = COPY[locale]
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [chosen, setChosen] = useState<SurveyOccasion | null>(null)
-  const [error, setError] = useState(false)
   const survey = useMutation(orpc.survey.submit.mutationOptions())
 
-  async function choose(occasion: SurveyOccasion) {
-    setError(false)
-    setChosen(occasion)
-    try {
-      await survey.mutateAsync({ occasion, orderNumber, ...answers })
-    } catch {
-      setError(true)
-    }
-  }
+  const send = () => survey.mutate({ orderNumber, ...answers, ...(chosen && { occasion: chosen }) })
 
-  const cardUrl = `/api/og/card?occasion=${chosen}&locale=${locale}`
+  const cardUrl = `/api/og/card?locale=${locale}${chosen ? `&occasion=${chosen}` : ""}`
+  const empty = !chosen && Object.keys(answers).length === 0
 
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-4">
-      <h2 className="text-lg font-semibold">{chosen ? t.card : t.question}</h2>
-      {chosen ? (
-        <>
-          {/* biome-ignore lint/performance/noImgElement: generated on demand by next/og */}
-          <img
-            alt={`${t.card} — ${t.occasions[chosen]}`}
-            className="w-full max-w-xl rounded-sm border border-border"
-            height={630}
-            src={cardUrl}
-            width={1200}
-          />
-          <a
-            className="inline-flex min-h-11 w-fit items-center text-sm font-medium underline underline-offset-4"
-            download="zambia-store-card.png"
-            href={cardUrl}
-          >
-            {t.download}
-          </a>
-        </>
+      <h2 className="text-lg font-semibold">{t.card}</h2>
+      {/* biome-ignore lint/performance/noImgElement: generated on demand by next/og */}
+      <img
+        alt={chosen ? `${t.card} — ${t.occasions[chosen]}` : t.card}
+        className="w-full max-w-xl rounded-sm border border-border"
+        height={630}
+        src={cardUrl}
+        width={1200}
+      />
+      <a
+        className="inline-flex min-h-11 w-fit items-center text-sm font-medium underline underline-offset-4"
+        download="zambia-store-card.png"
+        href={cardUrl}
+      >
+        {t.download}
+      </a>
+
+      <h3 className="border-t border-border pt-3 text-base font-semibold">{t.study}</h3>
+      {survey.isSuccess ? (
+        <p className="text-sm font-medium" role="status">
+          {t.thanks}
+        </p>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">{t.usage}</p>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm font-medium">{t.question}</legend>
+            <div className="flex flex-wrap gap-2">
+              {SURVEY_OCCASIONS.map((occasion) => (
+                <Button
+                  aria-pressed={occasion === chosen}
+                  className="min-h-11"
+                  key={occasion}
+                  onClick={() => setChosen(occasion === chosen ? null : occasion)}
+                  type="button"
+                  variant={occasion === chosen ? "selected" : "outline"}
+                >
+                  {t.occasions[occasion]}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
           <details>
             <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
               {t.more}
@@ -150,25 +175,20 @@ export function OccasionCard({ locale, orderNumber }: { locale: Locale; orderNum
               ))}
             </div>
           </details>
-          <div className="flex flex-wrap gap-2">
-            {SURVEY_OCCASIONS.map((occasion) => (
-              <Button
-                className="min-h-11"
-                key={occasion}
-                onClick={() => void choose(occasion)}
-                type="button"
-                variant="outline"
-              >
-                {t.occasions[occasion]}
-              </Button>
-            ))}
-          </div>
+          {survey.isError && (
+            <p className="text-sm text-destructive" role="alert">
+              {t.error}
+            </p>
+          )}
+          <Button
+            className="min-h-11 w-fit"
+            disabled={empty || survey.isPending}
+            onClick={send}
+            type="button"
+          >
+            {survey.isPending ? t.sending : survey.isError ? t.retry : t.send}
+          </Button>
         </>
-      )}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {t.error}
-        </p>
       )}
     </section>
   )

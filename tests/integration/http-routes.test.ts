@@ -199,6 +199,7 @@ describe("/rpc", () => {
         "catalog/listPublic",
         "colors/adminList",
         "colors/listPublic",
+        "dashboard/adminSummary",
         "emails/adminList",
         "emails/adminMode",
         "health/check",
@@ -206,6 +207,7 @@ describe("/rpc", () => {
         "orders/adminList",
         "sav/adminList",
         "settings/adminGet",
+        "settings/adminPaymentList",
         "social/adminList",
         "survey/adminSummary",
       ]

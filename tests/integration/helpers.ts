@@ -32,7 +32,11 @@ export async function setupWorld() {
     proofStorage,
     mail,
     now: () => clock.now,
-    config: { adminEmail: ADMIN, emailMode: "sandbox" as const },
+    config: {
+      adminEmail: ADMIN,
+      emailMode: "sandbox" as const,
+      settingsEncryptionKey: "a".repeat(64),
+    },
   }
   const adminCtx = createMemoryContext({ ...shared, auth })
   /** Each call gets its own limiter so that tests are not throttled. */
