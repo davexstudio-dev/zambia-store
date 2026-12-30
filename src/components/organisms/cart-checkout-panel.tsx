@@ -7,13 +7,13 @@ import { Button, buttonVariants } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
-import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { OccasionCard } from "@/components/molecules/occasion-card"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
+import { CartLines, CartTotal, useCart } from "@/components/organisms/cart-lines"
 import type { Locale } from "@/lib/i18n/config"
+import { readErrorCode } from "@/lib/orpc-errors"
 import { randomKey } from "@/lib/random-key"
 import { rpc } from "@/lib/rpc-client"
-import { useHydrated } from "@/lib/use-hydrated"
 import type { PaymentMethodInstruction } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
@@ -32,9 +32,6 @@ const COPY = {
     empty: "Votre panier est vide.",
     lines: "ligne(s)",
     shop: "Poursuivre mes achats",
-    quantity: "Quantité",
-    remove: "Supprimer",
-    total: "Total estimé",
     checkout: "Valider sans compte",
     recalculated: "Le serveur recalcule le total exact.",
     name: "Nom complet",
@@ -60,9 +57,6 @@ const COPY = {
     empty: "Your cart is empty.",
     lines: "line(s)",
     shop: "Continue shopping",
-    quantity: "Quantity",
-    remove: "Remove",
-    total: "Estimated total",
     checkout: "Guest checkout",
     recalculated: "The server recalculates the exact total.",
     name: "Full name",
@@ -86,9 +80,8 @@ type Confirmation = {
 
 export function CartCheckoutPanel({ locale }: { locale: Locale }) {
   const t = COPY[locale]
-  const hydrated = useHydrated()
-  const { items: storedItems, updateQuantity, removeItem, clear } = useCartStore()
-  const items = hydrated ? storedItems : []
+  const { items } = useCart()
+  const clear = useCartStore((state) => state.clear)
   const saveOrder = useOrderVaultStore((s) => s.saveOrder)
 
   const [customerName, setCustomerName] = useState("")
@@ -101,8 +94,6 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   // One key per distinct request: a retry reuses it, any change to the request renews it.
   const attempt = useRef<{ request: string; key: string } | null>(null)
-
-  const totalFcfa = items.reduce((sum, item) => sum + item.unitPriceFcfa * item.quantity, 0)
 
   async function downloadReceipt(current: Confirmation) {
     setError(null)
@@ -159,13 +150,9 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
       attempt.current = null
       setConfirmation(created)
     } catch (failure) {
-      const code = (failure as { code?: string }).code
+      const code = readErrorCode(failure)
       setError(
-        code === "TOO_MANY_REQUESTS"
-          ? t.rateLimited
-          : code === "NOT_FOUND"
-            ? t.unavailable
-            : t.error,
+        code === "RATE_LIMITED" ? t.rateLimited : code === "NOT_FOUND" ? t.unavailable : t.error,
       )
     } finally {
       setSubmitting(false)
@@ -255,74 +242,9 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
             </Link>
           ) : (
             <>
-              {items.map((item) => (
-                <div
-                  className="flex flex-col gap-2 rounded-sm border border-border p-3"
-                  key={item.id}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.colorLabel} · {item.size} · {item.materialLabel} · {item.styleLabel}
-                      </p>
-                    </div>
-                    <PriceFcfa amount={item.unitPriceFcfa * item.quantity} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1">
-                      <Button
-                        aria-label={`${locale === "en" ? "Decrease" : "Diminuer"} ${item.productName}`}
-                        className="min-h-11 min-w-11 text-lg font-bold"
-                        onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        −
-                      </Button>
-                      <Input
-                        aria-label={`${t.quantity} ${item.productName}`}
-                        className="min-h-11 w-16 text-center text-base tabular-nums"
-                        max={50}
-                        min={1}
-                        onChange={(e) =>
-                          updateQuantity(
-                            item.id,
-                            Math.min(50, Math.max(1, Number.parseInt(e.target.value, 10) || 1)),
-                          )
-                        }
-                        type="number"
-                        value={item.quantity}
-                      />
-                      <Button
-                        aria-label={`${locale === "en" ? "Increase" : "Augmenter"} ${item.productName}`}
-                        className="min-h-11 min-w-11 text-lg font-bold"
-                        onClick={() => updateQuantity(item.id, Math.min(50, item.quantity + 1))}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        +
-                      </Button>
-                    </div>
-                    <Button
-                      className="min-h-11"
-                      onClick={() => removeItem(item.id)}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {t.remove}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              <div className="flex items-center justify-between border-t border-border pt-3">
-                <span className="font-medium">{t.total}</span>
-                <span className="text-xl font-bold">
-                  <PriceFcfa amount={totalFcfa} />
-                </span>
+              <CartLines locale={locale} />
+              <div className="border-t border-border pt-3">
+                <CartTotal locale={locale} />
               </div>
               <Link
                 className={buttonVariants({ variant: "outline", className: "min-h-11 w-fit" })}
@@ -335,7 +257,7 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="scroll-mt-32" id="commande">
         <CardHeader>
           <CardTitle>{t.checkout}</CardTitle>
           <CardDescription>

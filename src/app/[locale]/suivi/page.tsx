@@ -1,14 +1,10 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
 import { isLocale } from "@/lib/i18n/config"
 
-const COPY = {
-  fr: { title: "Suivi de commande", heading: "Suivi de commande" },
-  en: { title: "Order tracking", heading: "Order tracking" },
-}
+const TITLE = { fr: "Suivi de commande", en: "Order tracking" }
 
 type Props = {
   params: Promise<{ locale: string }>
@@ -17,7 +13,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { locale } = await params
-  return isLocale(locale) ? { title: COPY[locale].title } : {}
+  return isLocale(locale) ? { title: TITLE[locale] } : {}
 }
 
 async function TrackingLoader({ params, searchParams }: Props) {
@@ -25,14 +21,8 @@ async function TrackingLoader({ params, searchParams }: Props) {
   if (!isLocale(locale)) {
     notFound()
   }
-  const sp = await searchParams
-
-  return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold tracking-tight">{COPY[locale].heading}</h1>
-      <OrderTrackingPanel initialOrderNumber={sp.order ?? ""} locale={locale} />
-    </div>
-  )
+  const { order = "" } = await searchParams
+  return <OrderTrackingPanel key={order} initialOrderNumber={order} locale={locale} />
 }
 
 export default function TrackingPage(props: Props) {

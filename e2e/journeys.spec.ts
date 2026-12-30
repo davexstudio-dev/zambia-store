@@ -71,7 +71,7 @@ async function signIn(page: Page) {
   await asNewVisitor(page)
   await page.goto("/admin/login")
   await page.getByLabel("Adresse e-mail").fill(adminEmail)
-  await page.getByLabel("Mot de passe").fill(adminPassword)
+  await page.getByLabel("Mot de passe", { exact: true }).fill(adminPassword)
   await page.getByRole("button", { name: /connexion|se connecter/i }).click()
   await page.waitForURL(/\/admin$/)
 }
@@ -94,7 +94,17 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
   await page.getByRole("button", { name: "L", exact: true }).click()
   await checkPage(page)
   await page.getByRole("button", { name: "Ajouter au panier" }).click()
-  await page.getByRole("link", { name: "Voir mon panier" }).click()
+  // L'ajout ouvre le tiroir du panier, avec le logo et le titre.
+  const drawer = page.getByRole("dialog", { name: "Votre panier" })
+  await expect(drawer.getByText("1 article", { exact: true })).toBeVisible()
+  await expect(drawer.getByText("ZAMBIA STORE")).toBeVisible()
+  await checkPage(page)
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await page.getByRole("link", { name: "Panier (1)" }).click()
+  await drawer.getByRole("link", { name: "Commander" }).click()
+  await expect(page).toHaveURL(/\/fr\/panier#commande$/)
+  await expect(drawer).toBeHidden()
 
   await page.getByLabel("Nom complet").fill(customer)
   await page.getByLabel("Téléphone").fill("+2250700000000")
@@ -145,14 +155,17 @@ test("a guest orders, sends a proof and follows the order to shipping", async ({
   await expect(order.getByText("En suivi", { exact: true })).toBeVisible()
   await adminContext.close()
 
-  await page.getByRole("button", { name: "Consulter ma commande" }).click()
+  await page.getByRole("button", { name: "Actualiser" }).click()
   await expect(page.getByText("Livreur test")).toBeVisible()
 })
 
 test("an English visitor orders without an account", async ({ page }) => {
   await page.goto("/en/produits/tee-uni-classique")
   await page.getByRole("button", { name: "Add to cart" }).click()
-  await page.getByRole("link", { name: "View my cart" }).click()
+  await page
+    .getByRole("dialog", { name: "Your cart" })
+    .getByRole("link", { name: "Checkout" })
+    .click()
   await page.getByLabel("Full name").fill("Dummy Visitor")
   await page.getByLabel("Phone").fill("+2250500000000")
   await page.getByLabel("Delivery address or pickup point").fill("Plateau")
@@ -185,12 +198,23 @@ test("a customer opens a support request and reads the answer", async ({
   await checkPage(admin)
   await adminContext.close()
 
-  const followTab = page.getByRole("tab", { name: "Suivre" })
-  if (await followTab.isVisible()) {
-    await followTab.click()
-  }
-  await page.getByRole("button", { name: "Consulter le suivi" }).click()
+  await page.getByRole("button", { name: "Actualiser" }).click()
   await expect(page.getByText("Oui, rapportez-le au point de retrait.")).toBeVisible()
+})
+
+test("the colour picked on the home page opens the product page", async ({ page }) => {
+  for (const { path, color, cta } of [
+    { path: "/fr", color: "Rouge latérite", cta: "Choisir ma taille" },
+    { path: "/en", color: "Laterite red", cta: "Choose my size" },
+  ]) {
+    await page.goto(path)
+    await page.getByRole("button", { name: color }).first().click()
+    await page.getByRole("link", { name: cta }).click()
+    await expect(page).toHaveURL(/\/produits\/[a-z-]+\?color=/)
+    await expect(page.getByRole("button", { name: color })).toHaveAttribute("aria-pressed", "true")
+  }
+  await page.goto("/fr/produits/tee-uni-classique?color=unknown")
+  await expect(page.locator('main button[aria-pressed="true"]').first()).toBeVisible()
 })
 
 test("public and administration pages are accessible and fit the screen", async ({ page }) => {

@@ -6,16 +6,9 @@ import { Button } from "@/components/atoms/button"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/atoms/sheet"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import { ColorPicker } from "@/components/molecules/color-picker"
+import { Modal } from "@/components/molecules/modal"
 import { ProductViewerToggle } from "@/components/molecules/product-viewer-toggle"
 import type { Locale } from "@/lib/i18n/config"
 import { cn } from "@/lib/utils"
@@ -84,23 +77,32 @@ export type ConfiguredCartLine = {
 export type ProductConfiguratorProps = {
   product: PublicProductDetail
   colors: readonly PublicColor[]
+  /** Couleur demandée par l'adresse ; la première couleur la remplace si elle n'existe pas. */
+  initialColorId?: string
   locale: Locale
   onAddLines?: (lines: ConfiguredCartLine[]) => void
+}
+
+/** Couleur présélectionnée : celle demandée si elle est proposée, sinon la première. */
+export function resolveColorId(colors: readonly PublicColor[], requested?: string): string | null {
+  return (colors.find((color) => color.id === requested) ?? colors[0])?.id ?? null
 }
 
 /**
  * Configurateur à deux vitesses :
  * - mode standard (défaut) avec barre sticky basse « Prix total FCFA » + « Ajouter au panier »
- * - mode « Commande groupée » dans un Sheet bas pour ajouter plusieurs lignes.
+ * - mode « Commande groupée » dans un tiroir bas pour ajouter plusieurs lignes.
  */
 export function ProductConfigurator({
   product,
   colors,
+  initialColorId,
   locale,
   onAddLines,
 }: ProductConfiguratorProps) {
   const t = COPY[locale]
-  const [selectedColorId, setSelectedColorId] = useState<string | null>(colors[0]?.id ?? null)
+  const defaultColorId = resolveColorId(colors, initialColorId)
+  const [selectedColorId, setSelectedColorId] = useState<string | null>(defaultColorId)
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>(
     product.materials[0]?.id ?? "",
   )
@@ -117,7 +119,7 @@ export function ProductConfigurator({
   >([
     {
       id: "line-1",
-      colorId: colors[0]?.id ?? null,
+      colorId: defaultColorId,
       size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
       quantity: 1,
     },
@@ -347,120 +349,119 @@ export function ProductConfigurator({
               </div>
             </div>
 
-            <Sheet onOpenChange={setBulkOpen} open={bulkOpen}>
-              <SheetTrigger
-                render={<Button className="min-h-11" type="button" variant="outline" />}
-              >
-                {t.bulk}
-              </SheetTrigger>
-              <SheetContent className="max-h-[85vh] overflow-y-auto" side="bottom">
-                <SheetHeader>
-                  <SheetTitle>{t.bulk}</SheetTitle>
-                  <SheetDescription>{t.bulkHint}</SheetDescription>
-                </SheetHeader>
-                <div className="mt-4 flex flex-col gap-3 px-4 pb-6">
-                  {bulkLines.map((line, index) => (
-                    <div
-                      className="grid grid-cols-3 gap-2 rounded-sm border border-border p-3"
-                      key={line.id}
+            <Modal
+              description={t.bulkHint}
+              locale={locale}
+              onOpenChange={setBulkOpen}
+              open={bulkOpen}
+              side="bottom"
+              title={t.bulk}
+              trigger={
+                <Button className="min-h-11" type="button" variant="outline">
+                  {t.bulk}
+                </Button>
+              }
+            >
+              <div className="flex flex-col gap-3">
+                {bulkLines.map((line, index) => (
+                  <div
+                    className="grid grid-cols-3 gap-2 rounded-sm border border-border p-3"
+                    key={line.id}
+                  >
+                    <select
+                      aria-label={`${t.colorLine} ${index + 1}`}
+                      className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
+                      onChange={(e) =>
+                        setBulkLines((prev) =>
+                          prev.map((l) =>
+                            l.id === line.id ? { ...l, colorId: e.target.value } : l,
+                          ),
+                        )
+                      }
+                      value={line.colorId ?? ""}
                     >
-                      <select
-                        aria-label={`${t.colorLine} ${index + 1}`}
-                        className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
-                        onChange={(e) =>
-                          setBulkLines((prev) =>
-                            prev.map((l) =>
-                              l.id === line.id ? { ...l, colorId: e.target.value } : l,
-                            ),
-                          )
-                        }
-                        value={line.colorId ?? ""}
-                      >
-                        {colors.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label={`${t.sizeLine} ${index + 1}`}
-                        className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
-                        onChange={(e) =>
-                          setBulkLines((prev) =>
-                            prev.map((l) =>
-                              l.id === line.id ? { ...l, size: e.target.value } : l,
-                            ),
-                          )
-                        }
-                        value={line.size}
-                      >
-                        {product.sizes.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                      <Input
-                        aria-label={`${t.quantityLine} ${index + 1}`}
-                        className="min-h-11 text-base tabular-nums"
-                        min={1}
-                        onChange={(e) =>
-                          setBulkLines((prev) =>
-                            prev.map((l) =>
-                              l.id === line.id
-                                ? {
-                                    ...l,
-                                    quantity: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
-                                  }
-                                : l,
-                            ),
-                          )
-                        }
-                        type="number"
-                        value={line.quantity}
-                      />
-                    </div>
-                  ))}
-                  <Button
-                    className="min-h-11"
-                    onClick={() =>
-                      setBulkLines((prev) => [
-                        ...prev,
-                        {
-                          id: `line-${prev.length + 1}`,
-                          colorId: colors[0]?.id ?? null,
-                          size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
-                          quantity: 1,
-                        },
-                      ])
-                    }
-                    type="button"
-                    variant="outline"
-                  >
-                    {t.addLine}
-                  </Button>
-                  {!bulkPricing.ok && (
-                    <p className="text-sm text-destructive" role="alert">
-                      {bulkPricing.message}
-                    </p>
-                  )}
-                  <div className="flex items-center justify-between border-t border-border pt-3">
-                    <span className="text-sm font-medium">{t.bulkTotal}</span>
-                    <span className="text-lg font-bold">
-                      {bulkPricing.ok ? <PriceFcfa amount={bulkPricing.totalFcfa} /> : "—"}
-                    </span>
+                      {colors.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label={`${t.sizeLine} ${index + 1}`}
+                      className="min-h-11 rounded-sm border border-input bg-background px-2 text-sm"
+                      onChange={(e) =>
+                        setBulkLines((prev) =>
+                          prev.map((l) => (l.id === line.id ? { ...l, size: e.target.value } : l)),
+                        )
+                      }
+                      value={line.size}
+                    >
+                      {product.sizes.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      aria-label={`${t.quantityLine} ${index + 1}`}
+                      className="min-h-11 text-base tabular-nums"
+                      min={1}
+                      onChange={(e) =>
+                        setBulkLines((prev) =>
+                          prev.map((l) =>
+                            l.id === line.id
+                              ? {
+                                  ...l,
+                                  quantity: Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                                }
+                              : l,
+                          ),
+                        )
+                      }
+                      type="number"
+                      value={line.quantity}
+                    />
                   </div>
-                  <Button
-                    className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                    disabled={!bulkPricing.ok}
-                    onClick={handleBulkAdd}
-                    type="button"
-                  >
-                    {t.addBulk}
-                  </Button>
+                ))}
+                <Button
+                  className="min-h-11"
+                  onClick={() =>
+                    setBulkLines((prev) => [
+                      ...prev,
+                      {
+                        id: `line-${prev.length + 1}`,
+                        colorId: defaultColorId,
+                        size: product.allowedCombinations[0]?.size ?? product.sizes[0] ?? "",
+                        quantity: 1,
+                      },
+                    ])
+                  }
+                  type="button"
+                  variant="outline"
+                >
+                  {t.addLine}
+                </Button>
+                {!bulkPricing.ok && (
+                  <p className="text-sm text-destructive" role="alert">
+                    {bulkPricing.message}
+                  </p>
+                )}
+                <div className="flex items-center justify-between border-t border-border pt-3">
+                  <span className="text-sm font-medium">{t.bulkTotal}</span>
+                  <span className="text-lg font-bold">
+                    {bulkPricing.ok ? <PriceFcfa amount={bulkPricing.totalFcfa} /> : "—"}
+                  </span>
                 </div>
-              </SheetContent>
-            </Sheet>
+                <Button
+                  className="min-h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                  disabled={!bulkPricing.ok}
+                  onClick={handleBulkAdd}
+                  type="button"
+                >
+                  {t.addBulk}
+                </Button>
+              </div>
+            </Modal>
           </div>
 
           {!standardPricing.ok && (

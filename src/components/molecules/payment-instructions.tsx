@@ -46,11 +46,14 @@ export function PaymentInstructions({
   methods,
   orderNumber,
   totalFcfa,
+  layout = "cards",
 }: {
   locale: Locale
   methods: readonly PaymentMethodInstruction[]
   orderNumber: string
   totalFcfa: number
+  /** `list` : lignes séparées par un filet, pour une étape de la chronologie. */
+  layout?: "cards" | "list"
 }) {
   const t = COPY[locale]
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -64,45 +67,76 @@ export function PaymentInstructions({
     }
   }
 
+  const Heading = layout === "list" ? "h3" : "h2"
+
+  function copyButton(method: PaymentMethodInstruction) {
+    const label = copiedId === method.id ? t.copied : t.copy
+    return (
+      <Button
+        aria-label={`${label} : ${t.account[method.id]}`}
+        onClick={() => void copy(method.id, method.value)}
+        size="touch-sm"
+        type="button"
+        variant="outline"
+      >
+        <span aria-live="polite">{label}</span>
+      </Button>
+    )
+  }
+
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-lg font-semibold">{t.title}</h2>
+        <Heading className={layout === "list" ? "text-base font-bold" : "text-lg font-semibold"}>
+          {t.title}
+        </Heading>
         {methods.some((method) => method.isDemo) && <TransparencyBadge />}
       </div>
       <p className="text-sm text-muted-foreground">
         {t.amount} <PriceFcfa amount={totalFcfa} /> — {t.reference}{" "}
         <strong className="font-mono">{orderNumber}</strong>
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {methods.map((method) => (
-          <Card key={method.id}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">
-                {method.id === "virement" ? t.transfer : method.label}
-              </CardTitle>
-              <CardDescription>
-                {t.account[method.id]}
-                {method.isDemo ? " (DEMO)" : ""}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between gap-2">
-              <span className="break-all font-mono text-sm font-semibold tabular-nums">
-                {method.value}
+      {layout === "list" ? (
+        <ul className="border-t border-border">
+          {methods.map((method) => (
+            <li
+              className="flex items-center justify-between gap-3 border-b border-border py-2"
+              key={method.id}
+            >
+              <span className="min-w-0 text-sm">
+                <span className="block font-semibold">
+                  {t.account[method.id]}
+                  {method.isDemo ? " (DEMO)" : ""}
+                </span>
+                <span className="break-all tabular-nums">{method.value}</span>
               </span>
-              <Button
-                className="min-h-11"
-                onClick={() => void copy(method.id, method.value)}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                {copiedId === method.id ? t.copied : t.copy}
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              {copyButton(method)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {methods.map((method) => (
+            <Card key={method.id}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">
+                  {method.id === "virement" ? t.transfer : method.label}
+                </CardTitle>
+                <CardDescription>
+                  {t.account[method.id]}
+                  {method.isDemo ? " (DEMO)" : ""}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex items-center justify-between gap-2">
+                <span className="break-all font-mono text-sm font-semibold tabular-nums">
+                  {method.value}
+                </span>
+                {copyButton(method)}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

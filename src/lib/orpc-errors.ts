@@ -7,6 +7,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null
 }
 
+/** Code d'une erreur oRPC ; `undefined` quand la requête n'a pas abouti (réseau coupé). */
+export function readErrorCode(error: unknown): string | undefined {
+  return isObject(error) && typeof error.code === "string" ? error.code : undefined
+}
+
 /**
  * Lit les erreurs de champs d'un BAD_REQUEST natif oRPC (issu d'un échec de validation Zod).
  * Retourne un tableau vide pour tout autre type d'erreur.

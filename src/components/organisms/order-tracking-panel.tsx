@@ -8,19 +8,21 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button, buttonVariants } from "@/components/atoms/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
-import { Input } from "@/components/atoms/input"
-import { Label } from "@/components/atoms/label"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
+import { ActionButton } from "@/components/molecules/action-button"
+import { FieldError, FormField } from "@/components/molecules/form-field"
 import { OrderTimeline } from "@/components/molecules/order-timeline"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
 import type { Locale } from "@/lib/i18n/config"
+import { readErrorCode } from "@/lib/orpc-errors"
 import { rpc } from "@/lib/rpc-client"
+import { useActionStatus } from "@/lib/use-action-status"
 import { useHydrated } from "@/lib/use-hydrated"
+import { cn } from "@/lib/utils"
 import type { PaymentMethodInstruction, PublicOrder } from "@/modules/orders/domain"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
 
@@ -29,24 +31,42 @@ const MAX_PROOF_BYTES = 5 * 1024 * 1024
 
 const COPY = {
   fr: {
+    heading: "Suivi de commande",
+    lead: "Saisissez votre numéro de commande et votre code de suivi secret.",
     saved: "Commandes mémorisées sur cet appareil",
-    savedHint: "Coffre local pour retrouver votre suivi.",
     forget: "Effacer de cet appareil",
-    search: "Rechercher une commande",
-    searchHint: "Saisissez votre numéro de commande et votre code de suivi secret.",
     number: "Numéro de commande",
     code: "Code de suivi",
     view: "Consulter ma commande",
     loading: "Recherche…",
+    found: "Trouvée",
     invalid: "Numéro de commande ou code de suivi invalide.",
     rateLimited: "Trop de tentatives. Patientez quelques minutes.",
-    carrier: "Transporteur :",
+    order: "Commande",
+    refresh: "Actualiser",
+    refreshing: "Mise à jour…",
+    refreshed: "À jour",
+    change: "Changer de commande",
+    support: "Contacter le SAV pour cette commande",
+    summary: {
+      proof: "Votre commande attend sa preuve de paiement.",
+      rejected: "Votre commande attend une nouvelle preuve.",
+      checking: "Votre preuve est en cours de vérification.",
+      accepted: "Votre preuve est acceptée, la validation suit.",
+      validee: "Votre commande est validée, l'expédition suit.",
+      en_suivi: "Votre commande est en route.",
+      annulee: "Votre commande est annulée.",
+    },
     total: "Total",
+    carrier: "Transporteur :",
+    noCarrier: "Le transporteur s'affiche ici dès l'expédition.",
     proofTitle: "Preuve de paiement",
+    rejectedNote: "Preuve rejetée. Envoyez un nouveau fichier ci-dessous.",
     proofHint: "PDF, PNG, JPEG ou WebP, 5 Mo maximum.",
     proofFile: "Fichier de preuve",
     send: "Envoyer la preuve",
     sending: "Envoi en cours…",
+    received: "Reçue",
     sent: "Fichier reçu. Il sera vérifié à la main.",
     chooseFile: "Choisissez un fichier.",
     badFile: "Format refusé ou fichier de plus de 5 Mo.",
@@ -56,24 +76,42 @@ const COPY = {
     proof: { en_attente: "En attente", acceptee: "Acceptée", rejetee: "Rejetée" },
   },
   en: {
+    heading: "Order tracking",
+    lead: "Enter your order number and your secret tracking code.",
     saved: "Orders remembered on this device",
-    savedHint: "Stored locally so you can find your order again.",
     forget: "Forget on this device",
-    search: "Find an order",
-    searchHint: "Enter your order number and your secret tracking code.",
     number: "Order number",
     code: "Tracking code",
     view: "View my order",
     loading: "Searching…",
+    found: "Found",
     invalid: "Invalid order number or tracking code.",
     rateLimited: "Too many attempts. Wait a few minutes.",
-    carrier: "Carrier:",
+    order: "Order",
+    refresh: "Refresh",
+    refreshing: "Updating…",
+    refreshed: "Up to date",
+    change: "Change order",
+    support: "Contact support for this order",
+    summary: {
+      proof: "Your order is waiting for your proof.",
+      rejected: "Your order is waiting for a new proof.",
+      checking: "Your proof is being checked.",
+      accepted: "Your proof is accepted, validation comes next.",
+      validee: "Your order is validated, shipping comes next.",
+      en_suivi: "Your order is on its way.",
+      annulee: "Your order is cancelled.",
+    },
     total: "Total",
+    carrier: "Carrier:",
+    noCarrier: "The carrier appears here once the order ships.",
     proofTitle: "Payment proof",
+    rejectedNote: "Proof rejected. Send a new file below.",
     proofHint: "PDF, PNG, JPEG or WebP, 5 MB maximum.",
     proofFile: "Proof file",
     send: "Send proof",
     sending: "Sending…",
+    received: "Received",
     sent: "File received. It will be checked by hand.",
     chooseFile: "Choose a file.",
     badFile: "Unsupported format or file larger than 5 MB.",
@@ -83,6 +121,7 @@ const COPY = {
     proof: { en_attente: "Pending", acceptee: "Accepted", rejetee: "Rejected" },
   },
 } satisfies Record<Locale, unknown>
+type Copy = (typeof COPY)[Locale]
 
 const STATUS_ICONS = {
   recue: Clock01Icon,
@@ -95,6 +134,7 @@ const STATUS_ICONS = {
 }
 
 type TrackedOrder = PublicOrder & { paymentMethods: PaymentMethodInstruction[] }
+type OrderKey = { orderNumber: string; trackingCode: string }
 
 /** Status is always a word and an icon, never a colour alone. */
 function StatusBadge({ status, label }: { status: keyof typeof STATUS_ICONS; label: string }) {
@@ -106,6 +146,171 @@ function StatusBadge({ status, label }: { status: keyof typeof STATUS_ICONS; lab
   )
 }
 
+/** The form that held the focus is gone: hand it to its confirmation. */
+function focusOnMount(element: HTMLElement | null) {
+  element?.focus()
+}
+
+function hasProof(order: TrackedOrder, status: TrackedOrder["proofs"][number]["status"]) {
+  return order.proofs.some((proof) => proof.status === status)
+}
+
+/** The order can still take a proof: none is accepted or waiting for its check. */
+function awaitsProof(order: TrackedOrder) {
+  return order.status === "recue" && !hasProof(order, "acceptee") && !hasProof(order, "en_attente")
+}
+
+function summaryKey(order: TrackedOrder): keyof Copy["summary"] {
+  if (order.status !== "recue") return order.status
+  if (hasProof(order, "acceptee")) return "accepted"
+  if (hasProof(order, "en_attente")) return "checking"
+  return hasProof(order, "rejetee") ? "rejected" : "proof"
+}
+
+function OrderLines({ order, t }: { order: TrackedOrder; t: Copy }) {
+  return (
+    <ul className="text-sm">
+      {order.lines.map((line) => (
+        <li
+          className="flex justify-between gap-4 border-b border-border py-3"
+          key={`${line.productName}-${line.colorLabel}-${line.materialLabel}-${line.styleLabel}-${line.size}`}
+        >
+          <span className="min-w-0">
+            <span className="font-semibold">
+              {line.quantity} × {line.productName}
+            </span>
+            <span className="block text-muted-foreground">
+              {line.colorLabel}, {line.size}
+            </span>
+          </span>
+          <PriceFcfa amount={line.lineTotalFcfa} className="shrink-0 font-medium" />
+        </li>
+      ))}
+      <li className="flex justify-between gap-4 pt-3 text-base font-bold">
+        <span>{t.total}</span>
+        <PriceFcfa amount={order.totalFcfa} />
+      </li>
+    </ul>
+  )
+}
+
+function ProofSection({
+  order,
+  orderKey,
+  locale,
+  onUpdated,
+}: {
+  order: TrackedOrder
+  orderKey: OrderKey
+  locale: Locale
+  onUpdated: (order: TrackedOrder) => void
+}) {
+  const t = COPY[locale]
+  const fileInput = useRef<HTMLInputElement>(null)
+  const upload = useActionStatus()
+  const [error, setError] = useState<string | null>(null)
+  const [uploaded, setUploaded] = useState(false)
+  const open = awaitsProof(order)
+
+  function fail(message: string) {
+    setError(message)
+    upload.set("error")
+  }
+
+  async function sendProof(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (upload.locked) return
+    setError(null)
+    setUploaded(false)
+    const file = fileInput.current?.files?.[0]
+    if (!file) return fail(t.chooseFile)
+    // The server sniffs the stored bytes again; this only avoids a useless upload.
+    if (file.size > MAX_PROOF_BYTES || !ACCEPTED_PROOF.split(",").includes(file.type)) {
+      return fail(t.badFile)
+    }
+    upload.set("loading")
+    try {
+      const target = await rpc.orders.requestProofUpload(orderKey)
+      const response = await fetch(target.uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": file.type },
+        body: file,
+      })
+      if (!response.ok) throw new Error("upload refused")
+      await rpc.orders.confirmProofUpload({ ...orderKey, objectKey: target.objectKey })
+      const updated = await rpc.orders.lookup(orderKey)
+      await upload.succeed()
+      if (fileInput.current) fileInput.current.value = ""
+      setUploaded(true)
+      onUpdated(updated)
+    } catch (failure) {
+      const code = readErrorCode(failure)
+      fail(
+        code === "RATE_LIMITED"
+          ? t.rateLimited
+          : code === "BAD_REQUEST"
+            ? t.badFile
+            : t.uploadFailed,
+      )
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-base font-bold">{t.proofTitle}</h3>
+      {order.proofs.length > 0 && (
+        <ul className="space-y-3 text-sm">
+          {order.proofs.map((proof) => (
+            <li className="space-y-1" key={proof.id}>
+              <div className="flex items-center gap-2">
+                <span className="tabular-nums">
+                  {new Date(proof.createdAt).toLocaleDateString(locale)}
+                </span>
+                <StatusBadge label={t.proof[proof.status]} status={proof.status} />
+              </div>
+              {proof.status === "rejetee" && proof.rejectionReason && (
+                <p className="text-destructive">
+                  {t.reason} {proof.rejectionReason}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {uploaded && hasProof(order, "en_attente") && (
+        <output className="block text-sm font-medium" ref={focusOnMount} tabIndex={-1}>
+          {t.sent}
+        </output>
+      )}
+      {open && (
+        <form className="space-y-4" noValidate onSubmit={sendProof}>
+          {hasProof(order, "rejetee") && <FieldError>{t.rejectedNote}</FieldError>}
+          <FormField
+            accept={ACCEPTED_PROOF}
+            error={error}
+            hint={t.proofHint}
+            id="proof-file"
+            label={t.proofFile}
+            ref={fileInput}
+            type="file"
+          />
+          <ActionButton
+            className="w-full sm:w-fit"
+            errorLabel={t.send}
+            idleLabel={t.send}
+            loadingLabel={t.sending}
+            size="touch"
+            status={upload.status}
+            successLabel={t.received}
+            type="submit"
+          />
+        </form>
+      )}
+    </div>
+  )
+}
+
+/** Suivi en chronologie : chaque étape porte ses détails et l'action qui la fait avancer. */
 export function OrderTrackingPanel({
   locale,
   initialOrderNumber = "",
@@ -118,294 +323,232 @@ export function OrderTrackingPanel({
   const { entries, clearAll } = useOrderVaultStore()
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber)
   const [trackingCode, setTrackingCode] = useState("")
-  const [order, setOrder] = useState<TrackedOrder | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-  const [uploaded, setUploaded] = useState(false)
   // The pair that opened the order on screen; the form fields may change afterwards.
-  const opened = useRef({ orderNumber: "", trackingCode: "" })
-  const fileInput = useRef<HTMLInputElement>(null)
+  const [opened, setOpened] = useState<{ key: OrderKey; order: TrackedOrder } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const search = useActionStatus()
+  const latest = useRef(0)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const order = opened?.order
 
-  async function lookup(number: string, code: string) {
+  // Search and order replace each other: keep keyboard and screen reader users on the new view.
+  const shown = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (shown.current === order?.orderNumber) return
+    shown.current = order?.orderNumber
+    heading.current?.focus()
+  }, [order?.orderNumber])
+
+  async function lookup(key: OrderKey, refresh = false) {
+    latest.current += 1
+    const request = latest.current
     setError(null)
-    setUploadError(null)
-    setUploaded(false)
-    setOrder(null)
-    setBusy(true)
+    search.set("loading")
     try {
-      const found = await rpc.orders.lookup({ orderNumber: number, trackingCode: code })
-      opened.current = { orderNumber: number, trackingCode: code }
-      setOrder(found)
+      const found = await rpc.orders.lookup(key)
+      if (request !== latest.current) return
+      if (refresh) search.set("success")
+      else await search.succeed()
+      if (request === latest.current) setOpened({ key, order: found })
     } catch (failure) {
-      setError(
-        (failure as { code?: string }).code === "TOO_MANY_REQUESTS" ? t.rateLimited : t.invalid,
-      )
-    } finally {
-      setBusy(false)
+      if (request !== latest.current) return
+      setError(readErrorCode(failure) === "RATE_LIMITED" ? t.rateLimited : t.invalid)
+      search.set("error")
     }
   }
 
-  async function sendProof(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setUploadError(null)
-    setUploaded(false)
-    const file = fileInput.current?.files?.[0]
-    if (!file) {
-      setUploadError(t.chooseFile)
-      return
-    }
-    // The server sniffs the stored bytes again; this only avoids a useless upload.
-    if (file.size > MAX_PROOF_BYTES || !ACCEPTED_PROOF.split(",").includes(file.type)) {
-      setUploadError(t.badFile)
-      return
-    }
-    setUploading(true)
-    try {
-      const target = await rpc.orders.requestProofUpload(opened.current)
-      const response = await fetch(target.uploadUrl, {
-        method: "PUT",
-        headers: { "content-type": file.type },
-        body: file,
-      })
-      if (!response.ok) throw new Error("upload refused")
-      await rpc.orders.confirmProofUpload({ ...opened.current, objectKey: target.objectKey })
-      setOrder(await rpc.orders.lookup(opened.current))
-      setUploaded(true)
-      if (fileInput.current) fileInput.current.value = ""
-    } catch (failure) {
-      const code = (failure as { code?: string }).code
-      setUploadError(
-        code === "TOO_MANY_REQUESTS"
-          ? t.rateLimited
-          : code === "BAD_REQUEST"
-            ? t.badFile
-            : t.uploadFailed,
-      )
-    } finally {
-      setUploading(false)
-    }
+  function close() {
+    latest.current += 1
+    setOpened(null)
+    setError(null)
+    search.set("idle")
   }
-
-  const awaitsProof =
-    order?.status === "recue" &&
-    !order.proofs.some((proof) => proof.status === "acceptee" || proof.status === "en_attente")
 
   return (
-    <div className="flex flex-col gap-6">
-      {hydrated && entries.length > 0 && (
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">{t.saved}</CardTitle>
-              <CardDescription>{t.savedHint}</CardDescription>
-            </div>
-            <Button
-              className="min-h-11"
-              onClick={clearAll}
-              size="sm"
+    <div className="mx-auto max-w-3xl space-y-10">
+      <header className="space-y-3">
+        <h1
+          className="text-3xl font-bold tracking-tight text-balance outline-none sm:text-4xl"
+          ref={heading}
+          tabIndex={-1}
+        >
+          {order ? t.summary[summaryKey(order)] : t.heading}
+        </h1>
+        {!order && <p className="text-base">{t.lead}</p>}
+      </header>
+
+      {opened && order ? (
+        <section className="space-y-3 border-y border-border py-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-base font-bold tabular-nums">
+              {t.order} {order.orderNumber}
+            </p>
+            <StatusBadge label={t.status[order.status]} status={order.status} />
+          </div>
+          <p className="text-sm">
+            {order.customerName}, {order.deliveryAddress}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <ActionButton
+              errorLabel={t.refresh}
+              idleLabel={t.refresh}
+              loadingLabel={t.refreshing}
+              onClick={() => void lookup(opened.key, true)}
+              size="touch-sm"
+              status={search.status}
+              successLabel={t.refreshed}
               type="button"
               variant="outline"
+            />
+            <Button
+              className="px-0 sm:px-4"
+              onClick={close}
+              size="touch-sm"
+              type="button"
+              variant="ghost"
             >
-              {t.forget}
+              {t.change}
             </Button>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {entries.map((entry) => (
+          </div>
+          <FieldError>{error}</FieldError>
+        </section>
+      ) : (
+        <div className="space-y-8">
+          {hydrated && entries.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-base font-bold">{t.saved}</h2>
+              <ul className="flex flex-wrap gap-3">
+                {entries.map((entry) => (
+                  <li key={entry.orderNumber}>
+                    <Button
+                      disabled={search.locked}
+                      onClick={() => {
+                        setOrderNumber(entry.orderNumber)
+                        setTrackingCode(entry.trackingCode)
+                        void lookup(entry)
+                      }}
+                      size="touch-sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      <span className="tabular-nums">{entry.orderNumber}</span>
+                      {entry.savedAt && (
+                        <span className="font-normal text-muted-foreground tabular-nums">
+                          {new Date(entry.savedAt).toLocaleDateString(locale)}
+                        </span>
+                      )}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
               <Button
-                className="min-h-11 flex-col items-start gap-0.5 px-3 py-1.5 text-left"
-                key={entry.orderNumber}
-                onClick={() => {
-                  setOrderNumber(entry.orderNumber)
-                  setTrackingCode(entry.trackingCode)
-                  void lookup(entry.orderNumber, entry.trackingCode)
-                }}
-                size="sm"
+                className="-ml-4"
+                onClick={clearAll}
+                size="touch-sm"
                 type="button"
-                variant="outline"
+                variant="ghost"
               >
-                <span className="font-mono font-semibold">{entry.orderNumber}</span>
-                {entry.savedAt && (
-                  <span className="text-[11px] font-normal text-muted-foreground tabular-nums">
-                    {new Date(entry.savedAt).toLocaleDateString(locale)}
-                  </span>
-                )}
+                {t.forget}
               </Button>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.search}</CardTitle>
-          <CardDescription>{t.searchHint}</CardDescription>
-        </CardHeader>
-        <CardContent>
+            </section>
+          )}
           <form
-            className="flex flex-col gap-4"
+            className="grid gap-4 sm:grid-cols-2"
             onSubmit={(event) => {
               event.preventDefault()
-              void lookup(orderNumber.trim(), trackingCode.trim())
+              if (search.locked) return
+              void lookup({ orderNumber: orderNumber.trim(), trackingCode: trackingCode.trim() })
             }}
           >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="track-order-number">{t.number}</Label>
-              <Input
-                className="min-h-11 text-base"
-                id="track-order-number"
-                onChange={(e) => setOrderNumber(e.target.value)}
-                placeholder="ZB-2026-0001"
-                required
-                value={orderNumber}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="track-order-code">{t.code}</Label>
-              <Input
-                autoComplete="off"
-                className="min-h-11 text-base"
-                id="track-order-code"
-                onChange={(e) => setTrackingCode(e.target.value)}
-                required
-                value={trackingCode}
-              />
-            </div>
-            {error && (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            )}
-            <Button className="min-h-11 w-fit" disabled={busy} type="submit">
-              {busy ? t.loading : t.view}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {order && (
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle>{order.orderNumber}</CardTitle>
-              <CardDescription>
-                {order.customerName} — {order.deliveryAddress}
-              </CardDescription>
-            </div>
-            <StatusBadge label={t.status[order.status]} status={order.status} />
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {order.proofs.some((proof) => proof.status === "rejetee") && (
-              <div
-                className="rounded-sm border border-destructive bg-destructive/10 p-3 text-sm text-destructive"
-                role="alert"
-              >
-                <p className="font-semibold">
-                  {locale === "en"
-                    ? "Rejected upload — please send a new file below."
-                    : "Justificatif rejeté — merci de renvoyer un nouveau fichier ci-dessous."}
-                </p>
-              </div>
-            )}
-            <OrderTimeline
-              hasPendingProof={order.proofs.some((proof) => proof.status === "en_attente")}
-              locale={locale}
-              status={order.status}
+            <FormField
+              id="track-order-number"
+              label={t.number}
+              onValueChange={setOrderNumber}
+              placeholder="ZB-2026-0001"
+              required
+              value={orderNumber}
             />
-            <div className="flex flex-wrap gap-2">
-              <Link
-                className={buttonVariants({
-                  variant: "outline",
-                  size: "sm",
-                  className: "min-h-11",
-                })}
-                href={`/${locale}/sav?order=${encodeURIComponent(order.orderNumber)}`}
-              >
-                {locale === "en"
-                  ? "Contact support for this order"
-                  : "Contacter le SAV pour cette commande"}
-              </Link>
-            </div>
-            {order.carrier && (
-              <p className="text-sm text-muted-foreground">
-                {t.carrier} <strong className="text-foreground">{order.carrier}</strong>
-                {order.carrierTrackingNumber ? ` (${order.carrierTrackingNumber})` : ""}
-                {order.shippingNote ? ` — ${order.shippingNote}` : ""}
-              </p>
-            )}
-            {order.lines.map((line) => (
-              <div
-                className="flex items-center justify-between gap-2 border-b border-border pb-2 text-sm"
-                key={`${line.productName}-${line.colorLabel}-${line.materialLabel}-${line.styleLabel}-${line.size}`}
-              >
-                <span>
-                  {line.quantity}× {line.productName} ({line.colorLabel}, {line.size})
-                </span>
-                <PriceFcfa amount={line.lineTotalFcfa} />
-              </div>
-            ))}
-            <div className="flex items-center justify-between pt-2 font-bold">
-              <span>{t.total}</span>
-              <PriceFcfa amount={order.totalFcfa} />
-            </div>
-
-            {awaitsProof && (
-              <PaymentInstructions
-                locale={locale}
-                methods={order.paymentMethods}
-                orderNumber={order.orderNumber}
-                totalFcfa={order.totalFcfa}
+            <FormField
+              id="track-order-code"
+              label={t.code}
+              onValueChange={setTrackingCode}
+              required
+              value={trackingCode}
+            />
+            <div className="space-y-3 sm:col-span-2">
+              <FieldError>{error}</FieldError>
+              <ActionButton
+                className="w-full sm:w-fit"
+                errorLabel={t.view}
+                idleLabel={t.view}
+                loadingLabel={t.loading}
+                size="touch"
+                status={search.status}
+                successLabel={t.found}
+                type="submit"
               />
-            )}
+            </div>
+          </form>
+        </div>
+      )}
 
-            <section className="flex flex-col gap-3 border-t border-border pt-4">
-              <h2 className="text-lg font-semibold">{t.proofTitle}</h2>
-              {order.proofs.map((proof) => (
-                <div className="flex flex-col gap-1 text-sm" key={proof.id}>
-                  <div className="flex items-center gap-2">
-                    <span className="tabular-nums">
-                      {new Date(proof.createdAt).toLocaleDateString(locale)}
-                    </span>
-                    <StatusBadge label={t.proof[proof.status]} status={proof.status} />
-                  </div>
-                  {proof.status === "rejetee" && proof.rejectionReason && (
-                    <p className="text-destructive">
-                      {t.reason} {proof.rejectionReason}
-                    </p>
-                  )}
-                </div>
-              ))}
-              {uploaded && <output className="text-sm font-medium">{t.sent}</output>}
-              {awaitsProof && (
-                <form className="flex flex-col gap-3" noValidate onSubmit={sendProof}>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="proof-file">{t.proofFile}</Label>
-                    <Input
-                      accept={ACCEPTED_PROOF}
-                      aria-describedby="proof-file-hint"
-                      className="min-h-11 text-base"
-                      id="proof-file"
-                      ref={fileInput}
-                      type="file"
+      {opened && order ? (
+        <>
+          <OrderTimeline
+            hasPendingProof={hasProof(order, "en_attente")}
+            locale={locale}
+            status={order.status}
+          >
+            {{
+              recue: <OrderLines order={order} t={t} />,
+              validee: (order.status !== "annulee" || order.proofs.length > 0) && (
+                <div className="space-y-8">
+                  {awaitsProof(order) && (
+                    <PaymentInstructions
+                      layout="list"
+                      locale={locale}
+                      methods={order.paymentMethods}
+                      orderNumber={order.orderNumber}
+                      totalFcfa={order.totalFcfa}
                     />
-                    <p className="text-xs text-muted-foreground" id="proof-file-hint">
-                      {t.proofHint}
-                    </p>
-                  </div>
-                  {uploadError && (
-                    <p className="text-sm text-destructive" role="alert">
-                      {uploadError}
-                    </p>
                   )}
-                  <Button className="min-h-11 w-fit" disabled={uploading} type="submit">
-                    {uploading ? t.sending : t.send}
-                  </Button>
-                </form>
-              )}
-            </section>
-          </CardContent>
-        </Card>
+                  <ProofSection
+                    key={order.orderNumber}
+                    locale={locale}
+                    onUpdated={(updated) =>
+                      setOpened((current) =>
+                        current?.order.orderNumber === updated.orderNumber
+                          ? { ...current, order: updated }
+                          : current,
+                      )
+                    }
+                    order={order}
+                    orderKey={opened.key}
+                  />
+                </div>
+              ),
+              en_suivi: order.carrier ? (
+                <p className="text-base">
+                  {t.carrier} <strong>{order.carrier}</strong>
+                  {order.carrierTrackingNumber ? ` (${order.carrierTrackingNumber})` : ""}
+                  {order.shippingNote ? `. ${order.shippingNote}` : ""}
+                </p>
+              ) : (
+                order.status !== "annulee" && (
+                  <p className="text-sm text-muted-foreground">{t.noCarrier}</p>
+                )
+              ),
+            }}
+          </OrderTimeline>
+          <Link
+            className={cn(buttonVariants({ variant: "outline", size: "touch-sm" }))}
+            href={`/${locale}/sav?order=${encodeURIComponent(order.orderNumber)}`}
+          >
+            {t.support}
+          </Link>
+        </>
+      ) : (
+        <OrderTimeline locale={locale} />
       )}
     </div>
   )

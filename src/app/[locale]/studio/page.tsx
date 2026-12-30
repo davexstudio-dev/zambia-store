@@ -4,16 +4,13 @@ import { notFound } from "next/navigation"
 import { StudioSimulatedPanel } from "@/components/organisms/studio-simulated-panel"
 import { isLocale } from "@/lib/i18n/config"
 
-const COPY = {
-  fr: { title: "Studio (simulé)", heading: "Studio créatif" },
-  en: { title: "Studio (simulated)", heading: "Creative studio" },
-}
+const TITLE = { fr: "Studio (simulé)", en: "Studio (simulated)" }
 
 type Props = { params: Promise<{ locale: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params
-  return isLocale(locale) ? { title: COPY[locale].title } : {}
+  return isLocale(locale) ? { title: TITLE[locale] } : {}
 }
 
 export default async function StudioPage({ params }: Props) {
@@ -21,14 +18,5 @@ export default async function StudioPage({ params }: Props) {
   if (!isLocale(locale)) {
     notFound()
   }
-  const t = COPY[locale]
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{t.heading}</h1>
-      </div>
-      <StudioSimulatedPanel locale={locale} />
-    </div>
-  )
+  return <StudioSimulatedPanel locale={locale} />
 }

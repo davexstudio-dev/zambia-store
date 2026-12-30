@@ -16,9 +16,15 @@ import { Textarea } from "@/components/atoms/textarea"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import BlurText from "@/components/molecules/BlurText"
 import { ColorPicker } from "@/components/molecules/color-picker"
+import { FormField } from "@/components/molecules/form-field"
+import { OrderTimeline } from "@/components/molecules/order-timeline"
 import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
 import { Showcase } from "@/components/molecules/showcase"
+import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
+import { ButtonShowcase } from "@/components/organisms/button-showcase"
+import { ModalShowcase } from "@/components/organisms/modal-showcase"
+import { SiteFooter } from "@/components/organisms/site-footer"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
 
@@ -84,18 +90,170 @@ export function DesignSystemContent() {
       <Showcase name="Button">
         <Showcase.Title />
         <Showcase.Description>
-          Action principale (jaune-vert plein), secondaire, avec états et tailles.
+          Action principale (éditoriale : coins carrés, bordure noire, ombre offset au survol),
+          secondaire, succès, erreur, états désactivés et tailles.
         </Showcase.Description>
         <Showcase.Preview>
           <Button>Ajouter au panier</Button>
           <Button variant="secondary">Secondaire</Button>
           <Button variant="outline">Contour</Button>
           <Button variant="ghost">Fantôme</Button>
+          <Button variant="success">Succès</Button>
+          <Button variant="error">Erreur</Button>
           <Button variant="destructive">Annuler la commande</Button>
           <Button variant="link">Suivre ma commande</Button>
           <Button size="sm">Petit</Button>
           <Button size="lg">Grand</Button>
           <Button disabled>Désactivé</Button>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="ActionButton">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Option B, Console compacte. La largeur ne bouge pas d&apos;un état à l&apos;autre. Tailles
+          tactiles : <code>touch</code> (48 px) et <code>touch-sm</code> (44 px).
+        </Showcase.Description>
+        <Showcase.Preview>
+          <ButtonShowcase />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Modal">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          En-tête commun : logo, fermeture, puis titre (<code>title</code>). Le logo se remplace par
+          la prop <code>logo</code>. Fenêtre centrée, ou tiroir à droite, à gauche ou en bas.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <ModalShowcase />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="StudioLink">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Lien vers le studio sur fond noir : vignette de motif, inversion au survol. Aucune ombre
+          offset, réservée aux boutons.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="w-full bg-foreground p-6">
+            <StudioLink locale="fr" />
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="FormField">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Libellé, champ de 48 px, aide et erreur reliées. Aucune ombre offset, réservée aux
+          boutons.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="grid w-full gap-6 sm:grid-cols-2">
+            <FormField
+              hint="Il figure sur votre reçu."
+              id="ds-order"
+              label="Numéro de commande"
+              placeholder="ZB-2026-0001"
+            />
+            <FormField
+              defaultValue="awa@"
+              error="Vérifiez l'adresse e-mail."
+              id="ds-email"
+              label="E-mail (facultatif)"
+            />
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="OrderTimeline">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          Chronologie du suivi : l&apos;étape en cours porte ses détails et son action.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="grid w-full gap-10 md:grid-cols-3">
+            <OrderTimeline status="recue" />
+            <OrderTimeline status="en_suivi" />
+            <OrderTimeline status="annulee">{{ recue: "Détail de la commande" }}</OrderTimeline>
+          </div>
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Pages Suivi, SAV, Studio et connexion">
+        <Showcase.Title level="page" />
+        <Showcase.Description>
+          Suivi en chronologie, SAV message d&apos;abord, Studio établi, connexion en deux volets.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <Button
+            nativeButton={false}
+            render={<a href="/fr/suivi">Suivi</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+          <Button
+            nativeButton={false}
+            render={<a href="/fr/sav">SAV</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+          <Button
+            nativeButton={false}
+            render={<a href="/fr/studio">Studio</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+          <Button
+            nativeButton={false}
+            render={<a href="/admin/login">Connexion</a>}
+            variant="outline"
+            size="touch-sm"
+          />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="HomeContent">
+        <Showcase.Title level="organisme" />
+        <Showcase.Description>
+          Accueil, en français et en anglais : la « Cabine » pour essayer une coupe et une couleur,
+          puis le « Rayon » avec toutes les coupes. La couleur choisie teinte les deux.
+        </Showcase.Description>
+        <Showcase.Preview>
+          {[
+            { href: "/fr", label: "Ouvrir l'accueil" },
+            { href: "/en", label: "Ouvrir l'accueil en anglais" },
+          ].map((link) => (
+            <a
+              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline underline-offset-4"
+              href={link.href}
+              key={link.href}
+            >
+              {link.label}
+            </a>
+          ))}
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="SiteFooter">
+        <Showcase.Title level="organisme" />
+        <Showcase.Description>
+          Pied de page public « Suivi d&apos;abord », en français et en anglais. Le champ ouvre la
+          page de suivi avec le numéro prérempli ; ce bloc est absent de la page de suivi.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <div className="w-full min-w-0">
+            <SiteFooter locale="fr" />
+          </div>
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>

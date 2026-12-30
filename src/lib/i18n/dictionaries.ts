@@ -22,6 +22,10 @@ export type Dictionary = {
     catalogue: string
   }
   footer: {
+    trackTitle: string
+    trackHint: string
+    orderNumber: string
+    studio: string
     copyright: string
     trackOrder: string
     support: string
@@ -69,14 +73,19 @@ const FR_DICTIONARY: Dictionary = {
     catalogue: "Catalogue",
   },
   footer: {
-    copyright: "ZAMBIA STORE — Tous droits réservés.",
+    trackTitle: "Où en est votre commande ?",
+    trackHint: "Votre numéro figure sur le reçu. Le code de suivi sera demandé ensuite.",
+    orderNumber: "Numéro de commande",
+    studio: "Studio (simulé)",
+    copyright: "ZAMBIA STORE. Tous droits réservés.",
     trackOrder: "Suivre ma commande",
     support: "Service après-vente (SAV)",
-    demoNotice: "Les données marquées DÉMO sont fictives. Aucun paiement en ligne n'est débité.",
+    demoNotice:
+      "Les données marquées DÉMO sont fictives. Aucun paiement n'est débité en ligne ; la validation est manuelle.",
   },
   auth: {
     title: "Connexion administrateur",
-    subtitle: "Accès réservé au compte autorisé (Supabase Auth).",
+    subtitle: "Accès réservé au compte autorisé.",
     emailLabel: "Adresse e-mail",
     passwordLabel: "Mot de passe",
     submit: "Se connecter",
@@ -116,14 +125,19 @@ const EN_DICTIONARY: Dictionary = {
     catalogue: "Catalog",
   },
   footer: {
-    copyright: "ZAMBIA STORE — All rights reserved.",
+    trackTitle: "Where is your order?",
+    trackHint: "Your number is on the receipt. The tracking code is asked for next.",
+    orderNumber: "Order number",
+    studio: "Studio (simulated)",
+    copyright: "ZAMBIA STORE. All rights reserved.",
     trackOrder: "Track my order",
     support: "After-sales support",
-    demoNotice: "Data marked DEMO is fictional. No online payment is charged.",
+    demoNotice:
+      "Data marked DEMO is fictional. No payment is charged online; validation is manual.",
   },
   auth: {
     title: "Admin sign in",
-    subtitle: "Restricted to the authorized account (Supabase Auth).",
+    subtitle: "Restricted to the authorized account.",
     emailLabel: "Email address",
     passwordLabel: "Password",
     submit: "Sign in",
