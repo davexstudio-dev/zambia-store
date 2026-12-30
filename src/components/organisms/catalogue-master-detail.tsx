@@ -198,10 +198,11 @@ export function CatalogueMasterDetail({
       <fieldset className="grid grid-cols-2 items-end gap-3 lg:grid-cols-6">
         <legend className="sr-only">{t.filters}</legend>
         {selects.map((select) => (
-          <label className="flex min-w-0 flex-col gap-1 text-sm font-medium" key={select.name}>
-            {select.title}
+          <div className="flex min-w-0 flex-col gap-1 text-sm font-medium" key={select.name}>
+            <label htmlFor={`filter-${select.name}`}>{select.title}</label>
             <select
               className={fieldClass}
+              id={`filter-${select.name}`}
               onChange={(event) => setFilter(select.name, event.target.value)}
               value={filters[select.name]}
             >
@@ -212,7 +213,7 @@ export function CatalogueMasterDetail({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         ))}
         <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
           {t.maxPrice}

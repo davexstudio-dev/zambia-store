@@ -290,7 +290,7 @@ test("the catalogue filters narrow the list at once and reset", async ({ page })
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click()
   await page.getByLabel("Trier").selectOption("price_desc")
   await expect(items.first()).toContainText("Oversize Épais")
-  await expect(page.getByLabel("Couleur").locator("option")).toHaveCount(5)
+  await expect(page.getByLabel("Couleur", { exact: true }).locator("option")).toHaveCount(5)
   await checkPage(page)
 })
 
@@ -330,7 +330,7 @@ test("an administrator replaces a payment number and reads the real counters", a
 
   await page.goto("/admin")
   await expect(page.getByText("Preuves en attente")).toBeVisible()
-  await expect(page.getByText("SANDBOX")).toBeVisible()
+  await expect(page.getByText("SANDBOX", { exact: true })).toBeVisible()
   await checkPage(page)
 
   await page.goto("/admin/publications")
