@@ -1,48 +1,38 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
+import { orpc } from "@/lib/query/orpc"
 import { type BusinessSettings, DEFAULT_SETTINGS } from "@/modules/settings/domain"
 
 export function AdminSettingsPanel() {
-  const [values, setValues] = useState<BusinessSettings>(DEFAULT_SETTINGS)
+  const queryClient = useQueryClient()
+  const settings = useQuery(orpc.settings.adminGet.queryOptions())
+  const update = useMutation(orpc.settings.adminUpdate.mutationOptions())
+  // What is being typed, until saved; otherwise what the server holds.
+  const [draft, setDraft] = useState<BusinessSettings | null>(null)
+  const values = draft ?? settings.data ?? DEFAULT_SETTINGS
+  const setValues = (change: (prev: BusinessSettings) => BusinessSettings) =>
+    setDraft((prev) => change(prev ?? settings.data ?? DEFAULT_SETTINGS))
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  const loadSettings = useCallback(async () => {
-    const response = await fetch("/rpc/settings/adminGet", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: undefined }),
-    })
-    if (!response.ok) return
-    const body = (await response.json()) as { json?: BusinessSettings }
-    if (body.json) setValues(body.json)
-  }, [])
-
-  useEffect(() => {
-    void loadSettings()
-  }, [loadSettings])
 
   async function save(key: keyof BusinessSettings, value: number) {
     setError(null)
     setMessage(null)
-    const response = await fetch("/rpc/settings/adminUpdate", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { key, value } }),
-    })
-    if (!response.ok) {
+    try {
+      const saved = await update.mutateAsync({ key, value })
+      queryClient.setQueryData(orpc.settings.adminGet.queryKey(), saved)
+      setDraft(null)
+      setMessage("Paramètre enregistré.")
+    } catch {
       setError("Valeur hors limites ou session requise.")
-      return
     }
-    const body = (await response.json()) as { json?: BusinessSettings }
-    if (body.json) setValues(body.json)
-    setMessage("Paramètre enregistré.")
   }
 
   return (

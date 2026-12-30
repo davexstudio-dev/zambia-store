@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 
+import { ConsentGate } from "@/components/organisms/consent"
 import { PublicSavPanel } from "@/components/organisms/public-sav-panel"
 import { isLocale } from "@/lib/i18n/config"
 
@@ -23,7 +24,11 @@ async function SavLoader({ params, searchParams }: Props) {
     notFound()
   }
   const { order = "" } = await searchParams
-  return <PublicSavPanel key={order} initialOrderNumber={order} locale={locale} />
+  return (
+    <ConsentGate locale={locale} title={TITLE[locale]}>
+      <PublicSavPanel key={order} initialOrderNumber={order} locale={locale} />
+    </ConsentGate>
+  )
 }
 
 export default function SavPage(props: Props) {

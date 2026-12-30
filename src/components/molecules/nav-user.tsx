@@ -2,6 +2,7 @@
 
 import { Logout02Icon, Settings01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { Avatar, AvatarFallback } from "@/components/atoms/avatar"
 import {
@@ -13,17 +14,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/atoms/dropdown-menu"
+import { orpc } from "@/lib/query/orpc"
 
 /** Administrateur unique (Supabase Auth, ADMIN_EMAIL). */
 export function NavUser() {
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const logout = useMutation(orpc.auth.logout.mutationOptions())
 
   async function handleLogout() {
-    await fetch("/rpc/auth/logout", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: undefined }),
-    }).catch(() => undefined)
+    await logout.mutateAsync(undefined).catch(() => undefined)
+    // The next person on this device must find nothing of the back office.
+    queryClient.clear()
     router.push("/admin/login")
     router.refresh()
   }

@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
@@ -8,7 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/atoms/input"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { ORDER_STATUS_LABELS, PROOF_STATUS_LABELS } from "@/components/molecules/admin-labels"
-import { rpc } from "@/lib/rpc-client"
+import { loadErrorMessage } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
 import {
   canTransitionOrderStatus,
   type OrderStatus,
@@ -16,7 +18,6 @@ import {
 } from "@/modules/orders/domain"
 
 export function AdminOrdersPanel() {
-  const [orders, setOrders] = useState<PublicOrder[]>([])
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({})
   const [shipping, setShipping] = useState<
     Record<string, { carrier: string; tracking: string; note: string }>
@@ -25,59 +26,36 @@ export function AdminOrdersPanel() {
     orderNumber: string
     trackingCode: string
   } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const loadOrders = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch("/rpc/orders/adminList", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: undefined }),
-      })
-      if (!response.ok) {
-        setError("Impossible de charger les commandes (session ou base non configurée).")
-        return
-      }
-      const data = (await response.json()) as { json?: PublicOrder[] }
-      setOrders(data.json ?? [])
-    } catch {
-      setError("Erreur réseau lors du chargement des commandes.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadOrders()
-  }, [loadOrders])
+  const [actionError, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const list = useQuery(orpc.orders.adminList.queryOptions())
+  const orders: PublicOrder[] = list.data ?? []
+  const loading = list.isPending
+  const error = actionError ?? loadErrorMessage(list.error, "les commandes", "des commandes")
+  const loadOrders = () => queryClient.invalidateQueries({ queryKey: orpc.orders.adminList.key() })
+  const reviewProof = useMutation(orpc.orders.adminReviewProof.mutationOptions())
+  const proofUrl = useMutation(orpc.orders.adminProofUrl.mutationOptions())
+  const transition = useMutation(orpc.orders.adminTransition.mutationOptions())
+  const regenerate = useMutation(orpc.orders.adminRegenerateTrackingCode.mutationOptions())
 
   async function handleReviewProof(proofId: string, decision: "acceptee" | "rejetee") {
     setError(null)
-    const response = await fetch("/rpc/orders/adminReviewProof", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        json: {
-          proofId,
-          decision,
-          rejectionReason: decision === "rejetee" ? rejectReasons[proofId] : undefined,
-        },
-      }),
-    })
-    if (!response.ok) {
+    try {
+      await reviewProof.mutateAsync({
+        proofId,
+        decision,
+        rejectionReason: decision === "rejetee" ? rejectReasons[proofId] : undefined,
+      })
+      await loadOrders()
+    } catch {
       setError("Impossible de traiter la preuve de paiement.")
-      return
     }
-    await loadOrders()
   }
 
   async function handleViewProof(proofId: string) {
     setError(null)
     try {
-      const { url } = await rpc.orders.adminProofUrl({ proofId })
+      const { url } = await proofUrl.mutateAsync({ proofId })
       window.open(url, "_blank", "noopener,noreferrer")
     } catch {
       setError("Impossible d'ouvrir la preuve de paiement.")
@@ -87,41 +65,27 @@ export function AdminOrdersPanel() {
   async function handleTransition(id: string, status: OrderStatus) {
     setError(null)
     const ship = shipping[id]
-    const response = await fetch("/rpc/orders/adminTransition", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        json: {
-          id,
-          status,
-          carrier: status === "en_suivi" ? ship?.carrier : undefined,
-          carrierTrackingNumber: status === "en_suivi" ? ship?.tracking : undefined,
-          note: ship?.note,
-        },
-      }),
-    })
-    if (!response.ok) {
+    try {
+      await transition.mutateAsync({
+        id,
+        status,
+        carrier: status === "en_suivi" ? ship?.carrier : undefined,
+        carrierTrackingNumber: status === "en_suivi" ? ship?.tracking : undefined,
+        note: ship?.note,
+      })
+      await loadOrders()
+    } catch {
       setError("Transition de commande refusée.")
-      return
     }
-    await loadOrders()
   }
 
   async function handleRegenerateCode(id: string) {
     setError(null)
-    const response = await fetch("/rpc/orders/adminRegenerateTrackingCode", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { id } }),
-    })
-    if (!response.ok) {
+    try {
+      setRegeneratedCode(await regenerate.mutateAsync({ id }))
+    } catch {
       setError("Impossible de régénérer le code de suivi.")
-      return
     }
-    const body = (await response.json()) as {
-      json?: { orderNumber: string; trackingCode: string }
-    }
-    setRegeneratedCode(body.json ?? null)
   }
 
   return (

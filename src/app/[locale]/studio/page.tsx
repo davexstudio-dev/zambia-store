@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { ConsentGate } from "@/components/organisms/consent"
 import { StudioSimulatedPanel } from "@/components/organisms/studio-simulated-panel"
 import { isLocale } from "@/lib/i18n/config"
 
@@ -18,5 +19,9 @@ export default async function StudioPage({ params }: Props) {
   if (!isLocale(locale)) {
     notFound()
   }
-  return <StudioSimulatedPanel locale={locale} />
+  return (
+    <ConsentGate locale={locale} title={TITLE[locale]}>
+      <StudioSimulatedPanel locale={locale} />
+    </ConsentGate>
+  )
 }

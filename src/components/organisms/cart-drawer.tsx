@@ -6,6 +6,8 @@ import { useEffect } from "react"
 import { buttonVariants } from "@/components/atoms/button"
 import { Modal } from "@/components/molecules/modal"
 import { CartLines, CartTotal, useCart } from "@/components/organisms/cart-lines"
+import { ConsentPrompt } from "@/components/organisms/consent"
+import { useConsent } from "@/lib/consent"
 import type { Locale } from "@/lib/i18n/config"
 import { useCartStore } from "@/stores/cart-store"
 
@@ -39,7 +41,8 @@ export function CartDrawer({ locale }: { locale: Locale }) {
   const { items, count } = useCart()
   const open = useCartStore((state) => state.drawerOpen)
   const setOpen = useCartStore((state) => state.setDrawerOpen)
-  const empty = items.length === 0
+  const locked = useConsent() !== "granted"
+  const empty = locked || items.length === 0
 
   // Le tiroir vit dans le gabarit : sans cela, il resterait ouvert après un retour arrière.
   useEffect(() => {
@@ -75,7 +78,9 @@ export function CartDrawer({ locale }: { locale: Locale }) {
       side="right"
       title={t.title}
     >
-      {empty ? (
+      {locked ? (
+        <ConsentPrompt locale={locale} />
+      ) : empty ? (
         <Link
           className={buttonVariants({ size: "touch-sm", variant: "outline" })}
           href={`/${locale}/catalogue`}

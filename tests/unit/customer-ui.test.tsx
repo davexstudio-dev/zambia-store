@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
 import { CatalogueMasterDetail } from "@/components/organisms/catalogue-master-detail"
 import { HomeContent } from "@/components/organisms/home-content"
@@ -13,6 +12,8 @@ import { rpc } from "@/lib/rpc-client"
 import { formatFcfa, type PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
+import { useOrderVaultStore } from "@/stores/order-vault-store"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "./render"
 
 const { pathname } = vi.hoisted(() => ({ pathname: { current: "/fr" } }))
 vi.mock("next/navigation", async (original) => ({
@@ -25,6 +26,7 @@ vi.mock("next/form", () => ({
 
 vi.mock("@/lib/rpc-client", () => ({
   rpc: {
+    survey: { submit: vi.fn() },
     orders: {
       create: vi.fn(),
       lookup: vi.fn(),
@@ -68,6 +70,7 @@ const order = {
 }
 
 beforeEach(() => {
+  window.localStorage.setItem("zambia-consent", "granted")
   vi.clearAllMocks()
   useCartStore.getState().clear()
 })
@@ -261,6 +264,31 @@ describe("proof rejected after an upload", () => {
     await screen.findByText(/wrong amount/i)
     expect(screen.queryByText(/file received/i)).toBeNull()
     expect(screen.getByLabelText(/proof file/i)).toBeTruthy()
+  })
+})
+
+describe("vault after a proof", () => {
+  it("remembers the state read back after the upload", async () => {
+    useOrderVaultStore.setState({
+      entries: [{ orderNumber: order.orderNumber, trackingCode: "SECRET", savedAt: "2026-12-26" }],
+    })
+    vi.mocked(rpc.orders.lookup)
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce({ ...order, status: "validee" })
+    vi.mocked(rpc.orders.requestProofUpload).mockResolvedValue({
+      objectKey: "proofs/o1/x",
+      uploadUrl: "https://storage.test/put",
+    })
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 200 }))
+    render(<OrderTrackingPanel initialOrderNumber={order.orderNumber} locale="en" />)
+    fill(/tracking code/i, "SECRET")
+    fireEvent.click(screen.getByRole("button", { name: /track|find|view/i }))
+    const file = new File(["%PDF-1.7"], "proof.pdf", { type: "application/pdf" })
+    fireEvent.change(await screen.findByLabelText(/proof file/i), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole("button", { name: /send proof/i }))
+    await waitFor(() =>
+      expect(useOrderVaultStore.getState().entries[0]?.snapshot?.status).toBe("validee"),
+    )
   })
 })
 

@@ -7,6 +7,7 @@ import {
   DeliveryTruck01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useMutation } from "@tanstack/react-query"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 
@@ -19,7 +20,8 @@ import { OrderTimeline } from "@/components/molecules/order-timeline"
 import { PaymentInstructions } from "@/components/molecules/payment-instructions"
 import type { Locale } from "@/lib/i18n/config"
 import { readErrorCode } from "@/lib/orpc-errors"
-import { rpc } from "@/lib/rpc-client"
+import { orpc } from "@/lib/query/orpc"
+import { downloadReceipt } from "@/lib/receipt"
 import { useActionStatus } from "@/lib/use-action-status"
 import { useHydrated } from "@/lib/use-hydrated"
 import { cn } from "@/lib/utils"
@@ -46,6 +48,9 @@ const COPY = {
     refresh: "Actualiser",
     refreshing: "Mise à jour…",
     refreshed: "À jour",
+    receipt: "Télécharger le reçu PDF",
+    receiptError: "Le reçu n'a pas pu être généré. Réessayez.",
+    lastSeen: "Dernier état connu",
     change: "Changer de commande",
     support: "Contacter le SAV pour cette commande",
     summary: {
@@ -91,6 +96,9 @@ const COPY = {
     refresh: "Refresh",
     refreshing: "Updating…",
     refreshed: "Up to date",
+    receipt: "Download the PDF receipt",
+    receiptError: "The receipt could not be generated. Try again.",
+    lastSeen: "Last known state",
     change: "Change order",
     support: "Contact support for this order",
     summary: {
@@ -210,6 +218,9 @@ function ProofSection({
   const upload = useActionStatus()
   const [error, setError] = useState<string | null>(null)
   const [uploaded, setUploaded] = useState(false)
+  const requestUpload = useMutation(orpc.orders.requestProofUpload.mutationOptions())
+  const confirmUpload = useMutation(orpc.orders.confirmProofUpload.mutationOptions())
+  const reload = useMutation(orpc.orders.lookup.mutationOptions())
   const open = awaitsProof(order)
 
   function fail(message: string) {
@@ -230,15 +241,15 @@ function ProofSection({
     }
     upload.set("loading")
     try {
-      const target = await rpc.orders.requestProofUpload(orderKey)
+      const target = await requestUpload.mutateAsync(orderKey)
       const response = await fetch(target.uploadUrl, {
         method: "PUT",
         headers: { "content-type": file.type },
         body: file,
       })
       if (!response.ok) throw new Error("upload refused")
-      await rpc.orders.confirmProofUpload({ ...orderKey, objectKey: target.objectKey })
-      const updated = await rpc.orders.lookup(orderKey)
+      await confirmUpload.mutateAsync({ ...orderKey, objectKey: target.objectKey })
+      const updated = await reload.mutateAsync(orderKey)
       await upload.succeed()
       if (fileInput.current) fileInput.current.value = ""
       setUploaded(true)
@@ -320,7 +331,10 @@ export function OrderTrackingPanel({
 }) {
   const t = COPY[locale]
   const hydrated = useHydrated()
-  const { entries, clearAll } = useOrderVaultStore()
+  const { entries, clearAll, rememberState } = useOrderVaultStore()
+  // A lookup carries the secret code: a mutation, so that neither key nor answer is ever cached.
+  const consult = useMutation(orpc.orders.lookup.mutationOptions())
+  const [receiptError, setReceiptError] = useState(false)
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber)
   const [trackingCode, setTrackingCode] = useState("")
   // The pair that opened the order on screen; the form fields may change afterwards.
@@ -345,8 +359,9 @@ export function OrderTrackingPanel({
     setError(null)
     search.set("loading")
     try {
-      const found = await rpc.orders.lookup(key)
+      const found = await consult.mutateAsync(key)
       if (request !== latest.current) return
+      rememberState(found)
       if (refresh) search.set("success")
       else await search.succeed()
       if (request === latest.current) setOpened({ key, order: found })
@@ -357,7 +372,13 @@ export function OrderTrackingPanel({
     }
   }
 
+  async function handleReceipt(key: OrderKey) {
+    setReceiptError(false)
+    setReceiptError(!(await downloadReceipt(locale, key)))
+  }
+
   function close() {
+    setReceiptError(false)
     latest.current += 1
     setOpened(null)
     setError(null)
@@ -401,6 +422,14 @@ export function OrderTrackingPanel({
               variant="outline"
             />
             <Button
+              onClick={() => void handleReceipt(opened.key)}
+              size="touch-sm"
+              type="button"
+              variant="outline"
+            >
+              {t.receipt}
+            </Button>
+            <Button
               className="px-0 sm:px-4"
               onClick={close}
               size="touch-sm"
@@ -410,7 +439,7 @@ export function OrderTrackingPanel({
               {t.change}
             </Button>
           </div>
-          <FieldError>{error}</FieldError>
+          <FieldError>{error ?? (receiptError ? t.receiptError : null)}</FieldError>
         </section>
       ) : (
         <div className="space-y-8">
@@ -419,7 +448,7 @@ export function OrderTrackingPanel({
               <h2 className="text-base font-bold">{t.saved}</h2>
               <ul className="flex flex-wrap gap-3">
                 {entries.map((entry) => (
-                  <li key={entry.orderNumber}>
+                  <li className="flex flex-col items-start gap-1" key={entry.orderNumber}>
                     <Button
                       disabled={search.locked}
                       onClick={() => {
@@ -438,6 +467,13 @@ export function OrderTrackingPanel({
                         </span>
                       )}
                     </Button>
+                    {entry.snapshot && (
+                      <p className="text-xs text-muted-foreground">
+                        {t.lastSeen} ({new Date(entry.snapshot.seenAt).toLocaleDateString(locale)}):{" "}
+                        {t.status[entry.snapshot.status]},{" "}
+                        <PriceFcfa amount={entry.snapshot.totalFcfa} />
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -515,13 +551,14 @@ export function OrderTrackingPanel({
                   <ProofSection
                     key={order.orderNumber}
                     locale={locale}
-                    onUpdated={(updated) =>
+                    onUpdated={(updated) => {
+                      rememberState(updated)
                       setOpened((current) =>
                         current?.order.orderNumber === updated.orderNumber
                           ? { ...current, order: updated }
                           : current,
                       )
-                    }
+                    }}
                     order={order}
                     orderKey={opened.key}
                   />

@@ -1,80 +1,56 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
+import { loadErrorMessage } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
 import type { JobItem } from "@/modules/jobs/domain"
 
 export function AdminJobsPanel() {
-  const [jobs, setJobs] = useState<JobItem[]>([])
   const [filter, setFilter] = useState<string>("all")
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setError] = useState<string | null>(null)
   const [summary, setSummary] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const loadJobs = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch("/rpc/jobs/adminList", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: undefined }),
-      })
-      if (!response.ok) {
-        setError("Impossible de charger les tâches (session ou base non configurée).")
-        return
-      }
-      const data = (await response.json()) as { json?: JobItem[] }
-      setJobs(data.json ?? [])
-    } catch {
-      setError("Erreur réseau lors du chargement des tâches.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadJobs()
-  }, [loadJobs])
+  const queryClient = useQueryClient()
+  const list = useQuery(orpc.jobs.adminList.queryOptions())
+  const jobs: JobItem[] = list.data ?? []
+  const loading = list.isPending
+  const error = actionError ?? loadErrorMessage(list.error, "les tâches", "des tâches")
+  // Running the queue sends e-mails and publishes posts: refresh those screens too.
+  const loadJobs = () =>
+    Promise.all(
+      [orpc.jobs.key(), orpc.emails.key(), orpc.social.key()].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    )
+  const runNow = useMutation(orpc.jobs.adminRunNow.mutationOptions())
+  const retryJob = useMutation(orpc.jobs.adminRetry.mutationOptions())
 
   async function handleRunNow() {
     setError(null)
     setSummary(null)
-    const response = await fetch("/rpc/jobs/adminRunNow", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: undefined }),
-    })
-    if (!response.ok) {
-      setError("Impossible d'exécuter la file de tâches.")
-      return
-    }
-    const body = (await response.json()) as {
-      json?: { processed: number; succeeded: number; failed: number; abandoned: number }
-    }
-    if (body.json) {
+    try {
+      const run = await runNow.mutateAsync(undefined)
       setSummary(
-        `Traitées : ${body.json.processed} (réussies : ${body.json.succeeded}, échouées : ${body.json.failed}, abandonnées : ${body.json.abandoned}).`,
+        `Traitées : ${run.processed} (réussies : ${run.succeeded}, échouées : ${run.failed}, abandonnées : ${run.abandoned}).`,
       )
+      await loadJobs()
+    } catch {
+      setError("Impossible d'exécuter la file de tâches.")
     }
-    await loadJobs()
   }
 
   async function handleRetry(id: string) {
     setError(null)
-    const response = await fetch("/rpc/jobs/adminRetry", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { id } }),
-    })
-    if (!response.ok) {
+    try {
+      await retryJob.mutateAsync({ id })
+      await loadJobs()
+    } catch {
       setError("Impossible de relancer cette tâche.")
-      return
     }
-    await loadJobs()
   }
 
   const visible = filter === "all" ? jobs : jobs.filter((j) => j.status === filter)

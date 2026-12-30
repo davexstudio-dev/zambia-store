@@ -17,6 +17,14 @@ Langue du projet : français. Chaque terme a un seul sens ; la colonne « À év
 | **Preuve de paiement** | Capture d'écran ou PDF envoyé par la cliente. A son propre état : en attente, acceptée, rejetée (avec motif). | justificatif, reçu (réservé au PDF de la commande) |
 | **Reçu** | PDF de récapitulatif de la commande (numéro, code de suivi, lignes, total, instructions de paiement). Ne prouve aucun paiement. | facture |
 
+## Visite et réseau
+
+| Terme | Sens | À éviter |
+|---|---|---|
+| **Consentement visiteur** | Accord demandé avant de garder quoi que ce soit sur l'appareil et d'ouvrir panier, commande, suivi, SAV et studio. Sans lui, seul le catalogue des produits publics disponibles est consultable. | cookies (seul), opt-in |
+| **Badge réseau** | Mention de l'en-tête, en mot et en icône : « Hors ligne » (l'appareil n'a pas de réseau) ou « Connexion perdue » (le serveur ne répond pas). | bannière d'erreur, statut |
+| **Mode hors ligne** | Consultation, sans réseau, des pages publiques et du coffre local déjà chargés. Aucune commande, preuve ni demande SAV n'est envoyée. | mode avion, synchronisation |
+
 ## Catalogue
 
 | Terme | Sens | À éviter |
