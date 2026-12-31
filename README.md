@@ -47,6 +47,12 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 
 `NEXT_PUBLIC_*` variables are read at build time: build with the same values you test with.
 
+For recovery tests, `pnpm db:start` also starts the local Mailpit inbox at `http://127.0.0.1:54324`. Confirm Docker is running, start the stack, verify readiness (`http://127.0.0.1:54321/auth/v1/health` and `http://127.0.0.1:54324/api/v1/messages?limit=1` both return HTTP 200), supply only its local connection values and a disposable `ADMIN_EMAIL` to the shell, run migrations and seed, then build and run `E2E_REQUIRE_SUPABASE=1 pnpm exec playwright test --workers=1`. The recovery journey changes the local administrator password temporarily and restores the test password; use a disposable local stack and keep `--workers=1` so no other worker signs in or modifies that account concurrently. A missing Mailpit service fails the journey. On startup failures, inspect Docker and `pnpm dlx supabase@3.8.0 status` without publishing its credentials. The CI workflow shows the complete setup sequence.
+
+With Kiri on Windows, check `kiri engine status --json` and use its named pipe (`DOCKER_HOST=npipe:////./pipe/kiri`). If image pulls fail because a Docker Desktop credential helper is configured but unavailable, use an empty temporary `DOCKER_CONFIG` for that shell and keep `DOCKER_HOST` set to Kiri's pipe; this leaves the user's Docker configuration untouched. Check available host memory before starting the stack alongside other workloads.
+
+If Storage cannot start, the recovery journeys alone can use a disposable stack started with `pnpm dlx supabase@3.8.0 start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta`, followed by `pnpm exec playwright test e2e/journeys.spec.ts --grep 'password recovery uses|expired recovery email' --workers=1` after the migrations and build. This narrower setup does not validate payment-proof journeys or Storage. Check that Auth, Kong, Mailpit and Postgres are actually running: an interrupted earlier start may leave only Postgres even if a later start reports success. To retry that isolated project, stop it without `--no-backup` or `--all`, then start it again.
+
 ## What is real, simulated, partial or missing
 
 ### Implemented and covered by tests on a local stack
@@ -57,6 +63,7 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 - Offline reading of already loaded public pages and saved orders, with an "Offline" / "Connection lost" badge and a minimal web app manifest ([ADR 0007](docs/adr/0007-tanstack-query-et-cache-hors-ligne.md)).
 - Client data through TanStack Query and oRPC; French/English error pages.
 - Content Security Policy, HSTS, canonical-origin check on every mutation, rate limits per client and per account or file number, bounded request bodies, server-side session check on every back-office page.
+- Forgotten administrator password: a reset link by e-mail (same answer whether the account exists or not), then a new password page; only the `ADMIN_EMAIL` account can be reset.
 - Product page, configurator (single order, or a group order with its own colour, fabric, cut, size and quantity on each line), cart kept on the device, guest checkout.
 - Product views from front, back, side and detail, and an on-demand 3D view (simplified model) that turns and zooms; its thickness follows the fabric weight.
 - Order confirmation with a secret tracking code, bilingual PDF receipt, payment instructions.

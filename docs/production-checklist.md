@@ -16,6 +16,9 @@ Aucune de ces actions n'est faite par la fusion du code. Elles touchent des serv
 - [ ] Inscription publique désactivée.
 - [ ] Confirmation de l'e-mail exigée.
 - [ ] Un seul compte administrateur, confirmé, dont l'e-mail est `ADMIN_EMAIL`.
+- [ ] **URL Configuration > Redirect URLs** : ajouter `https://zambia-store-nine.vercel.app/**`, sans quoi le lien « Mot de passe oublié » n'aboutit pas à la page de réinitialisation. `SITE_URL` (Vercel) doit valoir cette même adresse.
+- [ ] Le modèle d'e-mail « Reset password » garde le lien par défaut (`{{ .ConfirmationURL }}`).
+- [ ] Après déploiement : demander un lien, choisir un nouveau mot de passe, se connecter avec.
 
 ## 4. Variables Vercel
 

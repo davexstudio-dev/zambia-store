@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
+import postgres from "postgres"
 
 /**
  * Full customer and administrator journeys against a local Supabase stack (`pnpm db:start`,
@@ -77,6 +78,138 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: /connexion|se connecter/i }).click()
   await page.waitForURL(/\/admin$/)
 }
+
+const mailbox = "http://127.0.0.1:54324"
+
+function localDatabaseUrl() {
+  const databaseUrl = process.env.DATABASE_URL ?? ""
+  if (!databaseUrl || new URL(databaseUrl).hostname !== "127.0.0.1") {
+    throw new Error("Recovery tests require the disposable local database")
+  }
+  return databaseUrl
+}
+
+async function mailboxIds() {
+  const response = await fetch(
+    `${mailbox}/api/v1/search?query=${encodeURIComponent(`to:${adminEmail}`)}&limit=50`,
+  )
+  expect(response.ok, "Local Mailpit must be running").toBe(true)
+  const result = (await response.json()) as { messages?: { ID: string }[] }
+  return (result.messages ?? []).map((message) => message.ID)
+}
+
+async function nextRecoveryLink(previous: Set<string>) {
+  let id: string | undefined
+  await expect
+    .poll(
+      async () => {
+        id = (await mailboxIds()).find((candidate) => !previous.has(candidate))
+        return !!id
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true)
+  const message = await fetch(`${mailbox}/api/v1/message/${id}`)
+  expect(message.ok).toBe(true)
+  const mail = (await message.json()) as { HTML?: string }
+  const href = mail.HTML?.match(/href=["']([^"']+)["']/i)?.[1]?.replaceAll("&amp;", "&")
+  if (!href) throw new Error("Recovery link missing from local email")
+  const link = new URL(href)
+  expect(link.origin).toBe(supabaseUrl)
+  expect(link.pathname).toBe("/auth/v1/verify")
+  return link
+}
+
+async function requestRecovery(page: Page) {
+  // Reset only this account's local test limit so retries and both viewports remain independent.
+  const sql = postgres(localDatabaseUrl(), { max: 1 })
+  try {
+    const key = `password-reset:account:${adminEmail.trim().toLowerCase()}`
+    await sql`delete from rate_limits where key = ${key}`
+  } finally {
+    await sql.end()
+  }
+  // The local Auth configuration permits one message per second for the same account.
+  await page.waitForTimeout(1_100)
+  await page.goto("/admin/login")
+  await page.getByRole("button", { name: "Mot de passe oublié ?" }).click()
+  await page.getByLabel("Adresse e-mail").fill(adminEmail)
+  await page.getByRole("button", { name: "Envoyer le lien" }).click()
+  await expect(page.getByRole("status")).toContainText("Si un compte administrateur correspond")
+}
+
+test("password recovery uses the mailed link once and permits a new login", async ({ page }) => {
+  // The mailbox and account must be disposable; never operate on a hosted project.
+  expect(new URL(supabaseUrl).hostname).toBe("127.0.0.1")
+  const headers = { apikey: serviceRoleKey, authorization: `Bearer ${serviceRoleKey}` }
+  const accounts = await fetch(`${supabaseUrl}/auth/v1/admin/users?per_page=1000`, { headers })
+  expect(accounts.ok).toBe(true)
+  const users = (await accounts.json()) as { users: { id: string; email: string }[] }
+  const admin = users.users.find((user) => user.email.toLowerCase() === adminEmail.toLowerCase())
+  expect(admin).toBeDefined()
+  if (!admin) throw new Error("Local administrator not found")
+
+  async function setLocalPassword(password: string) {
+    const response = await fetch(`${supabaseUrl}/auth/v1/admin/users/${admin?.id}`, {
+      method: "PUT",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    })
+    expect(response.ok).toBe(true)
+  }
+
+  await setLocalPassword(adminPassword)
+  try {
+    const previous = new Set(await mailboxIds())
+    await requestRecovery(page)
+    const link = await nextRecoveryLink(previous)
+
+    await page.goto(link.toString())
+    await expect(page.getByLabel("Nouveau mot de passe")).toBeVisible()
+    await expect.poll(() => new URL(page.url()).hash).toBe("")
+    const newPassword = "Local-test-only-new-password-2"
+    await page.getByLabel("Nouveau mot de passe").fill(newPassword)
+    await page.getByLabel("Confirmer le mot de passe").fill(newPassword)
+    await page.getByRole("button", { name: "Enregistrer le mot de passe" }).click()
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(
+      page.getByRole("status").filter({
+        hasText: "Mot de passe modifié. Connectez-vous avec le nouveau.",
+      }),
+    ).toBeVisible()
+    await page.getByLabel("Adresse e-mail").fill(adminEmail)
+    await page.getByLabel("Mot de passe", { exact: true }).fill(newPassword)
+    await page.getByRole("button", { name: "Se connecter" }).click()
+    await expect(page).toHaveURL(/\/admin$/)
+
+    // The original email's one-time verification link must not establish another recovery session.
+    await page.goto(link.toString())
+    await expect(page.getByRole("alert").filter({ hasText: "invalide ou expiré" })).toBeVisible()
+  } finally {
+    await setLocalPassword(adminPassword)
+  }
+})
+
+test("an expired recovery email is refused by Supabase", async ({ page }, testInfo) => {
+  // Link expiry is independent of the browser viewport.
+  test.skip(testInfo.project.name !== "chromium", "expiry is independent of the browser viewport")
+  const previous = new Set(await mailboxIds())
+  await requestRecovery(page)
+  const link = await nextRecoveryLink(previous)
+  const sql = postgres(localDatabaseUrl(), { max: 1 })
+  try {
+    // Age only this local account's recovery request; no wait and no global Auth configuration change.
+    const updated = await sql`
+      update auth.users set recovery_sent_at = now() - interval '2 hours'
+      where lower(email) = lower(${adminEmail}) returning id
+    `
+    expect(updated).toHaveLength(1)
+  } finally {
+    await sql.end()
+  }
+  await page.goto(link.toString())
+  await expect(page.getByRole("alert").filter({ hasText: "invalide ou expiré" })).toBeVisible()
+})
 
 const card = (page: Page, text: string) =>
   page.locator('[data-slot="card"]').filter({ hasText: text })
@@ -335,6 +468,37 @@ test("an administrator replaces a payment number and reads the real counters", a
 
   await page.goto("/admin/publications")
   await expect(page.getByText("SIMULÉ").first()).toBeVisible()
+})
+
+test("a forgotten password is asked for without telling whether the account exists", async ({
+  page,
+}) => {
+  await page.goto("/admin/login")
+  await page.getByRole("button", { name: "Mot de passe oublié ?" }).click()
+  await page.getByLabel("Adresse e-mail").fill(`inconnu-${randomUUID()}@example.com`)
+  await checkPage(page)
+  await page.getByRole("button", { name: "Envoyer le lien" }).click()
+  await expect(page.getByRole("status")).toContainText("Si un compte administrateur correspond")
+  await page.getByRole("button", { name: "Retour à la connexion" }).click()
+  await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible()
+})
+
+test("the reset page refuses a missing or forged link", async ({ page }) => {
+  const refused = page.getByRole("alert").filter({ hasText: "invalide ou expiré" })
+  await page.goto("/admin/reinitialiser-mot-de-passe")
+  await expect(refused).toBeVisible()
+  await checkPage(page)
+
+  await page.goto("about:blank")
+  await page.goto(
+    "/admin/reinitialiser-mot-de-passe#access_token=faux&refresh_token=faux&type=recovery",
+  )
+  await page.getByLabel("Nouveau mot de passe").fill("un-mot-de-passe-long")
+  await expect(page).toHaveURL(/reinitialiser-mot-de-passe$/)
+  await checkPage(page)
+  await page.getByLabel("Confirmer le mot de passe").fill("un-mot-de-passe-long")
+  await page.getByRole("button", { name: "Enregistrer le mot de passe" }).click()
+  await expect(refused).toBeVisible()
 })
 
 test("the colour picked on the home page opens the product page", async ({ page }) => {

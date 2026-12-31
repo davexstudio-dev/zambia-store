@@ -1,6 +1,7 @@
 import { onError } from "@orpc/server"
 import { BodyLimitPlugin, RPCHandler } from "@orpc/server/fetch"
 import { ResponseHeadersPlugin } from "@orpc/server/plugins"
+import { after } from "next/server"
 
 import { createDatabaseHealthProbe } from "@/modules/health/server"
 import { createSupabaseAuthPort } from "@/server/auth/supabase"
@@ -35,6 +36,7 @@ async function handle(request: Request) {
       db,
       healthProbe,
       scheduleJobs,
+      defer: after,
     }),
   })
   return response ?? new Response("Not found", { status: 404 })

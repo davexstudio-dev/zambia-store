@@ -52,6 +52,8 @@ export type Context = ResponseHeadersPluginContext & {
   healthProbe: HealthProbe
   /** Runs due jobs once the response is sent (`after()` in the route handler). */
   scheduleJobs?: () => void
+  /** Exécute une tâche après la réponse (`after()`), pour que sa durée n'y paraisse pas. */
+  defer: (task: () => Promise<void>) => void
 }
 
 export type MemoryContext = Context & {
@@ -131,6 +133,7 @@ export function createMemoryContext(options: CreateMemoryContextOptions = {}): M
     auth,
     db,
     healthProbe: options.healthProbe ?? createDatabaseHealthProbe(null),
+    defer: (task) => void task(),
   }
 }
 
@@ -145,6 +148,7 @@ export type ServerContextDeps = {
   config?: ServerConfig
   healthProbe?: HealthProbe
   scheduleJobs?: () => void
+  defer?: Context["defer"]
 }
 
 export function createServerContext(headers: Headers, deps: ServerContextDeps): Context {
@@ -161,6 +165,7 @@ export function createServerContext(headers: Headers, deps: ServerContextDeps): 
     db: deps.db ?? null,
     healthProbe: deps.healthProbe ?? createDatabaseHealthProbe(null),
     scheduleJobs: deps.scheduleJobs,
+    defer: deps.defer ?? ((task) => void task()),
   }
 }
 

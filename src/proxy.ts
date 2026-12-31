@@ -31,7 +31,8 @@ export function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login") {
+    // Le lien de réinitialisation arrive sans session : le serveur vérifie son jeton.
+    if (pathname === "/admin/login" || pathname === "/admin/reinitialiser-mot-de-passe") {
       return NextResponse.next()
     }
     if (!hasSupabaseSessionCookie(request)) {

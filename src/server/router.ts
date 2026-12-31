@@ -1,5 +1,6 @@
 import { implement } from "@orpc/server"
-
+import { recordAuditLog } from "@/modules/audit/server"
+import { RESET_PASSWORD_PATH } from "@/modules/auth/domain"
 import {
   createProduct,
   getPublicProductBySlug,
@@ -129,6 +130,54 @@ const auth = {
     }
     return { ok: true as const, email: result.user.email }
   }),
+  requestPasswordReset: os.auth.requestPasswordReset
+    .use(rateLimited("password-reset"))
+    .handler(async ({ input, context, errors }) => {
+      // Compté avant de regarder le compte : la limite ne révèle pas qui existe.
+      const limit = await context.rateLimiters["password-reset"].limit(
+        targetKey("account", input.email),
+      )
+      if (!limit.success) {
+        throw errors.RATE_LIMITED({ data: { retryAfterSeconds: limit.retryAfterSeconds } })
+      }
+      if (isAuthorizedAdminEmail(input.email, context.config.adminEmail)) {
+        const redirectTo = `${context.config.siteUrl}${RESET_PASSWORD_PATH}`
+        context.defer(async () => {
+          try {
+            await context.auth.sendPasswordReset(input.email, redirectTo)
+          } catch (error) {
+            logError("auth.password-reset", error)
+          }
+        })
+      }
+      return { ok: true as const }
+    }),
+  resetPassword: os.auth.resetPassword
+    .use(rateLimited("login"))
+    .handler(async ({ input, context, errors }) => {
+      const { password, ...tokens } = input
+      const user = await context.auth.getRecoveryUser(tokens.accessToken)
+      // Seul le compte administrateur se réinitialise ici.
+      if (!user || !isAuthorizedAdminEmail(user.email, context.config.adminEmail)) {
+        throw errors.UNAUTHORIZED()
+      }
+      const result = await context.auth.updatePassword(tokens, password)
+      if (!result.ok) {
+        if (result.reason === "invalid_link") throw errors.UNAUTHORIZED()
+        throw errors.CONFLICT()
+      }
+      await context.auth.signOut()
+      if (context.db) {
+        await recordAuditLog(context.db, {
+          action: "auth.password_reset",
+          entityType: "admin_account",
+          entityId: user.id,
+          actorEmail: user.email,
+          nowMs: context.now(),
+        })
+      }
+      return { ok: true as const }
+    }),
   logout: os.auth.logout.use(rateLimited("default")).handler(async ({ context }) => {
     await context.auth.signOut()
     return { ok: true as const }
