@@ -2,6 +2,7 @@
 
 import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 
@@ -209,6 +210,13 @@ export function AdminLoginForm({
         type={showPassword ? "text" : "password"}
         value={password}
       />
+
+      <Link
+        className="self-end text-sm font-semibold underline underline-offset-4"
+        href="/admin/login/mot-de-passe-oublie"
+      >
+        Mot de passe oublié ?
+      </Link>
 
       {errorMessage && (
         <p

@@ -2,15 +2,19 @@ import { randomUUID } from "node:crypto"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
+import {
+  adminEmail,
+  adminPassword,
+  asNewVisitor,
+  ensureAdminUser,
+  hasLocalSupabase,
+} from "./helpers/admin"
+
 /**
  * Full customer and administrator journeys against a local Supabase stack (`pnpm db:start`,
  * `pnpm db:migrate`, `pnpm db:seed`). Never runs against a remote project.
  */
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""
-const adminEmail = process.env.ADMIN_EMAIL ?? ""
-const adminPassword = "Local-test-only-password-1"
-const enabled = /^http:\/\/127\.0\.0\.1:/.test(supabaseUrl) && !!serviceRoleKey && !!adminEmail
+const enabled = hasLocalSupabase
 
 // A one-pixel PNG: the smallest file the server accepts as a payment proof.
 const PROOF_PNG = Buffer.from(
@@ -24,27 +28,8 @@ if (!enabled && process.env.E2E_REQUIRE_SUPABASE) {
 test.skip(!enabled, "needs a local Supabase stack")
 
 test.beforeAll(async () => {
-  if (!enabled) return
-  const response = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
-    method: "POST",
-    headers: {
-      apikey: serviceRoleKey,
-      authorization: `Bearer ${serviceRoleKey}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ email: adminEmail, password: adminPassword, email_confirm: true }),
-  })
-  // 422: the account already exists from an earlier run.
-  expect([200, 422]).toContain(response.status)
+  await ensureAdminUser()
 })
-
-/** Each page is its own visitor, so one test cannot exhaust another's rate limit. */
-async function asNewVisitor(page: Page) {
-  const visitor = randomUUID()
-  await page.route(/^http:\/\/127\.0\.0\.1:3102\//, (route) =>
-    route.continue({ headers: { ...route.request().headers(), "x-real-ip": visitor } }),
-  )
-}
 
 test.beforeEach(async ({ page }) => {
   await asNewVisitor(page)

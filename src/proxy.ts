@@ -31,7 +31,7 @@ export function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/admin")) {
-    if (pathname === "/admin/login") {
+    if (pathname === "/admin/login" || pathname.startsWith("/admin/login/")) {
       return NextResponse.next()
     }
     if (!hasSupabaseSessionCookie(request)) {
