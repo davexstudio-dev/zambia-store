@@ -47,6 +47,12 @@ The customer and administrator journeys (`e2e/journeys.spec.ts`) and `tests/inte
 
 `NEXT_PUBLIC_*` variables are read at build time: build with the same values you test with.
 
+For recovery tests, `pnpm db:start` also starts the local Mailpit inbox at `http://127.0.0.1:54324`. Confirm Docker is running, start the stack, verify readiness (`http://127.0.0.1:54321/auth/v1/health` and `http://127.0.0.1:54324/api/v1/messages?limit=1` both return HTTP 200), supply only its local connection values and a disposable `ADMIN_EMAIL` to the shell, run migrations and seed, then build and run `E2E_REQUIRE_SUPABASE=1 pnpm exec playwright test --workers=1`. The recovery journey changes the local administrator password temporarily and restores the test password; use a disposable local stack and keep `--workers=1` so no other worker signs in or modifies that account concurrently. A missing Mailpit service fails the journey. On startup failures, inspect Docker and `pnpm dlx supabase@3.8.0 status` without publishing its credentials. The CI workflow shows the complete setup sequence.
+
+With Kiri on Windows, check `kiri engine status --json` and use its named pipe (`DOCKER_HOST=npipe:////./pipe/kiri`). If image pulls fail because a Docker Desktop credential helper is configured but unavailable, use an empty temporary `DOCKER_CONFIG` for that shell and keep `DOCKER_HOST` set to Kiri's pipe; this leaves the user's Docker configuration untouched. Check available host memory before starting the stack alongside other workloads.
+
+If Storage cannot start, the recovery journeys alone can use a disposable stack started with `pnpm dlx supabase@3.8.0 start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta`, followed by `pnpm exec playwright test e2e/journeys.spec.ts --grep 'password recovery uses|expired recovery email' --workers=1` after the migrations and build. This narrower setup does not validate payment-proof journeys or Storage. Check that Auth, Kong, Mailpit and Postgres are actually running: an interrupted earlier start may leave only Postgres even if a later start reports success. To retry that isolated project, stop it without `--no-backup` or `--all`, then start it again.
+
 ## What is real, simulated, partial or missing
 
 ### Implemented and covered by tests on a local stack

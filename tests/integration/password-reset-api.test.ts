@@ -109,13 +109,16 @@ describe("nouveau mot de passe", () => {
   it("impose 12 à 72 caractères et signale un mot de passe refusé", () =>
     withWorld(async (world) => {
       const { auth, context } = visitor(world)
-      const tokens = auth.issueRecovery(ADMIN)
       const reset = (password: string) =>
-        call(router.auth.resetPassword, { ...tokens, password }, { context })
+        call(router.auth.resetPassword, { ...auth.issueRecovery(ADMIN), password }, { context })
 
-      await expect(reset("trop-court")).rejects.toMatchObject({ code: "BAD_REQUEST" })
+      await expect(reset("12345678")).rejects.toMatchObject({ code: "BAD_REQUEST" })
+      await expect(reset("x".repeat(11))).rejects.toMatchObject({ code: "BAD_REQUEST" })
       await expect(reset("x".repeat(73))).rejects.toMatchObject({ code: "BAD_REQUEST" })
       // Supabase refuse de reprendre le mot de passe actuel.
       await expect(reset("ancien-mot-de-passe")).rejects.toMatchObject({ code: "CONFLICT" })
+      // Les bornes exactes (12 et 72 caractères) sont acceptées.
+      expect(await reset("a".repeat(12))).toEqual({ ok: true })
+      expect(await reset("b".repeat(72))).toEqual({ ok: true })
     }))
 })

@@ -72,4 +72,28 @@ describe("frontières de modules (domain.ts / server.ts)", () => {
     }
     expect(violations).toEqual([])
   })
+
+  it("laisse tous les appels Supabase Auth et Storage derrière les routes serveur", () => {
+    const seen = new Set<string>()
+    const violations: string[] = []
+    const queue = walkSourceFiles(SRC_DIR).filter((file) =>
+      USE_CLIENT_RE.test(readFileSync(file, "utf8")),
+    )
+    for (let file = queue.pop(); file; file = queue.pop()) {
+      if (seen.has(file)) continue
+      seen.add(file)
+      const content = readFileSync(file, "utf8")
+      if (/^\s*["']use server["']/m.test(content)) continue
+      for (const [, typeOnly, specifier = ""] of content.matchAll(VALUE_IMPORT_RE)) {
+        if (typeOnly) continue
+        if (/^@supabase\/|^@\/lib\/supabase\//.test(specifier)) {
+          violations.push(`${file}: ${specifier}`)
+          continue
+        }
+        const target = resolveLocal(file, specifier)
+        if (target) queue.push(target)
+      }
+    }
+    expect(violations).toEqual([])
+  })
 })

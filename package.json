@@ -19,7 +19,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "env:check": "varlock load",
-    "db:start": "pnpm dlx supabase@3.8.0 start -x studio,imgproxy,mailpit,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta",
+    "db:start": "pnpm dlx supabase@3.8.0 start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "db:stop": "pnpm dlx supabase@3.8.0 stop"
   },
   "dependencies": {
