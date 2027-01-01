@@ -19,7 +19,7 @@ test.describe("Connexion administrateur", () => {
     await expect(page.getByRole("heading", { name: "Connexion administrateur" })).toBeVisible()
     await expect(page.getByRole("link", { name: "Retour à la boutique" })).toHaveAttribute(
       "href",
-      "/fr",
+      "/",
     )
     await expect(page.getByRole("button", { name: "Mot de passe oublié ?" })).toBeVisible()
 
