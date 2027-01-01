@@ -9,6 +9,8 @@ import {
   asNewVisitor,
   ensureAdminUser,
   hasLocalSupabase,
+  serviceRoleKey,
+  supabaseUrl,
 } from "./helpers/admin"
 
 /**
