@@ -15,6 +15,10 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+Before starting implementation, search open issues and PRs for the same outcome and inspect any linked workspaces or active assignments. Reuse or coordinate existing work; record intentional alternatives in the PR rather than silently starting a second implementation.
+
+Before review or merge, inspect the PR head SHA and `gh pr checks <number>`. Require a successful `CI OK` for that SHA; a deployment preview is not CI. A stacked PR's base must contain a workflow that actually triggers for its target branch: if the check is missing, update the base or retarget the PR and rerun checks before merging.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

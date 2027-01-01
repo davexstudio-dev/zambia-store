@@ -13,7 +13,20 @@ const optionSchema = z.object({
   labelFr: z.string().min(1),
   labelEn: z.string().min(1),
   supplementFcfa: z.number().int().nonnegative(),
+  gsm: z.number().int().min(50).max(999).optional(),
 })
+
+// Chemin d'un fichier du site : aucune image distante.
+const photoPathSchema = z.string().regex(/^\/(?!\/)(?!.*\.\.)[\w./-]+\.(jpe?g|png|webp|avif)$/i)
+const photosSchema = z.object({
+  front: photoPathSchema.optional(),
+  back: photoPathSchema.optional(),
+  side: photoPathSchema.optional(),
+  detail: photoPathSchema.optional(),
+})
+
+/** Teintes proposées par le produit ; liste vide : toutes les teintes validées. */
+const colorIdsSchema = z.array(z.string().min(1).max(64)).max(50)
 
 const comboSchema = z.object({
   materialId: z.string().min(1),
@@ -36,6 +49,8 @@ const publicDetailSchema = publicSummarySchema.extend({
   styles: z.array(optionSchema),
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
+  photos: photosSchema.optional(),
+  colorIds: colorIdsSchema.optional(),
 })
 
 const adminProductSchema = z.object({
@@ -53,6 +68,8 @@ const adminProductSchema = z.object({
   styles: z.array(optionSchema),
   sizes: z.array(z.string()),
   allowedCombinations: z.array(comboSchema),
+  photos: photosSchema.optional(),
+  colorIds: colorIdsSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -71,6 +88,8 @@ const productInputSchema = z.object({
   styles: z.array(optionSchema).min(1),
   sizes: z.array(z.string().min(1)).min(1),
   allowedCombinations: z.array(comboSchema).min(1),
+  photos: photosSchema.optional(),
+  colorIds: colorIdsSchema.optional(),
 })
 
 export const catalogContract = {
@@ -81,9 +100,18 @@ export const catalogContract = {
         locale: localeSchema,
         category: categorySchema.optional(),
         sort: sortSchema.optional(),
+        styleId: z.string().max(64).optional(),
+        materialId: z.string().max(64).optional(),
+        colorId: z.string().max(64).optional(),
+        maxPriceFcfa: z.number().int().nonnegative().optional(),
       }),
     )
     .output(z.array(publicSummarySchema)),
+
+  listDetails: base
+    .route({ method: "GET", path: "/catalog/details", summary: "Catalogue public détaillé" })
+    .input(z.object({ locale: localeSchema }))
+    .output(z.array(publicDetailSchema)),
 
   getBySlug: base
     .route({ method: "GET", path: "/catalog/item", summary: "Détail d'un produit publié" })

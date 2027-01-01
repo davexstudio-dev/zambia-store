@@ -8,5 +8,7 @@ export type PriceFcfaProps = {
 
 /** Montant en FCFA toujours rendu en chiffres tabulaires (`tabular-nums`). */
 export function PriceFcfa({ amount, className }: PriceFcfaProps) {
-  return <span className={cn("tabular-nums", className)}>{formatFcfa(amount)}</span>
+  return (
+    <span className={cn("whitespace-nowrap tabular-nums", className)}>{formatFcfa(amount)}</span>
+  )
 }

@@ -1,8 +1,9 @@
 import { z } from "zod"
 
+import { MAX_ORDER_LINES } from "@/modules/orders/domain"
+
 import { base } from "./base"
 
-export const MAX_ORDER_LINES = 20
 export const MAX_LINE_QUANTITY = 50
 
 const orderStatusSchema = z.enum(["recue", "validee", "en_suivi", "annulee"])
@@ -88,7 +89,6 @@ export const ordersContract = {
         totalFcfa: z.number().int().nonnegative(),
         createdAt: z.string(),
         lines: z.array(orderLineSnapshotSchema),
-        paymentMethods: z.array(paymentMethodSchema),
       }),
     ),
 
@@ -100,7 +100,13 @@ export const ordersContract = {
         trackingCode: z.string().min(1).max(80),
       }),
     )
-    .output(publicOrderSchema.extend({ paymentMethods: z.array(paymentMethodSchema) })),
+    .output(
+      publicOrderSchema.extend({
+        // Vide hors attente de paiement, et quand une coordonnée est illisible.
+        paymentMethods: z.array(paymentMethodSchema),
+        paymentUnavailable: z.boolean(),
+      }),
+    ),
 
   requestProofUpload: base
     .route({ method: "POST", path: "/orders/proof/upload-url", summary: "URL signée pour preuve" })

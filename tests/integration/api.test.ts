@@ -38,6 +38,7 @@ describe("API oRPC", () => {
   it("expose NOT_FOUND, UNAUTHORIZED, RATE_LIMITED, CONFLICT et INTERNAL", () => {
     expect(baseErrors.NOT_FOUND.status).toBe(404)
     expect(baseErrors.UNAUTHORIZED.status).toBe(401)
+    expect(baseErrors.FORBIDDEN.status).toBe(403)
     expect(baseErrors.RATE_LIMITED.status).toBe(429)
     expect(baseErrors.CONFLICT.status).toBe(409)
     expect(baseErrors.INTERNAL.status).toBe(500)

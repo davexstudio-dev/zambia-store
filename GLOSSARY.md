@@ -11,11 +11,19 @@ Langue du projet : français. Chaque terme a un seul sens ; la colonne « À év
 | **Code de suivi** | **Secret** remis à la cliente à la validation (écran et reçu PDF), jamais envoyé par e-mail, stocké haché. Avec le numéro de commande, il ouvre le suivi et permet de déposer une preuve. | référence de suivi, mot de passe, token |
 | **Coffre local** | Mémoire de l'appareil de la cliente (`localStorage`) qui garde numéro de commande, code de suivi et date des commandes passées sur cet appareil, avec un bouton « Effacer de cet appareil ». Ne remplace pas le code : il le retrouve. | historique de compte, session |
 | **Régénération du code de suivi** | Action d'administration journalisée qui remplace le code d'une commande ; le nouveau code est montré une seule fois à l'administrateur, qui le transmet à la cliente après vérification d'identité. | réinitialisation, récupération |
-| **Commande groupée** | Commande répartie sur plusieurs tailles ou couleurs d'un même modèle, saisie en une fois dans le configurateur (mode groupé). | multi-commande |
+| **Commande groupée** | Commande répartie sur plusieurs lignes d'un même modèle, saisie en une fois dans le configurateur (mode groupé). Chaque ligne a sa couleur, sa matière, sa coupe, sa taille et sa quantité. | multi-commande |
 | **État de la commande** | `reçue`, `validée`, `en suivi`, plus l'état terminal `annulée`. | statut (réservé aux appellations) |
 | **Étape de suivi** | L'une des trois étapes affichées à la cliente : réception, validation, suivi. | phase |
 | **Preuve de paiement** | Capture d'écran ou PDF envoyé par la cliente. A son propre état : en attente, acceptée, rejetée (avec motif). | justificatif, reçu (réservé au PDF de la commande) |
 | **Reçu** | PDF de récapitulatif de la commande (numéro, code de suivi, lignes, total, instructions de paiement). Ne prouve aucun paiement. | facture |
+
+## Visite et réseau
+
+| Terme | Sens | À éviter |
+|---|---|---|
+| **Consentement visiteur** | Accord demandé avant de garder quoi que ce soit sur l'appareil et d'ouvrir panier, commande, suivi, SAV et studio. Sans lui, seul le catalogue des produits publics disponibles est consultable. | cookies (seul), opt-in |
+| **Badge réseau** | Mention de l'en-tête, en mot et en icône : « Hors ligne » (l'appareil n'a pas de réseau) ou « Connexion perdue » (le serveur ne répond pas). | bannière d'erreur, statut |
+| **Mode hors ligne** | Consultation, sans réseau, des pages publiques et du coffre local déjà chargés. Aucune commande, preuve ni demande SAV n'est envoyée. | mode avion, synchronisation |
 
 ## Catalogue
 
@@ -32,8 +40,9 @@ Langue du projet : français. Chaque terme a un seul sens ; la colonne « À év
 | Terme | Sens | À éviter |
 |---|---|---|
 | **Studio créatif (simulé)** | Espace public de motifs procéduraux et d'animation photo exécutés dans le navigateur, toujours accompagné du badge `SIMULÉ`. | atelier, studio IA réel |
-| **Étude de consommation** | Questionnaire facultatif proposé après commande (occasion, coupe préférée, budget, découverte), sans nom ni coordonnées. | sondage obligatoire |
-| **Carte de félicitations** | Visuel généré à la demande selon l'occasion exprimée dans l'étude de consommation, téléchargeable en image. | bon de réduction, certificat |
+| **Étude de consommation** | Questionnaire facultatif proposé après commande (occasion, coupe préférée, budget, découverte), sans nom ni coordonnées ; chaque question peut rester sans réponse, occasion comprise. | sondage obligatoire |
+| **Coordonnées de paiement** | Numéros Wave, Orange Money, MTN MoMo et IBAN saisis au backoffice, chiffrés en base ; fictifs et marqués DÉMO tant qu'ils manquent. | numéros Vercel |
+| **Carte de félicitations** | Visuel affiché après la commande et téléchargeable en image : générique, puis aux couleurs de l'occasion si la cliente en choisit une. | bon de réduction, certificat |
 
 ## Après-vente
 

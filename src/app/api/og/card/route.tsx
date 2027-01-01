@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og"
+import { z } from "zod"
 
 import { SURVEY_OCCASIONS, type SurveyOccasion } from "@/modules/survey/domain"
+import { withApiErrors } from "@/server/http"
 
 const MESSAGES: Record<SurveyOccasion, { fr: string; en: string }> = {
   cadeau: {
@@ -25,13 +27,20 @@ const MESSAGES: Record<SurveyOccasion, { fr: string; en: string }> = {
   },
 }
 
-export async function GET(request: Request) {
-  const url = new URL(request.url)
-  // Only listed occasions are printed: the address must not let anyone write on the card.
-  const requested = url.searchParams.get("occasion")
-  const occasion = SURVEY_OCCASIONS.find((entry) => entry === requested) ?? "quotidien"
-  const locale = url.searchParams.get("locale") === "en" ? "en" : "fr"
-  const line = MESSAGES[occasion][locale]
+/** Carte sans occasion : la félicitation seule. */
+const GENERIC = { fr: "Félicitations pour votre commande.", en: "Congratulations on your order." }
+
+// Only listed occasions are printed: the address must not let anyone write on the card.
+const querySchema = z.object({
+  occasion: z.enum(SURVEY_OCCASIONS).optional().catch(undefined),
+  locale: z.enum(["fr", "en"]).catch("fr"),
+})
+
+export const GET = withApiErrors("og-card", async (request) => {
+  const { occasion, locale } = querySchema.parse(
+    Object.fromEntries(new URL(request.url).searchParams),
+  )
+  const line = (occasion ? MESSAGES[occasion] : GENERIC)[locale]
 
   return new ImageResponse(
     <div
@@ -64,11 +73,11 @@ export async function GET(request: Request) {
           {locale === "en" ? "Thank you for your trust." : "Merci pour votre confiance."}
         </div>
       </div>
-      <div style={{ fontSize: 18, color: "#b3b3ad" }}>{occasion.toUpperCase()}</div>
+      <div style={{ fontSize: 18, color: "#b3b3ad" }}>{occasion?.toUpperCase() ?? ""}</div>
     </div>,
     {
       width: 1200,
       height: 630,
     },
   )
-}
+})

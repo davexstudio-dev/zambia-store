@@ -41,6 +41,25 @@ export type Dictionary = {
     invalidCredentials: string
     rateLimited: string
     signOut: string
+    forgotPassword: string
+    forgotTitle: string
+    forgotHint: string
+    sendLink: string
+    sending: string
+    retry: string
+    resetSent: string
+    backToSignIn: string
+    invalidEmail: string
+    requestFailed: string
+    newPasswordTitle: string
+    newPasswordLabel: string
+    confirmPasswordLabel: string
+    savePassword: string
+    passwordLength: string
+    passwordMismatch: string
+    passwordRefused: string
+    invalidLink: string
+    passwordChanged: string
   }
 }
 
@@ -93,6 +112,27 @@ const FR_DICTIONARY: Dictionary = {
     invalidCredentials: "Identifiants invalides ou compte non autorisé.",
     rateLimited: "Trop de tentatives. Réessayez plus tard.",
     signOut: "Se déconnecter",
+    forgotPassword: "Mot de passe oublié ?",
+    forgotTitle: "Mot de passe oublié",
+    forgotHint:
+      "Saisissez l'e-mail du compte : vous recevrez un lien pour choisir un nouveau mot de passe.",
+    sendLink: "Envoyer le lien",
+    sending: "Envoi…",
+    retry: "Réessayer",
+    resetSent:
+      "Si un compte administrateur correspond à cette adresse, un lien de réinitialisation vient d'être envoyé. Pensez à vérifier les indésirables.",
+    backToSignIn: "Retour à la connexion",
+    invalidEmail: "Saisissez une adresse e-mail valide.",
+    requestFailed: "La demande n'a pas abouti. Vérifiez la connexion et réessayez.",
+    newPasswordTitle: "Nouveau mot de passe",
+    newPasswordLabel: "Nouveau mot de passe",
+    confirmPasswordLabel: "Confirmer le mot de passe",
+    savePassword: "Enregistrer le mot de passe",
+    passwordLength: "Entre 12 et 72 caractères.",
+    passwordMismatch: "Les deux mots de passe ne correspondent pas.",
+    passwordRefused: "Ce mot de passe est refusé. Choisissez-en un différent de l'ancien.",
+    invalidLink: "Ce lien est invalide ou expiré. Demandez-en un nouveau depuis la connexion.",
+    passwordChanged: "Mot de passe modifié. Connectez-vous avec le nouveau.",
   },
 }
 
@@ -145,6 +185,26 @@ const EN_DICTIONARY: Dictionary = {
     invalidCredentials: "Invalid credentials or unauthorized account.",
     rateLimited: "Too many attempts. Please try again later.",
     signOut: "Sign out",
+    forgotPassword: "Forgot your password?",
+    forgotTitle: "Forgotten password",
+    forgotHint: "Enter the account email: you will receive a link to choose a new password.",
+    sendLink: "Send the link",
+    sending: "Sending…",
+    retry: "Try again",
+    resetSent:
+      "If an administrator account matches this address, a reset link has just been sent. Check your spam folder.",
+    backToSignIn: "Back to sign in",
+    invalidEmail: "Enter a valid email address.",
+    requestFailed: "The request did not go through. Check your connection and try again.",
+    newPasswordTitle: "New password",
+    newPasswordLabel: "New password",
+    confirmPasswordLabel: "Confirm password",
+    savePassword: "Save password",
+    passwordLength: "Between 12 and 72 characters.",
+    passwordMismatch: "The two passwords do not match.",
+    passwordRefused: "This password is refused. Choose one that differs from the old one.",
+    invalidLink: "This link is invalid or has expired. Ask for a new one from the sign-in page.",
+    passwordChanged: "Password changed. Sign in with the new one.",
   },
 }
 

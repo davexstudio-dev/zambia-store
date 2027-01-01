@@ -23,7 +23,11 @@ export const RATE_LIMIT_POLICIES = {
   default: { max: 30, windowSeconds: 60 },
   submission: { max: 5, windowSeconds: 10 * 60 },
   login: { max: 5, windowSeconds: 15 * 60 },
+  // Par client et par adresse demandée, existante ou non.
+  "password-reset": { max: 3, windowSeconds: 15 * 60 },
   "mail-destinataire": { max: 3, windowSeconds: 24 * 60 * 60 },
+  // Per account or file number, whatever the address the attempts come from.
+  target: { max: 20, windowSeconds: 15 * 60 },
 } as const satisfies Record<string, RateLimitOptions>
 
 export type RateLimitPolicy = keyof typeof RATE_LIMIT_POLICIES
@@ -101,6 +105,11 @@ export function createPostgresRateLimiter(
   }
 }
 
+/** Key of the `target` policy: the same record however the identifier is typed. */
+export function targetKey(kind: "account" | "order" | "sav", id: string): string {
+  return `${kind}:${id.trim().toLowerCase()}`
+}
+
 function prefixRateLimiter(policy: RateLimitPolicy, limiter: RateLimiter): RateLimiter {
   return {
     limit(key) {
@@ -138,6 +147,11 @@ export function createRateLimiters(options: CreateRateLimitersOptions = {}): Rat
       makeLimiter("submission", RATE_LIMIT_POLICIES.submission),
     ),
     login: prefixRateLimiter("login", makeLimiter("login", RATE_LIMIT_POLICIES.login)),
+    "password-reset": prefixRateLimiter(
+      "password-reset",
+      makeLimiter("password-reset", RATE_LIMIT_POLICIES["password-reset"]),
+    ),
+    target: prefixRateLimiter("target", makeLimiter("target", RATE_LIMIT_POLICIES.target)),
     "mail-destinataire": prefixRateLimiter(
       "mail-destinataire",
       makeLimiter("mail-destinataire", RATE_LIMIT_POLICIES["mail-destinataire"]),

@@ -6,21 +6,23 @@ import { useState } from "react"
 import { Button } from "@/components/atoms/button"
 import { ProductGallery2D } from "@/components/molecules/product-gallery-2d"
 import {
-  fabricWeightForMaterial,
   fallbackMessageForReason,
   probeBrowserThreeDCapability,
   type ThreeDCapability,
 } from "@/lib/viewer-3d"
+import type { ProductPhotos } from "@/modules/catalog/domain"
 
 const COPY = {
   fr: {
-    disclaimer: "Ce rendu est un modèle simplifié et non un scan du produit réel (grammage :",
+    disclaimer: "Ce rendu est un modèle simplifié et non un scan du produit réel.",
+    controls: "Glissez pour tourner, pincez ou utilisez la molette pour zoomer.",
     weight: "Grammage matière :",
     back: "Revenir à la vue 2D",
     activate: "Activer la vue 3D",
   },
   en: {
-    disclaimer: "This is a simplified model, not a scan of the real product (fabric weight:",
+    disclaimer: "This is a simplified model, not a scan of the real product.",
+    controls: "Drag to turn, pinch or scroll to zoom.",
     weight: "Fabric weight:",
     back: "Back to the 2D view",
     activate: "Turn on the 3D view",
@@ -41,6 +43,9 @@ export type ProductViewerToggleProps = {
   label: string
   styleId: string
   materialId: string
+  /** Grammage de la matière choisie, en g/m². */
+  gsm?: number | null
+  photos?: ProductPhotos
   /** Permet aux tests d'injecter un résultat de détection WebGL / saveData / reducedMotion. */
   capability?: ThreeDCapability
   locale?: "fr" | "en"
@@ -55,6 +60,8 @@ export function ProductViewerToggle({
   label,
   styleId,
   materialId,
+  gsm = null,
+  photos,
   capability,
   locale = "fr",
 }: ProductViewerToggleProps) {
@@ -65,7 +72,7 @@ export function ProductViewerToggle({
     capability ?? null,
   )
 
-  const materialWeight = fabricWeightForMaterial(materialId)
+  const materialWeight = gsm ? `${gsm} g/m²` : "—"
 
   function handleActivate() {
     const probed = capability ?? probeBrowserThreeDCapability()
@@ -85,12 +92,13 @@ export function ProductViewerToggle({
         <>
           <LazyProductViewer3DCanvas
             hex={hex}
-            materialWeight={materialWeight}
+            gsm={gsm}
+            locale={locale}
             reducedMotion={resolvedCapability.reducedMotion}
             styleId={styleId}
           />
           <p className="text-xs text-muted-foreground">
-            {t.disclaimer} {materialWeight}).
+            {t.disclaimer} {t.controls}
           </p>
         </>
       ) : (
@@ -99,6 +107,7 @@ export function ProductViewerToggle({
           label={label}
           locale={locale}
           materialId={materialId}
+          photos={photos}
           styleId={styleId}
         />
       )}

@@ -18,9 +18,9 @@
 
 ## 3. Marque
 
-- **Direction** : éditoriale et contrastée, thème clair [proposé] : surfaces blanches, texte `#090909`, bandeaux noirs, boutons pleins jaune-vert `#DAFB56`, angles presque droits (0 à 3 px).
+- **Direction** : éditoriale et contrastée, thème clair [proposé] : surfaces blanches, texte `#090909`, bandeaux noirs, aplats jaune-vert `#DAFB56`, angles presque droits (0 à 3 px). Boutons à fond blanc et bordure noire (option B, section 7) ; le jaune-vert plein marque l'option active, l'ajout au panier et l'action du pied de page noir.
 - **Personnalité** : franche, jeune, directe ; à éviter : luxe froid, bavarde, criarde.
-- **Nom, logo, mascotte** : nom ZAMBIA STORE ; logo à définir.
+- **Nom, logo, mascotte** : nom ZAMBIA STORE. Logo en usage : le Z jaune-vert sur carré noir, suivi du nom (`BrandLogo`, dans l'en-tête et les modals) [à confirmer par David].
 - **Autres directions écartées** : thème sombre automatique (`prefers-color-scheme`), retiré : il n'était pas vérifié.
 
 ## 4. Modes de design (skill `impeccable`)
@@ -42,8 +42,8 @@
 | Contraste du texte | 4,5:1 | idem |
 | Composants et focus | 3:1 | idem |
 | Texte courant mobile | 16 px, interligne 1,6 | revue |
-| Thème sombre | non (thème clair unique) | `globals.css` sans `.dark` |
-| Hors ligne | non | n/a |
+| Thème sombre | non (thème clair unique) | `globals.css` sans `.dark` ; les classes `dark:` sont neutralisées |
+| Hors ligne | consultation seule du catalogue et du coffre local déjà chargés (ADR 0007) | `e2e/navigation.spec.ts` |
 | Lighthouse mobile (accueil, fiche produit) | performance et accessibilité ≥ 90 | Lighthouse |
 | Three.js | 0 octet dans le bundle initial de la fiche | `next build` + analyse |
 
@@ -57,28 +57,49 @@
 - **Police** : Montserrat visée par la charte [proposé], auto-hébergée via `next/font/google` (`latin`, `latin-ext`) ; Geist reste en place d'ici là (`--font-sans`). Montserrat sert aux titres, prix, badges et boutons ; le texte long reste à 16 px minimum.
 - **Chiffres** : `tabular-nums` sur le prix FCFA, le sélecteur de quantité, les sous-totaux du panier et les numéros Mobile Money et RIB, pour que rien ne saute à la mise à jour.
 - **Fiche produit mobile de référence** [proposé, inspiré du gabarit e-commerce mobile PSG collector, sans reprise de visuel ni de marque] :
-  - **Galerie 2D** : hauteur bornée à `min(52vh, 360px)` sur mobile (360–430 px) pour laisser le titre et le prix visibles au-dessus de la ligne de flottaison ; vignettes multi-angles (face, dos, détail) en dessous.
+  - **Galerie 2D** : hauteur bornée à `min(52vh, 360px)` sur mobile (360–430 px) pour laisser le titre et le prix visibles au-dessus de la ligne de flottaison ; vignettes multi-angles (face, dos, côté, détail) en dessous. Une vraie photo du produit remplace la silhouette quand elle existe.
   - **Position du prix** : `PriceFcfa` (`tabular-nums`, `text-2xl font-bold`) juste sous le titre produit et le badge `DÉMO`, avant les sélecteurs.
   - **Sélecteurs de taille** : grille rectangulaire 4–5 colonnes, boutons `min-h-11` (44 px minimum), bordure `border-2 border-accent-ink` et fond `--accent` sur la taille sélectionnée ; enchaînement d'une autre taille en un tap.
   - **Barre sticky basse** : collée en bas du viewport (`sticky bottom-0`), fond `--background` avec bordure supérieure `--border`, affichant le total « Prix total FCFA » à gauche et le bouton principal plein `--primary` / `--primary-foreground` « Ajouter au panier » à droite. Aucune bulle flottante en bas.
-  - **Commande groupée** : bouton secondaire ouvrant un `Sheet` bas permettant d'ajouter plusieurs lignes (couleur validée, taille, quantité) avec total cumulé.
+  - **Commande groupée** : bouton secondaire ouvrant un tiroir bas (`Modal`) permettant d'ajouter et de supprimer des lignes (couleur validée, matière, coupe, taille, quantité) avec total cumulé.
+
+### Relevé comparatif de la fiche mobile de référence
+
+Mesuré le 29/12/2026 sur la fiche « Maillot PSG Fourth 2026/2027 » de `maison-du-foot.com`, fenêtre de 390 × 844 px. Aucun visuel ni texte n'est repris. La colonne ZAMBIA STORE donne les valeurs du code, sans nouvelle mesure à l'écran.
+
+| Point | Référence (mesuré) | ZAMBIA STORE |
+|---|---|---|
+| Galerie | 375 × 355 px, 4 images, avant le titre | `min(52vh, 360px)` de haut, 4 vues (face, dos, côté, détail) |
+| Prix | Sous le titre, à 723 px du haut de page | Sous le titre |
+| Tailles | 5 pastilles de 31 px de haut | Boutons de 44 px au moins |
+| Ajout au panier | 44 px de haut, à 1505 px du haut, dans le flux de la page | Barre collée en bas, total et bouton toujours visibles |
+| Personnalisation | Flocage, nom et numéro | Couleur, matière, coupe, taille, quantité ; commande groupée par lignes |
+
+Les croquis du client n'ont pas été fournis : aucun écran n'a été vérifié contre eux.
 
 ## 7. Composants
 
 - **Génériques** : `src/components/atoms` (shadcn, famille Base UI comme techuniv ; installés par `pnpm dlx shadcn@latest add <nom>`).
 - **Métier** : atomes (`PriceFcfa`, pastille de couleur, badge de statut, `TransparencyBadge`), molécules, organismes (configurateur, panier, frise de suivi), gabarits (public, administration).
-- **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un `Sheet` bas pour répartir plusieurs couleurs et tailles.
+- **Configurateur à deux vitesses** : standard par défaut (une couleur, une taille, quantité, barre sticky « Prix total FCFA » + « Ajouter au panier ») ; mode « Commande groupée » dans un tiroir bas (`Modal`), une ligne par couleur, matière, coupe et taille.
+- **Vue 3D** : tee-shirt extrudé à la demande, orientable au doigt, à la souris et au clavier ; épaisseur selon le grammage de la matière ; rotation automatique coupée si les animations sont réduites ; mention « modèle simplifié ».
+- **Carte et étude après commande** : la carte de félicitations est toujours affichée ; l'étude a son propre bouton d'envoi et garde la saisie en cas d'échec.
 - **En-tête mobile** : logo, lecteur de musique discret (muet par défaut), sélecteur FR | EN, panier avec compteur ; accès SAV et suivi de commande dans l'en-tête, le menu et le pied de page.
-- **Boutons** [option B validée par David, 28/12/2026 ; finition proposée le 29/12/2026] : « Console compacte », coins carrés, bordure noire de 2 px, fond blanc. L'ombre noire offset au survol est réservée au bouton primaire ; formulaires, cartes et panneaux n'en portent jamais. Focus : contour noir de 2 px, décalé de 2 px. Tailles tactiles `touch` (48 px) et `touch-sm` (44 px).
+- **Boutons** [option B validée par David, 28/12/2026 ; finition proposée le 29/12/2026] : « Console compacte », coins carrés, bordure noire de 2 px, fond blanc. L'ombre noire offset au survol est réservée au bouton primaire ; formulaires, cartes et panneaux n'en portent jamais. Focus : contour noir de 2 px, décalé de 2 px. Tailles tactiles `touch` (48 px) et `touch-sm` (44 px). Option active d'un filtre ou d'un onglet : variante `selected` (bordure noire de 2 px et fond `--primary`), face à `outline`, avec `aria-pressed` ou `aria-selected`.
+- **Modal** [demandé par David, 29/12/2026] : `Modal`, seul composant de fenêtre et de tiroir du site public et de la connexion. En-tête commun : logo (`BrandLogo` par défaut, prop `logo`), croix de fermeture de 44 px, puis titre (`title`). Position `center`, `right`, `left` ou `bottom`. Bordure noire de 2 px, sans ombre. Échap, la croix et un clic à côté ferment ; le focus revient au bouton d'ouverture. L'atome `Sheet` reste réservé à la barre latérale de l'administration.
+- **Bandeau de consentement** [validé par David, plan P1] : `ConsentBanner`, sous l'en-tête, dans le flux de la page : jamais flottant, rien en bas du mobile. Deux boutons de même taille tactile, « Accepter » et « Seulement le catalogue ». Une fonction verrouillée affiche `ConsentPrompt` à sa place (ADR 0006).
+- **Badge réseau** [validé par David, plan P1] : `NetworkBadge`, bandeau noir d'une ligne sous l'en-tête, mot et icône, région `status` annoncée. Absent quand tout va bien.
+- **Pages d'erreur** : `ErrorView` (FR/EN), bouton « Réessayer » et retour à l'accueil, sans détail technique.
+- **Tiroir du panier** [demandé par David, 29/12/2026] : `CartDrawer`, à droite, pleine largeur sur mobile et 448 px ensuite. Il s'ouvre depuis l'en-tête et après un ajout. Lignes, quantités et total, puis « Commander » vers le formulaire de la page Panier, qui reste accessible seule.
 - **États animés** : `ActionButton` (chargement, succès, erreur). Même bordure et même largeur dans tous les états ; couleurs par les jetons `--success` et `--destructive`.
 - **Champs** : `FormField` et `FormTextarea` (libellé, 48 px, 16 px, aide et erreur reliées au champ).
 - **Lien Studio** [proposé] : `StudioLink`, sur fond noir (vignette de motif, inversion au survol).
 - **Suivi de commande** [validé par David, 28/12/2026] : chronologie (`OrderTimeline`), chaque étape porte ses détails et son action.
-- **SAV** [validé par David, 28/12/2026] : message d'abord ; objet, numéro de commande et e-mail tiennent sous le message, dans le même cadre.
+- **SAV** [message d'abord validé par David le 28/12/2026 ; champs séparés demandés le 29/12/2026] : le message, puis l'objet sur toute la largeur, puis numéro de commande et e-mail côte à côte dès 640 px. Chaque champ a sa bordure, 16 px de marge intérieure et un contour de focus de 2 px.
 - **Studio** [validé par David, 28/12/2026] : établi, réglages à côté d'un grand aperçu.
 - **Connexion** [proposé, 29/12/2026] : deux volets, panneau noir avec le Z de la marque, puis formulaire sans carte. Il n'existe pas de connexion cliente : la commande se fait sans compte.
-- **Pied de page** [option B validée par David, 29/12/2026] : `SiteFooter`, « Suivi d'abord ». Fond noir, un champ « Numéro de commande » qui ouvre `/suivi` prérempli, puis une ligne de liens. Le champ est absent de la page de suivi, où il ferait doublon.
-- **Accueil** [composition Cabine + Rayon choisie par David, 29/12/2026] : `HomeContent`. D'abord la « Cabine » : une grande pièce, le choix de la coupe et de la couleur, le prix et le lien vers la fiche produit. Ensuite le « Rayon » : les coupes côte à côte. Une seule couleur choisie teinte les deux. Coupe et prix affichés sont ceux présélectionnés sur la fiche.
+- **Pied de page** [option B validée par David, 29/12/2026] : `SiteFooter`, « Suivi d'abord ». Fond noir, un champ « Numéro de commande » qui ouvre `/suivi` prérempli, puis une ligne de liens. Le champ est absent des pages de suivi et de SAV, qui ont déjà le leur.
+- **Accueil** [composition Cabine + Rayon choisie par David, 29/12/2026] : `HomeContent`. D'abord la « Cabine » : une grande pièce, le choix de la coupe et de la couleur, le prix et le lien vers la fiche produit. Ensuite le « Rayon » : les coupes côte à côte. Une seule couleur choisie teinte les deux et passe à la fiche produit (`?color=`). Sans produit publié, le Rayon montre les quatre coupes du glossaire, sans prix ni lien. Le Rayon montre huit produits au plus, puis un lien vers le catalogue ; deux produits de même coupe y portent leur nom. Coupe et prix affichés sont ceux présélectionnés sur la fiche.
 - **Page de démonstration** : `/design-system`, `noindex`.
 
 ## 8. Registres shadcn autorisés
@@ -112,6 +133,6 @@ npm run dev
 
 ## 11. Questions ouvertes
 
-- Confirmer Montserrat et le vouvoiement ; fournir un logo.
+- Confirmer Montserrat et le vouvoiement ; confirmer le logo Z ou en fournir un autre.
 - Valider la règle `--primary` / `--accent-ink` avec David.
-- Analyser la fiche mobile de référence avant le ticket « Catalogue ».
+- Les croquis du client restent à fournir.

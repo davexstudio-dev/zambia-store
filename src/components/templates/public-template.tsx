@@ -6,19 +6,17 @@ import Link from "next/link"
 import { Suspense, useState } from "react"
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/atoms/sheet"
 import { AudioPlayer } from "@/components/molecules/audio-player"
+import { BrandLogo } from "@/components/molecules/brand"
 import { LanguageSwitch } from "@/components/molecules/language-switch"
+import { Modal } from "@/components/molecules/modal"
+import { NetworkBadge } from "@/components/molecules/network-badge"
+import { CartDrawer } from "@/components/organisms/cart-drawer"
+import { useCart } from "@/components/organisms/cart-lines"
+import { ConsentBanner, ConsentWithdraw } from "@/components/organisms/consent"
 import { SiteFooter } from "@/components/organisms/site-footer"
 import type { Locale } from "@/lib/i18n/config"
 import { getDictionary } from "@/lib/i18n/dictionaries"
-import { useHydrated } from "@/lib/use-hydrated"
 import { useCartStore } from "@/stores/cart-store"
 
 export type PublicTemplateProps = {
@@ -33,9 +31,8 @@ export type PublicTemplateProps = {
  */
 export function PublicTemplate({ locale, children }: PublicTemplateProps) {
   const dict = getDictionary(locale)
-  const hydrated = useHydrated()
-  const cartItems = useCartStore((state) => state.items)
-  const cartCount = hydrated ? cartItems.reduce((sum, item) => sum + item.quantity, 0) : 0
+  const { count: cartCount } = useCart()
+  const openCart = useCartStore((state) => state.setDrawerOpen)
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -43,91 +40,78 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 px-2 sm:gap-2 sm:px-6">
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger
-                render={
-                  <Button
-                    aria-label={dict.nav.menu}
-                    className="min-h-11 min-w-10 shrink-0 md:hidden"
-                    size="icon"
-                    variant="ghost"
-                  />
-                }
-              >
-                <HugeiconsIcon aria-hidden="true" icon={Menu01Icon} strokeWidth={2} />
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72">
-                <SheetHeader>
-                  <SheetTitle>{dict.brand}</SheetTitle>
-                </SheetHeader>
-                <nav className="mt-6 flex flex-col gap-2 px-2">
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href={`/${locale}`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {dict.nav.home}
-                  </Link>
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href={`/${locale}/catalogue`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {dict.nav.catalogue}
-                  </Link>
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href={`/${locale}/blog`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    Blog
-                  </Link>
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href={`/${locale}/studio`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    Studio
-                  </Link>
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href={`/${locale}/suivi`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {dict.nav.trackOrder}
-                  </Link>
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href={`/${locale}/sav`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {dict.nav.support}
-                  </Link>
-                  <Link
-                    className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
-                    href="/admin"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {dict.nav.admin}
-                  </Link>
-                </nav>
-              </SheetContent>
-            </Sheet>
-
-            <Link
-              className="flex min-h-11 items-center gap-1.5 text-sm font-bold tracking-tight whitespace-nowrap text-accent-ink sm:gap-2 sm:text-base"
-              href={`/${locale}`}
+            <Modal
+              locale={locale}
+              onOpenChange={setMenuOpen}
+              open={menuOpen}
+              side="left"
+              title={dict.nav.menu}
+              trigger={
+                <Button
+                  aria-label={dict.nav.menu}
+                  className="min-h-11 min-w-10 shrink-0 md:hidden"
+                  size="icon"
+                  variant="ghost"
+                >
+                  <HugeiconsIcon aria-hidden="true" icon={Menu01Icon} strokeWidth={2} />
+                </Button>
+              }
             >
-              <svg aria-hidden="true" className="size-5 shrink-0" fill="none" viewBox="0 0 24 24">
-                <rect className="fill-foreground" height="22" rx="2" width="22" x="1" y="1" />
-                <path
-                  className="stroke-primary"
-                  d="M6.5 7.5 H17.5 L7.5 16.5 H17.5"
-                  strokeLinecap="square"
-                  strokeWidth="2.4"
-                />
-              </svg>
-              <span>{dict.brand}</span>
+              <nav className="-mx-3 flex flex-col gap-2">
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href={`/${locale}`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {dict.nav.home}
+                </Link>
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href={`/${locale}/catalogue`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {dict.nav.catalogue}
+                </Link>
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href={`/${locale}/blog`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Blog
+                </Link>
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href={`/${locale}/studio`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Studio
+                </Link>
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href={`/${locale}/suivi`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {dict.nav.trackOrder}
+                </Link>
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href={`/${locale}/sav`}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {dict.nav.support}
+                </Link>
+                <Link
+                  className="flex min-h-11 items-center rounded-sm px-3 text-sm font-medium hover:bg-accent"
+                  href="/admin"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {dict.nav.admin}
+                </Link>
+              </nav>
+            </Modal>
+
+            <Link className="flex min-h-11 items-center" href={`/${locale}`}>
+              <BrandLogo />
             </Link>
           </div>
 
@@ -172,9 +156,16 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
             </Suspense>
 
             <Link
+              aria-haspopup="dialog"
               aria-label={`${dict.nav.cart} (${cartCount})`}
               className="relative flex min-h-11 min-w-10 items-center justify-center rounded-sm px-1 hover:bg-accent sm:min-w-11"
               href={`/${locale}/panier`}
+              onClick={(event) => {
+                // Ctrl, Cmd ou Maj + clic garde l'ouverture de la page Panier dans un autre onglet.
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return
+                event.preventDefault()
+                openCart(true)
+              }}
             >
               <HugeiconsIcon
                 aria-hidden="true"
@@ -217,13 +208,20 @@ export function PublicTemplate({ locale, children }: PublicTemplateProps) {
             {locale === "en" ? "Support" : "SAV"}
           </Link>
         </nav>
+        <NetworkBadge locale={locale} />
       </header>
 
+      <ConsentBanner locale={locale} />
+
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+
+      <ConsentWithdraw locale={locale} />
 
       <Suspense fallback={null}>
         <SiteFooter locale={locale} />
       </Suspense>
+
+      <CartDrawer locale={locale} />
     </div>
   )
 }

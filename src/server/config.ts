@@ -1,5 +1,3 @@
-import type { PaymentOverrides } from "@/modules/orders/domain"
-
 export type EmailMode = "sandbox" | "live"
 
 export type ServerConfig = {
@@ -11,8 +9,8 @@ export type ServerConfig = {
   emailMode: EmailMode
   /** Public origin, used for links in e-mails. */
   siteUrl: string
-  /** Payment coordinates shown to customers; unset ones stay fictional (DEMO). */
-  payment: PaymentOverrides
+  /** Clé AES-256 (hexadécimal) des coordonnées de paiement chiffrées en base. */
+  settingsEncryptionKey: string | undefined
 }
 
 export function readServerConfig(
@@ -26,12 +24,7 @@ export function readServerConfig(
     resendApiKey: env.RESEND_API_KEY,
     emailFrom: env.EMAIL_FROM,
     emailMode,
-    payment: {
-      wave: env.PAYMENT_WAVE_NUMBER,
-      orangeMoney: env.PAYMENT_ORANGE_MONEY_NUMBER,
-      mtnMomo: env.PAYMENT_MTN_MOMO_NUMBER,
-      iban: env.PAYMENT_BANK_IBAN,
-    },
+    settingsEncryptionKey: env.SETTINGS_ENCRYPTION_KEY,
     siteUrl: (
       env.SITE_URL ||
       (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||

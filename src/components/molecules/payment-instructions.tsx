@@ -9,6 +9,11 @@ import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import type { Locale } from "@/lib/i18n/config"
 import type { PaymentMethodInstruction } from "@/modules/orders/domain"
 
+export const PAYMENT_UNAVAILABLE: Record<Locale, string> = {
+  fr: "Les coordonnées de paiement sont momentanément indisponibles. Ne payez pas : contactez la boutique.",
+  en: "Payment details are unavailable for now. Do not pay: please contact the shop.",
+}
+
 const COPY = {
   fr: {
     title: "Instructions de paiement",
@@ -70,15 +75,16 @@ export function PaymentInstructions({
   const Heading = layout === "list" ? "h3" : "h2"
 
   function copyButton(method: PaymentMethodInstruction) {
+    const label = copiedId === method.id ? t.copied : t.copy
     return (
       <Button
-        aria-label={`${t.copy} : ${t.account[method.id]}`}
+        aria-label={`${label} : ${t.account[method.id]}`}
         onClick={() => void copy(method.id, method.value)}
         size="touch-sm"
         type="button"
         variant="outline"
       >
-        <span aria-live="polite">{copiedId === method.id ? t.copied : t.copy}</span>
+        <span aria-live="polite">{label}</span>
       </Button>
     )
   }

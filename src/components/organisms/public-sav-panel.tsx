@@ -1,13 +1,14 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { ActionButton } from "@/components/molecules/action-button"
 import { FieldError, FormField, FormTextarea } from "@/components/molecules/form-field"
 import type { Locale } from "@/lib/i18n/config"
-import { readBadRequestFieldMap } from "@/lib/orpc-errors"
-import { rpc } from "@/lib/rpc-client"
+import { readBadRequestFieldMap, readErrorCode } from "@/lib/orpc-errors"
+import { orpc } from "@/lib/query/orpc"
 import { useActionStatus } from "@/lib/use-action-status"
 import type { SavThread } from "@/modules/sav/domain"
 
@@ -38,6 +39,8 @@ const COPY = {
     searching: "Recherche…",
     found: "Trouvée",
     lookupError: "Numéro de demande ou code de suivi SAV invalide.",
+    rateLimited: "Trop de tentatives. Patientez quelques minutes.",
+    unreachable: "Service injoignable. Vérifiez votre connexion et réessayez.",
     state: "État",
     orderShort: "Commande",
     refresh: "Actualiser",
@@ -77,6 +80,8 @@ const COPY = {
     searching: "Searching…",
     found: "Found",
     lookupError: "Invalid request number or tracking code.",
+    rateLimited: "Too many attempts. Wait a few minutes.",
+    unreachable: "Service unreachable. Check your connection and try again.",
     state: "Status",
     orderShort: "Order",
     refresh: "Refresh",
@@ -95,11 +100,20 @@ const COPY = {
 type SavKey = { savNumber: string; trackingCode: string }
 type OpenedRequest = { key: SavKey; thread: SavThread; justCreated: boolean }
 
-/** Champs courts posés dans le cadre du message : la bordure est celle du cadre. */
-const INLINE_FIELD = {
-  className: "gap-0 px-4 pt-3 pb-1 transition-colors focus-within:bg-muted",
-  controlClassName: "h-11 border-0 px-0 focus-visible:ring-0 aria-invalid:ring-0",
+/** Le numéro et le code ne sont mis en cause que si le serveur les a refusés. */
+function lookupMessage(failure: unknown, t: (typeof COPY)[Locale]) {
+  const code = readErrorCode(failure)
+  if (code === "RATE_LIMITED") return t.rateLimited
+  return code === "UNAUTHORIZED" || code === "BAD_REQUEST" ? t.lookupError : t.unreachable
 }
+
+/** Même limite que le contrat `sav`. */
+const MAX_MESSAGE = 2000
+
+/** Marge intérieure et contour de focus communs à tous les champs du SAV. */
+const FIELD =
+  "px-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:ring-0"
+const TEXT = `${FIELD} py-3 leading-relaxed`
 
 function NewRequest({
   locale,
@@ -118,6 +132,7 @@ function NewRequest({
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const create = useActionStatus()
+  const submit = useMutation(orpc.sav.create.mutationOptions())
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -126,7 +141,7 @@ function NewRequest({
     setFieldErrors({})
     create.set("loading")
     try {
-      const result = await rpc.sav.create({
+      const result = await submit.mutateAsync({
         subject,
         message,
         orderNumber: orderNumber.trim() || undefined,
@@ -152,7 +167,7 @@ function NewRequest({
     } catch (failure) {
       const fields = readBadRequestFieldMap(failure)
       if (Object.keys(fields).length > 0) setFieldErrors(fields)
-      else setError(t.createError)
+      else setError(readErrorCode(failure) === "RATE_LIMITED" ? t.rateLimited : t.createError)
       create.set("error")
     }
   }
@@ -160,55 +175,50 @@ function NewRequest({
   const fieldError = (name: keyof typeof t.fields) => (fieldErrors[name] ? t.fields[name] : null)
 
   return (
-    <form
-      className="border border-input transition-colors focus-within:border-foreground"
-      noValidate
-      onSubmit={handleCreate}
-    >
+    <form className="grid gap-6 sm:grid-cols-2" noValidate onSubmit={handleCreate}>
       <FormTextarea
-        className="gap-0 pt-4"
-        controlClassName="min-h-52 resize-none border-0 px-4 text-xl leading-relaxed focus-visible:ring-0 aria-invalid:ring-0 md:text-xl"
+        className="sm:col-span-2"
+        controlClassName={`${TEXT} min-h-44`}
         error={fieldError("message")}
         id="sav-message"
         label={t.message}
-        labelClassName="px-4 pb-1"
+        maxLength={MAX_MESSAGE}
         onValueChange={setMessage}
         required
         value={message}
       />
-      <div className="grid divide-y divide-border border-t border-border md:grid-cols-3 md:divide-x md:divide-y-0">
-        <FormField
-          {...INLINE_FIELD}
-          error={fieldError("subject")}
-          id="sav-subject"
-          label={t.subject}
-          onValueChange={setSubject}
-          required
-          value={subject}
-        />
-        <FormField
-          {...INLINE_FIELD}
-          error={fieldError("orderNumber")}
-          id="sav-order"
-          label={t.order}
-          onValueChange={setOrderNumber}
-          placeholder="ZB-2026-0001"
-          value={orderNumber}
-        />
-        <FormField
-          {...INLINE_FIELD}
-          autoComplete="email"
-          error={fieldError("email")}
-          id="sav-email"
-          inputMode="email"
-          label={t.email}
-          onValueChange={setEmail}
-          type="email"
-          value={email}
-        />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border bg-muted p-4">
-        <div className="min-w-0 flex-1 basis-60 text-sm">
+      <FormField
+        className="sm:col-span-2"
+        controlClassName={FIELD}
+        error={fieldError("subject")}
+        id="sav-subject"
+        label={t.subject}
+        onValueChange={setSubject}
+        required
+        value={subject}
+      />
+      <FormField
+        controlClassName={FIELD}
+        error={fieldError("orderNumber")}
+        id="sav-order"
+        label={t.order}
+        onValueChange={setOrderNumber}
+        placeholder="ZB-2026-0001"
+        value={orderNumber}
+      />
+      <FormField
+        autoComplete="email"
+        controlClassName={FIELD}
+        error={fieldError("email")}
+        id="sav-email"
+        inputMode="email"
+        label={t.email}
+        onValueChange={setEmail}
+        type="email"
+        value={email}
+      />
+      <div className="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 text-sm">
           {error ? <FieldError>{error}</FieldError> : t.openHint}
         </div>
         <ActionButton
@@ -240,6 +250,7 @@ function FollowRequest({
   const [trackingCode, setTrackingCode] = useState(initialKey.trackingCode)
   const [error, setError] = useState<string | null>(null)
   const lookup = useActionStatus()
+  const consult = useMutation(orpc.sav.lookup.mutationOptions())
 
   async function handleLookup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -248,20 +259,24 @@ function FollowRequest({
     setError(null)
     lookup.set("loading")
     try {
-      const thread = await rpc.sav.lookup(key)
+      const thread = await consult.mutateAsync(key)
       await lookup.succeed()
       onOpen({ key, thread, justCreated: false })
-    } catch {
-      setError(t.lookupError)
+    } catch (failure) {
+      setError(lookupMessage(failure, t))
       lookup.set("error")
     }
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-6 border-t border-border pt-8">
       <h2 className="text-lg font-bold">{t.followTitle}</h2>
-      <form className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end" onSubmit={handleLookup}>
+      <form
+        className="grid gap-6 sm:grid-cols-2 md:grid-cols-[1fr_1fr_auto] md:items-end"
+        onSubmit={handleLookup}
+      >
         <FormField
+          controlClassName={FIELD}
           id="lookup-number"
           label={t.number}
           onValueChange={setSavNumber}
@@ -270,6 +285,7 @@ function FollowRequest({
           value={savNumber}
         />
         <FormField
+          controlClassName={FIELD}
           id="lookup-code"
           label={t.code}
           onValueChange={setTrackingCode}
@@ -281,6 +297,7 @@ function FollowRequest({
           idleLabel={t.view}
           loadingLabel={t.searching}
           size="touch"
+          className="sm:col-span-2 md:col-span-1"
           status={lookup.status}
           successLabel={t.found}
           type="submit"
@@ -311,16 +328,18 @@ function RequestThread({
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const reply = useActionStatus()
   const refresh = useActionStatus()
+  const reload = useMutation(orpc.sav.lookup.mutationOptions())
+  const answer = useMutation(orpc.sav.reply.mutationOptions())
 
   async function handleRefresh() {
     if (refresh.locked) return
     setRefreshError(null)
     refresh.set("loading")
     try {
-      onUpdated(await rpc.sav.lookup(key))
+      onUpdated(await reload.mutateAsync(key))
       refresh.set("success")
-    } catch {
-      setRefreshError(t.lookupError)
+    } catch (failure) {
+      setRefreshError(lookupMessage(failure, t))
       refresh.set("error")
     }
   }
@@ -336,11 +355,11 @@ function RequestThread({
     }
     reply.set("loading")
     try {
-      onUpdated(await rpc.sav.reply({ ...key, body }))
+      onUpdated(await answer.mutateAsync({ ...key, body }))
       setBody("")
       reply.set("success")
-    } catch {
-      setReplyError(t.replyError)
+    } catch (failure) {
+      setReplyError(readErrorCode(failure) === "RATE_LIMITED" ? t.rateLimited : t.replyError)
       reply.set("error")
     }
   }
@@ -398,9 +417,11 @@ function RequestThread({
 
       <form className="space-y-3" noValidate onSubmit={handleReply}>
         <FormTextarea
+          controlClassName={TEXT}
           error={replyError}
           id="sav-reply"
           label={t.reply}
+          maxLength={MAX_MESSAGE}
           onValueChange={setBody}
           value={body}
         />

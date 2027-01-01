@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils"
 
-export type TeeSilhouetteAngle = "front" | "back" | "detail"
+export type TeeSilhouetteAngle = "front" | "back" | "side" | "detail"
 
 export type TeeSilhouetteSvgProps = {
   hex: string
@@ -60,6 +60,21 @@ function getCutGeometry(styleId: string) {
   }
 }
 
+/** Profil : le corps vu de côté, la manche tombant de l'épaule. */
+function getSideGeometry(styleId: string) {
+  const wide = styleId === "oversize"
+  return {
+    body: wide
+      ? "M86 30 Q110 22 130 34 Q150 100 146 202 L76 202 Q70 100 86 30 Z"
+      : "M92 30 Q110 22 126 34 Q140 100 136 196 L86 196 Q82 100 92 30 Z",
+    sleeve: wide
+      ? "M92 40 Q112 30 130 44 L136 116 Q114 124 90 116 Z"
+      : "M96 38 Q112 30 126 42 L130 96 Q112 104 94 96 Z",
+    hemLine: wide ? "M77 190 L146 190" : "M86 184 L136 184",
+    collar: styleId === "polo" ? "M94 30 L108 46 L126 32 L122 24 Z" : "M94 29 Q110 40 126 33",
+  }
+}
+
 function weaveOpacityForMaterial(materialId?: string): number {
   if (!materialId) return 0.14
   if (materialId.includes("280")) return 0.24
@@ -83,6 +98,7 @@ export function TeeSilhouetteSvg({
   showTexture = true,
 }: TeeSilhouetteSvgProps) {
   const geo = getCutGeometry(styleId)
+  const side = getSideGeometry(styleId)
   const weaveOpacity = weaveOpacityForMaterial(materialId)
   const isPique = materialId?.includes("pique") || geo.isPolo
 
@@ -140,6 +156,35 @@ export function TeeSilhouetteSvg({
             width="152"
             x="34"
             y="34"
+          />
+        </g>
+      ) : angle === "side" ? (
+        <g>
+          <ellipse cx="110" cy="206" fill="currentColor" opacity="0.08" rx="38" ry="6" />
+          {[side.body, side.sleeve].map((d) => (
+            <path
+              d={d}
+              fill={hex}
+              key={d}
+              stroke="currentColor"
+              strokeOpacity="0.28"
+              strokeWidth="1.8"
+            />
+          ))}
+          <path
+            d={side.collar}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.32"
+            strokeWidth="2.5"
+          />
+          <path
+            d={side.hemLine}
+            fill="none"
+            stroke="currentColor"
+            strokeDasharray="4 3"
+            strokeOpacity="0.26"
+            strokeWidth="1.2"
           />
         </g>
       ) : (

@@ -1,7 +1,7 @@
 import { PDFDocument } from "pdf-lib"
 import { describe, expect, it } from "vitest"
 
-import { buildOrderReceiptPdf } from "@/modules/orders/receipt-pdf"
+import { buildOrderReceiptPdf, receiptFileName, receiptRows } from "@/modules/orders/receipt-pdf"
 
 describe("reçu PDF (pdf-lib)", () => {
   it("génère un PDF valide contenant les informations clés de la commande", async () => {
@@ -61,5 +61,40 @@ describe("reçu PDF (pdf-lib)", () => {
     const doc = await PDFDocument.load(bytes)
     // Nothing may be drawn below the bottom edge: long orders continue on a new page.
     expect(doc.getPageCount()).toBeGreaterThan(1)
+  })
+})
+
+describe("reçu bilingue", () => {
+  const order = {
+    orderNumber: "ZB-2026-0003",
+    trackingCode: "CODE",
+    createdAt: "2026-12-26T21:00:00.000Z",
+    customerName: "Awa",
+    customerPhone: "+2250700000000",
+    deliveryAddress: "Cocody",
+    totalFcfa: 9_000,
+    lines: [],
+  }
+  const text = (locale: "fr" | "en") =>
+    receiptRows({ ...order, locale })
+      .map((row) => row.text)
+      .join("\n")
+
+  it("rédige le reçu en français avec la mention DÉMO", async () => {
+    expect(text("fr")).toContain("REÇU DE COMMANDE (DÉMO)")
+    expect(text("fr")).toContain("Virement bancaire")
+    const doc = await PDFDocument.load(await buildOrderReceiptPdf({ ...order, locale: "fr" }))
+    expect(doc.getTitle()).toBe("Reçu ZAMBIA STORE ZB-2026-0003")
+    expect(receiptFileName(order.orderNumber, "fr")).toBe("recu-ZB-2026-0003.pdf")
+  })
+
+  it("rédige le reçu en anglais avec la mention DEMO", async () => {
+    expect(text("en")).toContain("ORDER RECEIPT (DEMO)")
+    expect(text("en")).toContain("Bank transfer")
+    expect(text("en")).not.toMatch(/Commande|Livraison|Virement/)
+    const doc = await PDFDocument.load(await buildOrderReceiptPdf({ ...order, locale: "en" }))
+    expect(doc.getTitle()).toBe("ZAMBIA STORE receipt ZB-2026-0003")
+    expect(doc.getSubject()).toContain("DEMO")
+    expect(receiptFileName(order.orderNumber, "en")).toBe("receipt-ZB-2026-0003.pdf")
   })
 })

@@ -22,6 +22,7 @@ export {
   type PaymentProofRow,
   paymentProofs,
 } from "./orders-schema"
+export * from "./payment-settings-schema"
 export { type RateLimitRow, rateLimits } from "./rate-limits-schema"
 export {
   type SavMessageRow,

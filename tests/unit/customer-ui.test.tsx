@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CartCheckoutPanel } from "@/components/organisms/cart-checkout-panel"
+import { CatalogueMasterDetail } from "@/components/organisms/catalogue-master-detail"
 import { HomeContent } from "@/components/organisms/home-content"
 import { OrderTrackingPanel } from "@/components/organisms/order-tracking-panel"
 import { ProductPurchase } from "@/components/organisms/product-purchase"
@@ -12,6 +12,8 @@ import { rpc } from "@/lib/rpc-client"
 import { formatFcfa, type PublicProductDetail } from "@/modules/catalog/domain"
 import { resolvePaymentMethods } from "@/modules/orders/domain"
 import { useCartStore } from "@/stores/cart-store"
+import { useOrderVaultStore } from "@/stores/order-vault-store"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "./render"
 
 const { pathname } = vi.hoisted(() => ({ pathname: { current: "/fr" } }))
 vi.mock("next/navigation", async (original) => ({
@@ -24,6 +26,7 @@ vi.mock("next/form", () => ({
 
 vi.mock("@/lib/rpc-client", () => ({
   rpc: {
+    survey: { submit: vi.fn() },
     orders: {
       create: vi.fn(),
       lookup: vi.fn(),
@@ -64,9 +67,11 @@ const order = {
   createdAt: "2026-12-26T12:00:00.000Z",
   updatedAt: "2026-12-26T12:00:00.000Z",
   paymentMethods: resolvePaymentMethods({}),
+  paymentUnavailable: false,
 }
 
 beforeEach(() => {
+  window.localStorage.setItem("zambia-consent", "granted")
   vi.clearAllMocks()
   useCartStore.getState().clear()
 })
@@ -99,6 +104,7 @@ describe("cart and checkout", () => {
       ...order,
       trackingCode: "secret-code",
     })
+    vi.mocked(rpc.orders.lookup).mockResolvedValue(order)
     render(<CartCheckoutPanel locale="en" />)
     fill(/full name/i, "Awa")
     fill(/phone/i, "+2250700000000")
@@ -225,6 +231,69 @@ describe("order tracking", () => {
   })
 })
 
+describe("proof rejected after an upload", () => {
+  it("drops the received message once the proof is rejected", async () => {
+    const proof = {
+      id: "pr1",
+      mimeType: "application/pdf",
+      sizeBytes: 100,
+      status: "en_attente" as const,
+      rejectionReason: null,
+      createdAt: order.createdAt,
+    }
+    vi.mocked(rpc.orders.requestProofUpload).mockResolvedValue({
+      objectKey: "proofs/o1/x",
+      uploadUrl: "https://storage.example/upload",
+    })
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }))
+    vi.mocked(rpc.orders.lookup)
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce({ ...order, proofs: [proof] })
+      .mockResolvedValue({
+        ...order,
+        proofs: [{ ...proof, status: "rejetee", rejectionReason: "Wrong amount" }],
+      })
+    render(<OrderTrackingPanel locale="en" />)
+    fill(/order number/i, "ZB-2026-0001")
+    fill(/tracking code/i, "secret-code")
+    fireEvent.click(screen.getByRole("button", { name: /view my order/i }))
+    const file = new File(["%PDF-1.7"], "proof.pdf", { type: "application/pdf" })
+    fireEvent.change(await screen.findByLabelText(/proof file/i), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole("button", { name: /send proof/i }))
+    await screen.findByText(/file received/i)
+
+    fireEvent.click(screen.getByRole("button", { name: /refresh|up to date/i }))
+    await screen.findByText(/wrong amount/i)
+    expect(screen.queryByText(/file received/i)).toBeNull()
+    expect(screen.getByLabelText(/proof file/i)).toBeTruthy()
+  })
+})
+
+describe("vault after a proof", () => {
+  it("remembers the state read back after the upload", async () => {
+    useOrderVaultStore.setState({
+      entries: [{ orderNumber: order.orderNumber, trackingCode: "SECRET", savedAt: "2026-12-26" }],
+    })
+    vi.mocked(rpc.orders.lookup)
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce({ ...order, status: "validee" })
+    vi.mocked(rpc.orders.requestProofUpload).mockResolvedValue({
+      objectKey: "proofs/o1/x",
+      uploadUrl: "https://storage.test/put",
+    })
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 200 }))
+    render(<OrderTrackingPanel initialOrderNumber={order.orderNumber} locale="en" />)
+    fill(/tracking code/i, "SECRET")
+    fireEvent.click(screen.getByRole("button", { name: /track|find|view/i }))
+    const file = new File(["%PDF-1.7"], "proof.pdf", { type: "application/pdf" })
+    fireEvent.change(await screen.findByLabelText(/proof file/i), { target: { files: [file] } })
+    fireEvent.click(screen.getByRole("button", { name: /send proof/i }))
+    await waitFor(() =>
+      expect(useOrderVaultStore.getState().entries[0]?.snapshot?.status).toBe("validee"),
+    )
+  })
+})
+
 describe("support request", () => {
   function write() {
     render(<PublicSavPanel initialOrderNumber="ZB-2026-0001" locale="en" />)
@@ -260,6 +329,19 @@ describe("support request", () => {
     write()
     expect((await screen.findByRole("alert")).textContent).toMatch(/email address/)
     expect(screen.getByLabelText(/email/i).getAttribute("aria-invalid")).toBe("true")
+  })
+
+  it.each([
+    ["UNAUTHORIZED", /invalid request number/i],
+    ["RATE_LIMITED", /too many attempts/i],
+    [undefined, /connection/i],
+  ])("explains why a request cannot be opened (%s)", async (code, message) => {
+    vi.mocked(rpc.sav.lookup).mockRejectedValue(Object.assign(new Error("failed"), { code }))
+    render(<PublicSavPanel locale="en" />)
+    fill(/request number/i, "SAV-2026-0001")
+    fill(/tracking code/i, "secret-sav")
+    fireEvent.click(screen.getByRole("button", { name: /view the request/i }))
+    expect((await screen.findByRole("alert")).textContent).toMatch(message)
   })
 
   it("opens an existing request and sends an answer with its key", async () => {
@@ -299,6 +381,17 @@ describe("support request", () => {
   })
 })
 
+describe("catalogue filters", () => {
+  it("states which filter is active", () => {
+    render(<CatalogueMasterDetail colors={[]} locale="en" products={[product]} />)
+    const pressed = (name: string) =>
+      screen.getByRole("button", { name }).getAttribute("aria-pressed")
+    expect(pressed("Oversize")).toBe("false")
+    fireEvent.click(screen.getByRole("button", { name: "Oversize" }))
+    expect(pressed("Oversize")).toBe("true")
+  })
+})
+
 describe("payment methods", () => {
   it("marks the fictional numbers DEMO and uses configured ones when present", () => {
     expect(resolvePaymentMethods({}).every((method) => method.isDemo)).toBe(true)
@@ -320,11 +413,24 @@ describe("Pied de page", () => {
     expect(screen.getByRole("link", { name: support }).getAttribute("href")).toBe(`/${locale}/sav`)
   })
 
-  it("ne répète pas le champ sur la page de suivi", () => {
-    pathname.current = "/fr/suivi"
+  it.each([
+    ["/fr/suivi", "fr"],
+    ["/en/suivi", "en"],
+    ["/fr/sav", "fr"],
+    ["/en/sav", "en"],
+  ] as const)("n'affiche ni champ ni bouton de suivi sur %s", (path, locale) => {
+    pathname.current = path
+    render(<SiteFooter locale={locale} />)
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(screen.queryByRole("button")).toBeNull()
+    expect(screen.getAllByRole("link")).toHaveLength(5)
+  })
+
+  it.each(["/fr/catalogue", "/fr/panier", "/fr/blog"])("garde le champ sur %s", (path) => {
+    pathname.current = path
     render(<SiteFooter locale="fr" />)
-    expect(screen.queryByLabelText("Numéro de commande")).toBeNull()
-    expect(screen.getByRole("link", { name: "Catalogue" })).toBeTruthy()
+    expect(screen.getByLabelText("Numéro de commande")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Suivre ma commande" })).toBeTruthy()
   })
 })
 
@@ -363,6 +469,70 @@ describe("Accueil", () => {
     if (!inShelf) throw new Error("couleurs absentes du Rayon")
     fireEvent.click(inShelf)
     expect(screen.getByRole("img", { name: "Tee Oversize, Noir profond" })).toBeTruthy()
+  })
+
+  it.each([
+    ["fr", "Choisir par coupe", ["Col rond", "Col V", "Oversize", "Polo"], "Pas encore en vente"],
+    ["en", "Shop by cut", ["Crew neck", "V-neck", "Oversize", "Polo"], "Not on sale yet"],
+  ] as const)(
+    "montre le Rayon des quatre coupes sans catalogue (%s)",
+    (locale, title, cuts, soon) => {
+      render(<HomeContent colors={[]} locale={locale} products={[]} />)
+      const shelf = within(screen.getByRole("region", { name: title }))
+      expect(shelf.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(cuts)
+      // Ni prix inventé, ni lien vers une fiche qui n'existe pas.
+      expect(shelf.getAllByText(soon)).toHaveLength(4)
+      expect(shelf.queryAllByRole("link")).toHaveLength(0)
+    },
+  )
+
+  it("montre dans le Rayon les produits publiés, avec leur fiche", () => {
+    render(<HomeContent colors={colors} locale="fr" products={[product, oversize]} />)
+    const shelf = within(screen.getByRole("region", { name: "Choisir par coupe" }))
+    expect(shelf.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "/fr/produits/tee",
+      "/fr/produits/tee-oversize",
+      "/fr/catalogue",
+    ])
+  })
+
+  it("nomme par leur produit deux articles de même coupe", () => {
+    const heavy = { ...product, id: "p3", slug: "tee-epais", name: "Tee Épais" }
+    render(<HomeContent colors={[]} locale="fr" products={[product, heavy, oversize]} />)
+    for (const name of ["Tee Classique", "Tee Épais", "Oversize"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy()
+    }
+  })
+
+  it("transmet la couleur choisie à la fiche produit", () => {
+    render(<HomeContent colors={colors} locale="en" products={[product, oversize]} />)
+    fireEvent.click(screen.getAllByRole("button", { name: "Noir profond" })[0] as HTMLElement)
+    expect(screen.getByRole("link", { name: "Choose my size" }).getAttribute("href")).toBe(
+      "/en/produits/tee-oversize?color=c1",
+    )
+    const shelf = within(screen.getByRole("region", { name: "Shop by cut" }))
+    expect(shelf.getAllByRole("link")[0]?.getAttribute("href")).toBe("/en/produits/tee?color=c1")
+  })
+
+  it.each([
+    ["c1", "Noir profond"],
+    ["inconnue", "Bleu lagune"],
+    [undefined, "Bleu lagune"],
+  ])("la fiche ouverte avec la couleur %s montre %s", (initialColorId, label) => {
+    render(
+      <ProductPurchase
+        colors={colors}
+        initialColorId={initialColorId}
+        locale="fr"
+        product={product}
+      />,
+    )
+    const pressed = () =>
+      colors.filter((c) => {
+        const el = screen.getByRole("button", { name: new RegExp(c.label) })
+        return el.getAttribute("aria-pressed") === "true"
+      })
+    expect(pressed().map((c) => c.label)).toEqual([label])
   })
 
   it("reste utilisable en anglais sans produit ni couleur", () => {

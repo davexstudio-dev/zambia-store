@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
@@ -8,32 +9,26 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/atoms/car
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
 import { Textarea } from "@/components/atoms/textarea"
-import { rpc } from "@/lib/rpc-client"
+import { TransparencyBadge } from "@/components/atoms/transparency-badge"
+import { orpc } from "@/lib/query/orpc"
 import type { SocialPost } from "@/modules/social/domain"
 
 export function AdminSocialPanel() {
-  const [posts, setPosts] = useState<SocialPost[]>([])
   const [message, setMessage] = useState("")
   const [when, setWhen] = useState("")
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    try {
-      setPosts(await rpc.social.adminList())
-    } catch {
-      setError("Impossible de charger les publications.")
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const [actionError, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const list = useQuery(orpc.social.adminList.queryOptions())
+  const posts: SocialPost[] = list.data ?? []
+  const error = actionError ?? (list.isError ? "Impossible de charger les publications." : null)
+  const load = () => queryClient.invalidateQueries({ queryKey: orpc.social.adminList.key() })
+  const plan = useMutation(orpc.social.adminSchedule.mutationOptions())
 
   async function schedule(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
     try {
-      await rpc.social.adminSchedule({ message, scheduledAt: new Date(when).toISOString() })
+      await plan.mutateAsync({ message, scheduledAt: new Date(when).toISOString() })
       setMessage("")
       await load()
     } catch {
@@ -43,6 +38,13 @@ export function AdminSocialPanel() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="space-y-2">
+        <TransparencyBadge mode="simulated" />
+        <p className="text-sm text-muted-foreground">
+          Aucun réseau social n&apos;est contacté : rien n&apos;est envoyé ni publié en dehors de ce
+          site.
+        </p>
+      </div>
       <form className="flex max-w-lg flex-col gap-3" onSubmit={schedule}>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="social-message">Texte de la publication</Label>

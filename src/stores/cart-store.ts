@@ -1,7 +1,9 @@
 "use client"
 
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { createJSONStorage, persist } from "zustand/middleware"
+
+import { consentStorage } from "@/lib/consent"
 
 export type CartItem = {
   id: string
@@ -21,6 +23,9 @@ export type CartItem = {
 
 type CartState = {
   items: CartItem[]
+  /** Tiroir du panier ; état d'affichage, jamais enregistré. */
+  drawerOpen: boolean
+  setDrawerOpen: (open: boolean) => void
   addItems: (items: readonly Omit<CartItem, "id">[]) => void
   updateQuantity: (id: string, quantity: number) => void
   removeItem: (id: string) => void
@@ -31,6 +36,8 @@ export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       items: [],
+      drawerOpen: false,
+      setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
       addItems: (newItems) =>
         set((state) => {
           const next = [...state.items]
@@ -59,8 +66,10 @@ export const useCartStore = create<CartState>()(
     }),
     {
       name: "zambia-cart",
+      storage: createJSONStorage(() => consentStorage),
       // Version 0 lines carry no colour identifier and can no longer be ordered.
       version: 1,
+      partialize: ({ items }) => ({ items }),
       migrate: () => ({ items: [] }),
     },
   ),

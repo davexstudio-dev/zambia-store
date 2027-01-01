@@ -1,58 +1,36 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { Badge } from "@/components/atoms/badge"
 import { Button } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { TransparencyBadge } from "@/components/atoms/transparency-badge"
 import { AdminProductForm } from "@/components/organisms/admin-product-form"
+import { loadErrorMessage } from "@/lib/query/client"
+import { orpc } from "@/lib/query/orpc"
 import type { AdminProduct } from "@/modules/catalog/domain"
 
 export function AdminProductsPanel() {
-  const [products, setProducts] = useState<AdminProduct[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const loadProducts = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await fetch("/rpc/catalog/adminList", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: undefined }),
-      })
-      if (!response.ok) {
-        setError("Impossible de charger les produits (session ou base non configurée).")
-        return
-      }
-      const data = (await response.json()) as { json?: AdminProduct[] }
-      setProducts(data.json ?? [])
-    } catch {
-      setError("Erreur réseau lors du chargement des produits.")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadProducts()
-  }, [loadProducts])
+  const [actionError, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const list = useQuery(orpc.catalog.adminList.queryOptions())
+  const products: AdminProduct[] = list.data ?? []
+  const loading = list.isPending
+  const error = actionError ?? loadErrorMessage(list.error, "les produits", "des produits")
+  // The public catalogue changes too: invalidate the whole domain.
+  const loadProducts = () => queryClient.invalidateQueries({ queryKey: orpc.catalog.key() })
+  const publish = useMutation(orpc.catalog.adminSetPublished.mutationOptions())
 
   async function togglePublished(id: string, published: boolean) {
     setError(null)
-    const response = await fetch("/rpc/catalog/adminSetPublished", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json: { id, published } }),
-    })
-    if (!response.ok) {
+    try {
+      await publish.mutateAsync({ id, published })
+      await loadProducts()
+    } catch {
       setError("Impossible de modifier la publication du produit.")
-      return
     }
-    await loadProducts()
   }
 
   return (

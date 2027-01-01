@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr"
+import { createClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
 
 import type { AuthPort, AuthUser } from "./types"
@@ -32,6 +33,23 @@ async function getClient() {
   })
 }
 
+/**
+ * Client sans cookie ni stockage, pour la récupération : le lien fonctionne alors depuis
+ * n'importe quel appareil, et rien ne distingue la réponse d'une demande selon le compte.
+ */
+function recoveryClient() {
+  const env = readSupabasePublicEnv()
+  if (!env) return null
+  return createClient(env.url, env.publishableKey, {
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      flowType: "implicit",
+      persistSession: false,
+    },
+  })
+}
+
 /** Adaptateur Supabase Auth basé sur `@supabase/ssr` (e-mail + mot de passe). */
 export function createSupabaseAuthPort(): AuthPort {
   return {
@@ -58,6 +76,33 @@ export function createSupabaseAuthPort(): AuthPort {
       const client = await getClient()
       if (!client) return
       await client.auth.signOut()
+    },
+    async sendPasswordReset(email, redirectTo) {
+      const client = recoveryClient()
+      if (!client) throw new Error("auth not configured")
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo })
+      if (error) throw error
+    },
+    async getRecoveryUser(accessToken) {
+      const client = recoveryClient()
+      if (!client) return null
+      const { data, error } = await client.auth.getUser(accessToken)
+      if (error || !data.user?.email) return null
+      return { id: data.user.id, email: data.user.email }
+    },
+    async updatePassword({ accessToken, refreshToken }, password) {
+      const client = recoveryClient()
+      if (!client) return { ok: false, reason: "invalid_link" }
+      const session = await client.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      })
+      if (session.error) return { ok: false, reason: "invalid_link" }
+      const { error } = await client.auth.updateUser({ password })
+      if (error) return { ok: false, reason: "refused" }
+      // Les anciennes sessions, volées comprises, ne survivent pas au changement.
+      await client.auth.signOut({ scope: "global" })
+      return { ok: true }
     },
   }
 }

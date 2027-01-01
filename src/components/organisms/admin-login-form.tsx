@@ -2,16 +2,20 @@
 
 import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/atoms/button"
 import { ActionButton, type ActionButtonStatus } from "@/components/molecules/action-button"
 import { FormField } from "@/components/molecules/form-field"
+import { ForgotPasswordForm } from "@/components/organisms/forgot-password-form"
 import { getDictionary } from "@/lib/i18n/dictionaries"
-import { readBadRequestFieldMap } from "@/lib/orpc-errors"
+import { readBadRequestFieldMap, readErrorCode } from "@/lib/orpc-errors"
+import { orpc } from "@/lib/query/orpc"
 import { cn } from "@/lib/utils"
+import { PASSWORD_CHANGED_HASH } from "@/modules/auth/domain"
 
 export type AdminLoginFormProps = {
   /** Si true, n'affiche ni titre ni introduction (utile dans un modal). */
@@ -39,6 +43,8 @@ export function AdminLoginForm({
   idPrefix = "admin",
 }: AdminLoginFormProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const login = useMutation(orpc.auth.login.mutationOptions())
   const dict = getDictionary("fr").auth
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -50,11 +56,27 @@ export function AdminLoginForm({
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
 
+  const [forgot, setForgot] = useState(false)
+  const [changed, setChanged] = useState(false)
+  const returning = useRef(false)
+
+  useEffect(() => {
+    if (window.location.hash === PASSWORD_CHANGED_HASH) setChanged(true)
+  }, [])
+
+  // Au retour du formulaire d'oubli, le focus ne se perd pas.
+  useEffect(() => {
+    if (!forgot && returning.current) emailRef.current?.focus()
+    returning.current = forgot
+  }, [forgot])
+
   const emailId = `${idPrefix}-email`
   const passwordId = `${idPrefix}-password`
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Après le succès, le bouton reste visible le temps de la redirection.
+    if (submitStatus === "loading" || submitStatus === "success") return
     setSubmitStatus("loading")
     setErrorMessage(null)
     setFieldErrors({})
@@ -81,30 +103,20 @@ export function AdminLoginForm({
     }
 
     try {
-      const response = await fetch("/rpc/auth/login", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: { email, password } }),
-      })
-
-      if (response.ok) {
-        setSubmitStatus("success")
-        window.setTimeout(() => {
-          if (onSuccess) {
-            onSuccess()
-          } else {
-            router.push("/admin")
-            router.refresh()
-          }
-        }, 420)
-        return
-      }
-
-      const body = (await response.json().catch(() => null)) as {
-        json?: { code?: string }
-      } | null
-
-      if (response.status === 429 || body?.json?.code === "RATE_LIMITED") {
+      await login.mutateAsync({ email, password })
+      // Nothing read before signing in stays cached.
+      queryClient.clear()
+      setSubmitStatus("success")
+      window.setTimeout(() => {
+        if (onSuccess) {
+          onSuccess()
+        } else {
+          router.push("/admin")
+          router.refresh()
+        }
+      }, 420)
+    } catch (failure) {
+      if (readErrorCode(failure) === "RATE_LIMITED") {
         setErrorMessage(dict.rateLimited)
         setSubmitStatus("error")
         replayShake(emailRef.current)
@@ -112,7 +124,7 @@ export function AdminLoginForm({
         return
       }
 
-      const mapped = readBadRequestFieldMap(body?.json)
+      const mapped = readBadRequestFieldMap(failure)
       if (Object.keys(mapped).length > 0) {
         setFieldErrors(mapped)
         setSubmitStatus("error")
@@ -121,10 +133,6 @@ export function AdminLoginForm({
         return
       }
 
-      setErrorMessage(dict.invalidCredentials)
-      setSubmitStatus("error")
-      replayShake(passwordRef.current)
-    } catch {
       setErrorMessage(dict.invalidCredentials)
       setSubmitStatus("error")
       replayShake(passwordRef.current)
@@ -240,17 +248,37 @@ export function AdminLoginForm({
     </form>
   )
 
+  const content = forgot ? (
+    <ForgotPasswordForm
+      demoMode={demoMode}
+      idPrefix={idPrefix}
+      initialEmail={email}
+      onBack={() => setForgot(false)}
+    />
+  ) : (
+    <>
+      {changed && (
+        <p className="mb-5 border border-foreground px-3 py-2.5 text-sm font-medium" role="status">
+          {dict.passwordChanged}
+        </p>
+      )}
+      {formContent}
+    </>
+  )
+
   if (embedded) {
-    return formContent
+    return content
   }
 
   return (
     <section className="w-full max-w-sm space-y-8">
       <header className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-balance">{dict.title}</h1>
-        <p className="text-base">{dict.subtitle}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-balance">
+          {forgot ? dict.forgotTitle : dict.title}
+        </h1>
+        {!forgot && <p className="text-base">{dict.subtitle}</p>}
       </header>
-      {formContent}
+      {content}
     </section>
   )
 }

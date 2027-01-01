@@ -1,9 +1,11 @@
 import { implement } from "@orpc/server"
-
+import { recordAuditLog } from "@/modules/audit/server"
+import { RESET_PASSWORD_PATH } from "@/modules/auth/domain"
 import {
   createProduct,
   getPublicProductBySlug,
   listAdminProducts,
+  listPublicProductDetails,
   listPublicProducts,
   setProductPublished,
   updateProduct,
@@ -15,11 +17,12 @@ import {
   setColorLabelStatus,
   updateColorLabel,
 } from "@/modules/colors/server"
+import { getDashboardSummary } from "@/modules/dashboard/server"
 import { listEmailDeliveriesAdmin } from "@/modules/emails/server"
 import { checkHealth } from "@/modules/health/server"
 import { requeueEmail } from "@/modules/jobs/requeue-email"
 import { listJobsAdmin, retryAbandonedJob, runDueJobs } from "@/modules/jobs/server"
-import { resolvePaymentMethods } from "@/modules/orders/domain"
+import { awaitsPayment } from "@/modules/orders/domain"
 import {
   confirmProofUpload,
   createOrder,
@@ -31,6 +34,12 @@ import {
   reviewProofAdmin,
   transitionOrderStatusAdmin,
 } from "@/modules/orders/server"
+import {
+  listPaymentSettingsAdmin,
+  loadPaymentMethods,
+  setPaymentSetting,
+  UnreadablePaymentError,
+} from "@/modules/payments/server"
 import {
   createSavRequest,
   listSavRequestsAdmin,
@@ -46,7 +55,8 @@ import { isAuthorizedAdminEmail } from "./auth/guard"
 import type { Context } from "./context"
 import { contract } from "./contract"
 import { jobDepsFrom } from "./job-deps"
-import type { RateLimitPolicy } from "./rate-limit"
+import { logError } from "./log"
+import { type RateLimitPolicy, targetKey } from "./rate-limit"
 
 export const os = implement(contract).$context<Context>()
 
@@ -63,12 +73,25 @@ export function rateLimited(policy: RateLimitPolicy = "default") {
   })
 }
 
+/**
+ * Second limit, keyed by what is being guessed: a password for an account, a tracking code for a
+ * file number. It holds even when the attacker changes address between attempts.
+ */
+async function limitTarget(
+  context: Context,
+  target: string,
+  rateLimited: (options: { data: { retryAfterSeconds: number } }) => Error,
+): Promise<void> {
+  const { success, retryAfterSeconds } = await context.rateLimiters.target.limit(target)
+  if (!success) throw rateLimited({ data: { retryAfterSeconds } })
+}
+
 /** Middleware : vérifie la session Supabase Auth et la correspondance exacte avec ADMIN_EMAIL. */
 export const requireAdmin = os.middleware(async ({ context, next, errors }) => {
   const user = await context.auth.getSession(context.reqHeaders)
-  if (!user || !isAuthorizedAdminEmail(user.email, context.config.adminEmail)) {
-    throw errors.UNAUTHORIZED()
-  }
+  if (!user) throw errors.UNAUTHORIZED()
+  // Signed in, but not the administrator.
+  if (!isAuthorizedAdminEmail(user.email, context.config.adminEmail)) throw errors.FORBIDDEN()
   return next({ context: { admin: user } })
 })
 
@@ -97,6 +120,7 @@ const auth = {
     if (!isAuthorizedAdminEmail(input.email, context.config.adminEmail)) {
       throw errors.UNAUTHORIZED()
     }
+    await limitTarget(context, targetKey("account", input.email), errors.RATE_LIMITED)
     const result = await context.auth.signIn(input.email, input.password)
     if (!result.ok || !isAuthorizedAdminEmail(result.user.email, context.config.adminEmail)) {
       if (result.ok) {
@@ -106,6 +130,54 @@ const auth = {
     }
     return { ok: true as const, email: result.user.email }
   }),
+  requestPasswordReset: os.auth.requestPasswordReset
+    .use(rateLimited("password-reset"))
+    .handler(async ({ input, context, errors }) => {
+      // Compté avant de regarder le compte : la limite ne révèle pas qui existe.
+      const limit = await context.rateLimiters["password-reset"].limit(
+        targetKey("account", input.email),
+      )
+      if (!limit.success) {
+        throw errors.RATE_LIMITED({ data: { retryAfterSeconds: limit.retryAfterSeconds } })
+      }
+      if (isAuthorizedAdminEmail(input.email, context.config.adminEmail)) {
+        const redirectTo = `${context.config.siteUrl}${RESET_PASSWORD_PATH}`
+        context.defer(async () => {
+          try {
+            await context.auth.sendPasswordReset(input.email, redirectTo)
+          } catch (error) {
+            logError("auth.password-reset", error)
+          }
+        })
+      }
+      return { ok: true as const }
+    }),
+  resetPassword: os.auth.resetPassword
+    .use(rateLimited("login"))
+    .handler(async ({ input, context, errors }) => {
+      const { password, ...tokens } = input
+      const user = await context.auth.getRecoveryUser(tokens.accessToken)
+      // Seul le compte administrateur se réinitialise ici.
+      if (!user || !isAuthorizedAdminEmail(user.email, context.config.adminEmail)) {
+        throw errors.UNAUTHORIZED()
+      }
+      const result = await context.auth.updatePassword(tokens, password)
+      if (!result.ok) {
+        if (result.reason === "invalid_link") throw errors.UNAUTHORIZED()
+        throw errors.CONFLICT()
+      }
+      await context.auth.signOut()
+      if (context.db) {
+        await recordAuditLog(context.db, {
+          action: "auth.password_reset",
+          entityType: "admin_account",
+          entityId: user.id,
+          actorEmail: user.email,
+          nowMs: context.now(),
+        })
+      }
+      return { ok: true as const }
+    }),
   logout: os.auth.logout.use(rateLimited("default")).handler(async ({ context }) => {
     await context.auth.signOut()
     return { ok: true as const }
@@ -167,6 +239,7 @@ const sav = {
 
   lookup: os.sav.lookup.use(rateLimited("default")).handler(async ({ input, context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
+    await limitTarget(context, targetKey("sav", input.savNumber), errors.RATE_LIMITED)
     const thread = await lookupSavRequest(context.db, input.savNumber, input.trackingCode)
     if (!thread) throw errors.UNAUTHORIZED()
     return thread
@@ -177,6 +250,7 @@ const sav = {
     .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("sav", input.savNumber), errors.RATE_LIMITED)
       const thread = await replyToSavAsClient(context.db, input, context.now())
       if (!thread) throw errors.UNAUTHORIZED()
       return thread
@@ -221,6 +295,13 @@ const catalog = {
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
       return listPublicProducts(context.db, input)
+    }),
+
+  listDetails: os.catalog.listDetails
+    .use(rateLimited("default"))
+    .handler(async ({ input, context, errors }) => {
+      if (!context.db) throw errors.INTERNAL()
+      return listPublicProductDetails(context.db, input.locale)
     }),
 
   getBySlug: os.catalog.getBySlug
@@ -287,7 +368,6 @@ const orders = {
         totalFcfa: result.totalFcfa,
         createdAt: result.createdAt,
         lines: result.lines,
-        paymentMethods: resolvePaymentMethods(context.config.payment),
       }
     }),
 
@@ -295,15 +375,29 @@ const orders = {
     .use(rateLimited("default"))
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const order = await lookupOrderByCode(context.db, input.orderNumber, input.trackingCode)
       if (!order) throw errors.UNAUTHORIZED()
-      return { ...order, paymentMethods: resolvePaymentMethods(context.config.payment) }
+      // Jeton vérifié ci-dessus : les coordonnées ne sortent que pour une commande à payer.
+      if (!awaitsPayment(order)) return { ...order, paymentMethods: [], paymentUnavailable: false }
+      try {
+        const paymentMethods = await loadPaymentMethods(
+          context.db,
+          context.config.settingsEncryptionKey,
+        )
+        return { ...order, paymentMethods, paymentUnavailable: false }
+      } catch (error) {
+        if (!(error instanceof UnreadablePaymentError)) throw error
+        logError("payments.unreadable", error)
+        return { ...order, paymentMethods: [], paymentUnavailable: true }
+      }
     }),
 
   requestProofUpload: os.orders.requestProofUpload
     .use(rateLimited("submission"))
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const result = await requestProofUpload(
         context.db,
         context.proofStorage,
@@ -322,6 +416,7 @@ const orders = {
     .use(runsJobs)
     .handler(async ({ input, context, errors }) => {
       if (!context.db) throw errors.INTERNAL()
+      await limitTarget(context, targetKey("order", input.orderNumber), errors.RATE_LIMITED)
       const result = await confirmProofUpload(
         context.db,
         context.proofStorage,
@@ -420,7 +515,35 @@ const jobs = {
   }),
 }
 
+const dashboard = {
+  adminSummary: os.dashboard.adminSummary.use(requireAdmin).handler(async ({ context, errors }) => {
+    if (!context.db) throw errors.INTERNAL()
+    const summary = await getDashboardSummary(
+      context.db,
+      context.config.settingsEncryptionKey ?? "",
+    )
+    return { ...summary, emailMode: context.config.emailMode }
+  }),
+}
+
 const settings = {
+  adminPaymentList: os.settings.adminPaymentList
+    .use(requireAdmin)
+    .handler(async ({ context, errors }) => {
+      const key = context.config.settingsEncryptionKey
+      if (!context.db || !key) throw errors.INTERNAL()
+      return listPaymentSettingsAdmin(context.db, key)
+    }),
+
+  adminPaymentSet: os.settings.adminPaymentSet
+    .use(requireAdmin)
+    .handler(async ({ input, context, errors }) => {
+      const key = context.config.settingsEncryptionKey
+      if (!context.db || !key) throw errors.INTERNAL()
+      await setPaymentSetting(context.db, key, input, context.admin.email, context.now())
+      return listPaymentSettingsAdmin(context.db, key)
+    }),
+
   adminGet: os.settings.adminGet.use(requireAdmin).handler(async ({ context, errors }) => {
     if (!context.db) throw errors.INTERNAL()
     return getBusinessSettings(context.db)
@@ -504,4 +627,5 @@ export const router = os.router({
   emails,
   survey,
   social,
+  dashboard,
 })

@@ -23,6 +23,7 @@ import { Showcase } from "@/components/molecules/showcase"
 import { StudioLink } from "@/components/molecules/studio-link"
 import { TeeSilhouetteSvg } from "@/components/molecules/tee-silhouette-svg"
 import { ButtonShowcase } from "@/components/organisms/button-showcase"
+import { ModalShowcase } from "@/components/organisms/modal-showcase"
 import { SiteFooter } from "@/components/organisms/site-footer"
 import { DesignSystemTemplate } from "@/components/templates/design-system-template"
 import type { PublicColor } from "@/modules/colors/domain"
@@ -116,6 +117,18 @@ export function DesignSystemContent() {
         </Showcase.Description>
         <Showcase.Preview>
           <ButtonShowcase />
+        </Showcase.Preview>
+        <Showcase.End />
+      </Showcase>
+
+      <Showcase name="Modal">
+        <Showcase.Title level="molécule" />
+        <Showcase.Description>
+          En-tête commun : logo, fermeture, puis titre (<code>title</code>). Le logo se remplace par
+          la prop <code>logo</code>. Fenêtre centrée, ou tiroir à droite, à gauche ou en bas.
+        </Showcase.Description>
+        <Showcase.Preview>
+          <ModalShowcase />
         </Showcase.Preview>
         <Showcase.End />
       </Showcase>

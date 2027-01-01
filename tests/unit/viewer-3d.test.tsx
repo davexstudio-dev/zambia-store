@@ -3,30 +3,30 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ProductViewerToggle } from "@/components/molecules/product-viewer-toggle"
-import { detectThreeDCapability, fabricWeightForMaterial } from "@/lib/viewer-3d"
+import { detectThreeDCapability } from "@/lib/viewer-3d"
+import { materialGsm } from "@/modules/catalog/domain"
 
 vi.mock("next/dynamic", () => ({
   default: () => {
     return function MockThreeDCanvas({
       hex,
       styleId,
-      materialWeight,
+      gsm,
       reducedMotion,
     }: {
       hex: string
       styleId: string
-      materialWeight: string
+      gsm: number | null
       reducedMotion: boolean
     }) {
       return (
         <div
+          data-gsm={gsm}
           data-hex={hex}
           data-reduced-motion={String(reducedMotion)}
           data-style={styleId}
           data-testid="three-d-canvas"
-        >
-          <span>Modèle 3D simplifié ({materialWeight})</span>
-        </div>
+        />
       )
     }
   },
@@ -62,11 +62,13 @@ describe("détection de capacité 3D et grammage", () => {
     ).toEqual({ supported: true, reason: null, reducedMotion: true })
   })
 
-  it("déduit le grammage depuis l'identifiant matière", () => {
-    expect(fabricWeightForMaterial("coton_180")).toBe("180 g/m²")
-    expect(fabricWeightForMaterial("coton_240")).toBe("240 g/m²")
-    expect(fabricWeightForMaterial("coton_280")).toBe("280 g/m²")
-    expect(fabricWeightForMaterial("inconnue")).toBe("180 g/m²")
+  it("lit le grammage dans les données de la matière, jamais dans son identifiant", () => {
+    const matter = { id: "coton_280", labelFr: "Coton", labelEn: "Cotton", supplementFcfa: 0 }
+    expect(materialGsm({ ...matter, gsm: 195 })).toBe(195)
+    // Matière enregistrée avant le champ gsm : le libellé fait foi.
+    expect(materialGsm({ ...matter, labelFr: "Lin 170 g/m²" })).toBe(170)
+    expect(materialGsm(matter)).toBeNull()
+    expect(materialGsm(undefined)).toBeNull()
   })
 })
 
@@ -77,6 +79,7 @@ describe("ProductViewerToggle (repli 2D et activation 3D)", () => {
         capability={{ supported: false, reason: "no_webgl", reducedMotion: false }}
         hex="#090909"
         label="Noir profond"
+        gsm={240}
         materialId="coton_240"
         styleId="oversize"
       />,
@@ -112,6 +115,7 @@ describe("ProductViewerToggle (repli 2D et activation 3D)", () => {
         capability={{ supported: true, reason: null, reducedMotion: true }}
         hex="#B3261E"
         label="Rouge turc"
+        gsm={280}
         materialId="coton_280"
         styleId="oversize"
       />,
@@ -125,6 +129,7 @@ describe("ProductViewerToggle (repli 2D et activation 3D)", () => {
       const canvas = screen.getByTestId("three-d-canvas")
       expect(canvas.getAttribute("data-hex")).toBe("#B3261E")
       expect(canvas.getAttribute("data-style")).toBe("oversize")
+      expect(canvas.getAttribute("data-gsm")).toBe("280")
       expect(canvas.getAttribute("data-reduced-motion")).toBe("true")
     })
     expect(screen.getByText(/modèle simplifié et non un scan du produit réel/i)).toBeTruthy()

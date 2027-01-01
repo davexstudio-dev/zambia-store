@@ -19,7 +19,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "env:check": "varlock load",
-    "db:start": "pnpm dlx supabase@3.8.0 start -x studio,imgproxy,mailpit,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta",
+    "db:start": "pnpm dlx supabase@3.8.0 start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "db:stop": "pnpm dlx supabase@3.8.0 stop"
   },
   "dependencies": {
@@ -29,9 +29,13 @@
     "@orpc/client": "^1.17.4",
     "@orpc/contract": "^1.17.4",
     "@orpc/server": "^1.17.4",
+    "@orpc/tanstack-query": "^1.17.4",
     "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "@tanstack/query-async-storage-persister": "^5.109.0",
+    "@tanstack/react-query": "^5.109.0",
+    "@tanstack/react-query-persist-client": "^5.109.0",
     "@varlock/nextjs-integration": "^2.0.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

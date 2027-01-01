@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation"
 
+import { readConsent } from "@/lib/consent"
 import type { Locale } from "@/lib/i18n/config"
 
 export const LOCALE_COOKIE = "zambia-locale"
@@ -22,6 +23,7 @@ export function LanguageSwitch({ locale }: { locale: Locale }) {
       hrefLang={other}
       lang={other}
       onClick={() => {
+        if (readConsent() !== "granted") return
         // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is missing from some supported browsers
         document.cookie = `${LOCALE_COOKIE}=${other}; path=/; max-age=31536000; samesite=lax`
       }}

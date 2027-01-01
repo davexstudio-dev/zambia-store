@@ -1,5 +1,6 @@
 "use client"
 
+import { useMutation } from "@tanstack/react-query"
 import Link from "next/link"
 import { useRef, useState } from "react"
 
@@ -7,14 +8,17 @@ import { Button, buttonVariants } from "@/components/atoms/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/atoms/card"
 import { Input } from "@/components/atoms/input"
 import { Label } from "@/components/atoms/label"
-import { PriceFcfa } from "@/components/atoms/price-fcfa"
 import { OccasionCard } from "@/components/molecules/occasion-card"
-import { PaymentInstructions } from "@/components/molecules/payment-instructions"
+import {
+  PAYMENT_UNAVAILABLE,
+  PaymentInstructions,
+} from "@/components/molecules/payment-instructions"
+import { CartLines, CartTotal, useCart } from "@/components/organisms/cart-lines"
 import type { Locale } from "@/lib/i18n/config"
+import { readErrorCode } from "@/lib/orpc-errors"
+import { orpc } from "@/lib/query/orpc"
 import { randomKey } from "@/lib/random-key"
-import { rpc } from "@/lib/rpc-client"
-import { useHydrated } from "@/lib/use-hydrated"
-import type { PaymentMethodInstruction } from "@/modules/orders/domain"
+import { downloadReceipt } from "@/lib/receipt"
 import { useCartStore } from "@/stores/cart-store"
 import { useOrderVaultStore } from "@/stores/order-vault-store"
 
@@ -22,6 +26,8 @@ const COPY = {
   fr: {
     confirmed: "Commande enregistrée :",
     manual: "Aucun paiement n'est débité en ligne ; la validation est manuelle.",
+    paymentLater:
+      "Coordonnées de paiement non chargées : ouvrez le suivi de votre commande avec ce code.",
     codeLabel: "Code de suivi (secret, à conserver)",
     copyCode: "Copier le code",
     copied: "Copié !",
@@ -32,9 +38,6 @@ const COPY = {
     empty: "Votre panier est vide.",
     lines: "ligne(s)",
     shop: "Poursuivre mes achats",
-    quantity: "Quantité",
-    remove: "Supprimer",
-    total: "Total estimé",
     checkout: "Valider sans compte",
     recalculated: "Le serveur recalcule le total exact.",
     name: "Nom complet",
@@ -50,6 +53,7 @@ const COPY = {
   en: {
     confirmed: "Order recorded:",
     manual: "No online payment is charged; validation is manual.",
+    paymentLater: "Payment details did not load: open your order tracking with this code.",
     codeLabel: "Tracking code (secret, keep it)",
     copyCode: "Copy the code",
     copied: "Copied!",
@@ -60,9 +64,6 @@ const COPY = {
     empty: "Your cart is empty.",
     lines: "line(s)",
     shop: "Continue shopping",
-    quantity: "Quantity",
-    remove: "Remove",
-    total: "Estimated total",
     checkout: "Guest checkout",
     recalculated: "The server recalculates the exact total.",
     name: "Full name",
@@ -81,14 +82,12 @@ type Confirmation = {
   orderNumber: string
   trackingCode: string
   totalFcfa: number
-  paymentMethods: PaymentMethodInstruction[]
 }
 
 export function CartCheckoutPanel({ locale }: { locale: Locale }) {
   const t = COPY[locale]
-  const hydrated = useHydrated()
-  const { items: storedItems, updateQuantity, removeItem, clear } = useCartStore()
-  const items = hydrated ? storedItems : []
+  const { items } = useCart()
+  const clear = useCartStore((state) => state.clear)
   const saveOrder = useOrderVaultStore((s) => s.saveOrder)
 
   const [customerName, setCustomerName] = useState("")
@@ -96,40 +95,23 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
   const [deliveryAddress, setDeliveryAddress] = useState("")
   const [customerEmail, setCustomerEmail] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const order = useMutation(orpc.orders.create.mutationOptions())
+  const submitting = order.isPending
   const [codeCopied, setCodeCopied] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  // Les coordonnées de paiement ne s'obtiennent qu'avec le jeton de la commande.
+  const payment = useMutation(orpc.orders.lookup.mutationOptions())
   // One key per distinct request: a retry reuses it, any change to the request renews it.
   const attempt = useRef<{ request: string; key: string } | null>(null)
 
-  const totalFcfa = items.reduce((sum, item) => sum + item.unitPriceFcfa * item.quantity, 0)
-
-  async function downloadReceipt(current: Confirmation) {
+  async function handleReceipt(current: Confirmation) {
     setError(null)
-    const response = await fetch("/api/orders/receipt", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        orderNumber: current.orderNumber,
-        trackingCode: current.trackingCode,
-      }),
-    }).catch(() => null)
-    if (!response?.ok) {
-      setError(t.receiptError)
-      return
-    }
-    const url = URL.createObjectURL(await response.blob())
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `recu-${current.orderNumber}.pdf`
-    link.click()
-    URL.revokeObjectURL(url)
+    if (!(await downloadReceipt(locale, current))) setError(t.receiptError)
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (items.length === 0) return
-    setSubmitting(true)
     setError(null)
     const request = {
       customerName,
@@ -151,24 +133,19 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
       attempt.current = { request: serialized, key: randomKey() }
     }
     try {
-      const created = await rpc.orders.create({ ...request, idempotencyKey: attempt.current.key })
+      const created = await order.mutateAsync({ ...request, idempotencyKey: attempt.current.key })
       if (created.trackingCode) {
         saveOrder({ orderNumber: created.orderNumber, trackingCode: created.trackingCode })
+        payment.mutate({ orderNumber: created.orderNumber, trackingCode: created.trackingCode })
       }
       clear()
       attempt.current = null
       setConfirmation(created)
     } catch (failure) {
-      const code = (failure as { code?: string }).code
+      const code = readErrorCode(failure)
       setError(
-        code === "TOO_MANY_REQUESTS"
-          ? t.rateLimited
-          : code === "NOT_FOUND"
-            ? t.unavailable
-            : t.error,
+        code === "RATE_LIMITED" ? t.rateLimited : code === "NOT_FOUND" ? t.unavailable : t.error,
       )
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -203,7 +180,7 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
               </Button>
               <Button
                 className="min-h-11"
-                onClick={() => void downloadReceipt(confirmation)}
+                onClick={() => void handleReceipt(confirmation)}
                 type="button"
               >
                 {t.receipt}
@@ -224,12 +201,19 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
               {error}
             </p>
           )}
-          <PaymentInstructions
-            locale={locale}
-            methods={confirmation.paymentMethods}
-            orderNumber={confirmation.orderNumber}
-            totalFcfa={confirmation.totalFcfa}
-          />
+          {payment.data && !payment.data.paymentUnavailable && (
+            <PaymentInstructions
+              locale={locale}
+              methods={payment.data.paymentMethods}
+              orderNumber={confirmation.orderNumber}
+              totalFcfa={confirmation.totalFcfa}
+            />
+          )}
+          {(payment.isError || payment.data?.paymentUnavailable) && (
+            <p className="text-sm font-semibold text-destructive" role="alert">
+              {payment.isError ? t.paymentLater : PAYMENT_UNAVAILABLE[locale]}
+            </p>
+          )}
           <OccasionCard locale={locale} orderNumber={confirmation.orderNumber} />
         </CardContent>
       </Card>
@@ -255,74 +239,9 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
             </Link>
           ) : (
             <>
-              {items.map((item) => (
-                <div
-                  className="flex flex-col gap-2 rounded-sm border border-border p-3"
-                  key={item.id}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.colorLabel} · {item.size} · {item.materialLabel} · {item.styleLabel}
-                      </p>
-                    </div>
-                    <PriceFcfa amount={item.unitPriceFcfa * item.quantity} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1">
-                      <Button
-                        aria-label={`${locale === "en" ? "Decrease" : "Diminuer"} ${item.productName}`}
-                        className="min-h-11 min-w-11 text-lg font-bold"
-                        onClick={() => updateQuantity(item.id, Math.max(1, item.quantity - 1))}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        −
-                      </Button>
-                      <Input
-                        aria-label={`${t.quantity} ${item.productName}`}
-                        className="min-h-11 w-16 text-center text-base tabular-nums"
-                        max={50}
-                        min={1}
-                        onChange={(e) =>
-                          updateQuantity(
-                            item.id,
-                            Math.min(50, Math.max(1, Number.parseInt(e.target.value, 10) || 1)),
-                          )
-                        }
-                        type="number"
-                        value={item.quantity}
-                      />
-                      <Button
-                        aria-label={`${locale === "en" ? "Increase" : "Augmenter"} ${item.productName}`}
-                        className="min-h-11 min-w-11 text-lg font-bold"
-                        onClick={() => updateQuantity(item.id, Math.min(50, item.quantity + 1))}
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        +
-                      </Button>
-                    </div>
-                    <Button
-                      className="min-h-11"
-                      onClick={() => removeItem(item.id)}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      {t.remove}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              <div className="flex items-center justify-between border-t border-border pt-3">
-                <span className="font-medium">{t.total}</span>
-                <span className="text-xl font-bold">
-                  <PriceFcfa amount={totalFcfa} />
-                </span>
+              <CartLines locale={locale} />
+              <div className="border-t border-border pt-3">
+                <CartTotal locale={locale} />
               </div>
               <Link
                 className={buttonVariants({ variant: "outline", className: "min-h-11 w-fit" })}
@@ -335,7 +254,7 @@ export function CartCheckoutPanel({ locale }: { locale: Locale }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="scroll-mt-32" id="commande">
         <CardHeader>
           <CardTitle>{t.checkout}</CardTitle>
           <CardDescription>

@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    # feat/**: stacked pull requests get the same checks before being retargeted to main.
+    branches: [main, "feat/**"]
   push:
     branches: [main]
 
@@ -113,6 +114,7 @@ jobs:
             echo "SUPABASE_TEST_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
             echo "SUPABASE_TEST_SECRET_KEY=$SECRET_KEY"
             echo "CRON_SECRET=ci-only-cron-secret"
+            echo "SETTINGS_ENCRYPTION_KEY=$(openssl rand -hex 32)"
             echo "SITE_URL=http://127.0.0.1:3102"
           } >> "$GITHUB_ENV"
       - run: pnpm db:migrate
