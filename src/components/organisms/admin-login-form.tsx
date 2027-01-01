@@ -3,7 +3,6 @@
 import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
@@ -219,12 +218,14 @@ export function AdminLoginForm({
         value={password}
       />
 
-      <Link
-        className="self-end text-sm font-semibold underline underline-offset-4"
-        href="/admin/login/mot-de-passe-oublie"
+      <Button
+        className="-mt-2 min-h-11 w-fit self-end px-0"
+        onClick={() => setForgot(true)}
+        type="button"
+        variant="link"
       >
-        Mot de passe oublié ?
-      </Link>
+        {dict.forgotPassword}
+      </Button>
 
       {errorMessage && (
         <p
